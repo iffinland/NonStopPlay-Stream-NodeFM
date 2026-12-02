@@ -1125,6 +1125,89 @@ it('loads the RC.6 access registry/checkpoint and migrates membership in one app
     }),
   ).toMatchObject({ title: 'Shared song' });
 });
+describe('station view read caching (B-02)', () => {
+  const bridgeCalls = () =>
+    vi
+      .mocked(
+        (window as unknown as { qortalRequest: (p: Record<string, unknown>) => unknown })
+          .qortalRequest,
+      )
+      .mock.calls.map(([payload]) => payload);
+  const readTrack = (identifier = 'nodefm-track-song') =>
+    fetchQdnResourceData({ service: 'JSON', name: 'Station', identifier });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reuses a verified checkpoint without fetching or hashing it again', async () => {
+    await publishResource(input());
+    const manifestKey = [...data.keys()].find((k) =>
+      /^DOCUMENT\/Station\/nodefm-team-[a-f0-9]+$/.test(k),
+    )!;
+    const records = (data.get(manifestKey) as { records: unknown }).records;
+    const checkpoint = { schemaVersion: 1, station: 'Station', records };
+    data.set('DOCUMENT/Station/legacy-checkpoint', checkpoint);
+    data.set('JSON/Station/nodefm-station-admins-v1', {
+      schemaVersion: 1,
+      station: 'Station',
+      owner: 'Q-owner',
+      epoch: 1,
+      admins: [],
+      checkpoint: {
+        name: 'Station',
+        identifier: 'legacy-checkpoint',
+        hash: createHash('sha256').update(JSON.stringify(checkpoint)).digest('hex'),
+      },
+    });
+    resetCollaboration();
+    initializeCollaboration();
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+    expect(await readTrack()).toMatchObject({ title: 'Shared song' });
+    // Expire both the registry and the view cache: the view is rebuilt.
+    now.mockReturnValue(start + 120_000);
+    expect(await readTrack()).toMatchObject({ title: 'Shared song' });
+    const checkpointFetches = bridgeCalls().filter(
+      (payload) =>
+        payload.action === 'FETCH_QDN_RESOURCE' && payload.identifier === 'legacy-checkpoint',
+    );
+    expect(checkpointFetches).toHaveLength(1);
+  });
+
+  it('keeps the view for reads within the TTL and re-validates a changed manifest after it', async () => {
+    await publishResource(input('nodefm-track-a', { title: 'First' }));
+    resetCollaboration();
+    initializeCollaboration();
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+    expect(await readTrack('nodefm-track-a')).toMatchObject({ title: 'First' });
+
+    const manifestKey = [...data.keys()].find((k) =>
+      /^DOCUMENT\/Station\/nodefm-team-[a-f0-9]+$/.test(k),
+    )!;
+    const manifest = structuredClone(data.get(manifestKey)) as {
+      records: Record<string, { data: { title: string } }>;
+    };
+    const recordId = Object.keys(manifest.records)[0];
+    manifest.records[recordId].data.title = 'Changed';
+    data.set(manifestKey, manifest);
+
+    // Within the read TTL the cached view is reused.
+    now.mockReturnValue(start + 30_000);
+    expect(await readTrack('nodefm-track-a')).toMatchObject({ title: 'First' });
+
+    // After it, the changed manifest is fetched and validated again.
+    now.mockReturnValue(start + 120_000);
+    expect(await readTrack('nodefm-track-a')).toMatchObject({ title: 'Changed' });
+
+    // An invalid change is rejected rather than reused from the earlier result.
+    const invalid = structuredClone(manifest) as { records: Record<string, unknown> };
+    (invalid.records[recordId] as Record<string, unknown>).sequence = -1;
+    data.set(manifestKey, invalid);
+    now.mockReturnValue(start + 240_000);
+    await expect(readTrack('nodefm-track-a')).rejects.toThrow();
+  });
+});
 it('shows the actual failed physical-resource reason while keeping the whole station outcome uncertain', async () => {
   const request = vi.mocked(
     Reflect.get(window, 'qortalRequest') as (p: Record<string, unknown>) => Promise<unknown>,

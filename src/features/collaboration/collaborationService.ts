@@ -65,11 +65,28 @@ const confirmedManifests = new Map<string, Manifest>();
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
-function decode(value: unknown) {
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  if (text && new TextEncoder().encode(text).byteLength > STATION_DOCUMENT_MAX_BYTES)
+// UTF-8 needs at most 3 bytes per UTF-16 code unit, so shorter text is
+// within the limit without encoding it.
+function exceedsDocumentLimit(text: string) {
+  return (
+    text.length * 3 > STATION_DOCUMENT_MAX_BYTES &&
+    new TextEncoder().encode(text).byteLength > STATION_DOCUMENT_MAX_BYTES
+  );
+}
+/**
+ * Decode a fetched document once. `text` is the raw string, or the
+ * JSON.stringify form when the bridge already returned parsed JSON
+ * (`stringified`), so callers can reuse it instead of serializing again.
+ */
+function decodeWithText(value: unknown): { value: unknown; text: string; stringified: boolean } {
+  const stringified = typeof value !== 'string';
+  const text = stringified ? JSON.stringify(value) : value;
+  if (text && exceedsDocumentLimit(text))
     throw new Error('Station document exceeds the 16 MiB application limit.');
-  return typeof value === 'string' ? JSON.parse(value) : value;
+  return { value: stringified ? value : JSON.parse(text), text, stringified };
+}
+function decode(value: unknown) {
+  return decodeWithText(value).value;
 }
 function documentBase64(value: unknown) {
   const text = JSON.stringify(value);
@@ -99,6 +116,20 @@ async function ownerOf(publisher: string) {
 async function fetchData(publisher: string, identifier: string, service = 'DOCUMENT') {
   return decode(await raw({ action: 'FETCH_QDN_RESOURCE', service, name: publisher, identifier }));
 }
+async function fetchDataWithText(publisher: string, identifier: string, service = 'DOCUMENT') {
+  return decodeWithText(
+    await raw({ action: 'FETCH_QDN_RESOURCE', service, name: publisher, identifier }),
+  );
+}
+// Reads may reuse the materialized view this long; writes bypass and
+// invalidate it (B-02).
+const VIEW_READ_TTL_MS = 60_000;
+// A checkpoint is content-addressed by the registry's hash, so a verified
+// checkpoint never needs to be fetched or hashed again (B-02).
+const verifiedCheckpoints = new Map<string, Records>();
+// Validated manifest records per member, reused only while the fetched
+// manifest text is byte-identical; any change is validated again (B-02).
+const validatedManifests = new Map<string, { text: string; records: Records }>();
 async function missing(publisher: string, identifier: string, service: string) {
   const value = await raw<Record<string, unknown>>({
     action: 'GET_QDN_RESOURCE_STATUS',
@@ -252,7 +283,7 @@ async function readManifest(registry: Registry, member: Member): Promise<Manifes
   const accepted =
     local && local.epoch === registry.epoch && local.grantId === member.grantId ? local : null;
   if (await missing(member.name, id, 'DOCUMENT')) return accepted;
-  const value = await fetchData(member.name, id);
+  const { value, text } = await fetchDataWithText(member.name, id);
   if (
     !object(value) ||
     value.schemaVersion !== 1 ||
@@ -261,7 +292,16 @@ async function readManifest(registry: Registry, member: Member): Promise<Manifes
   )
     throw new InvalidManifestError('Invalid station administrator manifest.');
   if (value.epoch !== registry.epoch || value.grantId !== member.grantId) return null;
-  const records = { ...validRecords(value.records, member.address) };
+  const validatedKey = `${member.address}\u0000${member.name}\u0000${registry.epoch}\u0000${member.grantId}`;
+  const validated = validatedManifests.get(validatedKey);
+  let checked: Records;
+  if (validated && validated.text === text) {
+    checked = validated.records;
+  } else {
+    checked = validRecords(value.records, member.address);
+    validatedManifests.set(validatedKey, { text, records: checked });
+  }
+  const records = { ...checked };
   for (const [id, record] of Object.entries(accepted?.records ?? {}))
     if (!records[id] || record.sequence > records[id].sequence) records[id] = record;
   return { ...value, records } as Manifest;
@@ -281,7 +321,7 @@ async function materialize(registry: Registry, fresh = false): Promise<Records> 
     viewCache.registry.station === registry.station &&
     viewCache.registry.owner === registry.owner &&
     viewCache.registry.epoch === registry.epoch &&
-    Date.now() - viewCache.at < 10000
+    Date.now() - viewCache.at < VIEW_READ_TTL_MS
   )
     return viewCache.records;
   const generation = viewGeneration;
@@ -303,13 +343,22 @@ async function materialize(registry: Registry, fresh = false): Promise<Records> 
 async function buildView(registry: Registry): Promise<Records> {
   let records: Records = { ...registry.inlineRecords };
   if (registry.checkpoint) {
-    const value = await fetchData(registry.checkpoint.name, registry.checkpoint.identifier);
-    const json = JSON.stringify(value);
-    if ((await hash(json)) !== registry.checkpoint.hash)
-      throw new Error('Station checkpoint integrity check failed.');
-    if (!object(value) || value.station !== registry.station)
-      throw new Error('Invalid station checkpoint.');
-    records = { ...validRecords(value.records) };
+    const { name: checkpointName, identifier, hash: expected } = registry.checkpoint;
+    const checkpointKey = `${registry.station}\u0000${checkpointName}\u0000${identifier}\u0000${expected}`;
+    let verified = verifiedCheckpoints.get(checkpointKey);
+    if (!verified) {
+      const { value, text, stringified } = await fetchDataWithText(checkpointName, identifier);
+      // The hash covers JSON.stringify of the parsed document; reuse that
+      // text when decoding already produced it.
+      const json = stringified ? text : JSON.stringify(value);
+      if ((await hash(json)) !== expected)
+        throw new Error('Station checkpoint integrity check failed.');
+      if (!object(value) || value.station !== registry.station)
+        throw new Error('Invalid station checkpoint.');
+      verified = validRecords(value.records);
+      verifiedCheckpoints.set(checkpointKey, verified);
+    }
+    records = { ...verified };
   }
   const members = [
     { address: registry.owner, name: registry.station, grantId: 'owner' },
@@ -692,6 +741,8 @@ export function initializeCollaboration() {
 export function resetCollaboration() {
   cached = null;
   invalidateView();
+  verifiedCheckpoints.clear();
+  validatedManifests.clear();
   writing = false;
   registryLoad = null;
   confirmedManifests.clear();
