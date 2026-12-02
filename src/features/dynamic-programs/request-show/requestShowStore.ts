@@ -38,6 +38,7 @@ import {
   type CreateDynamicProgramDefinitionInput,
 } from './requestShowService';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
+import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 
 type RequestShowListener = () => void;
 
@@ -391,16 +392,24 @@ export async function loadRequestShowOccurrencesForPublisher(
     identifiers.push(result);
   }
 
-  return mapWithConcurrency(identifiers, 8, async (result) => {
+  const occurrences = await mapWithConcurrency(identifiers, 8, async (result) => {
     if (!result.identifier) {
       throw new Error('Request Show search result is missing an identifier.');
     }
 
-    const payload = await fetchQdnResourceData({
-      service: REQUEST_SHOW_QDN_SERVICE,
-      name: publisherName,
-      identifier: result.identifier,
-    });
+    let payload: unknown;
+    try {
+      payload = await fetchQdnResourceData({
+        service: REQUEST_SHOW_QDN_SERVICE,
+        name: publisherName,
+        identifier: result.identifier,
+      });
+    } catch (error) {
+      // A confirmed absence is a removed occurrence; other failures stay fatal.
+      if (isConfirmedQdnNotFoundError(error)) return null;
+      throw error;
+    }
+
     const occurrence = deserializeDynamicProgramOccurrenceFromQdn(payload);
 
     if (!occurrence) {
@@ -409,6 +418,10 @@ export async function loadRequestShowOccurrencesForPublisher(
 
     return occurrence;
   });
+
+  return occurrences.filter(
+    (occurrence): occurrence is DynamicProgramOccurrence => occurrence !== null,
+  );
 }
 
 export async function createRequestShowDefinitionAction(

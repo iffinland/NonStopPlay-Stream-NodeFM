@@ -635,16 +635,26 @@ export async function loadScheduleEventsForPublisher(
     identifiers.push(result);
   }
 
-  return mapWithConcurrency(identifiers, 8, async (result) => {
+  const events = await mapWithConcurrency(identifiers, 8, async (result) => {
     if (!result.identifier) {
       throw new Error('Schedule search result is missing an identifier.');
     }
 
-    const payload = await fetchQdnResourceData({
-      service: SCHEDULE_QDN_SERVICE,
-      name: publisherName,
-      identifier: result.identifier,
-    });
+    let payload: unknown;
+    try {
+      payload = await fetchQdnResourceData({
+        service: SCHEDULE_QDN_SERVICE,
+        name: publisherName,
+        identifier: result.identifier,
+      });
+    } catch (error) {
+      // Match the admin loader: a confirmed absence is a removed record.
+      // Other read failures stay fatal: silently dropping a possibly live
+      // program would make this listener's broadcast differ from others.
+      if (isConfirmedQdnNotFoundError(error)) return null;
+      throw error;
+    }
+
     const event = deserializeScheduleEventFromQdn(payload);
 
     if (!event) {
@@ -653,6 +663,8 @@ export async function loadScheduleEventsForPublisher(
 
     return event;
   });
+
+  return events.filter((event): event is ScheduleEvent => event !== null);
 }
 
 export function resetScheduleStore(): void {
