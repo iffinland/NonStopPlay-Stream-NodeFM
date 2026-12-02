@@ -14,6 +14,7 @@ import {
   deleteScheduleEventAction,
   deleteScheduleRecurrenceAction,
   getScheduleError,
+  getScheduleIncomplete,
   getScheduleEvents,
   getScheduleLoadAction,
   getScheduleLoaded,
@@ -43,6 +44,8 @@ export type UseSchedulerResult = {
   loaded: boolean;
   loading: boolean;
   error: string | null;
+  /** Some records could not be read; schedule writes are blocked until reload. */
+  incomplete: boolean;
   getEvent: (eventId: string) => ScheduleEvent | undefined;
   getRecurrence: (recurrenceId: string) => ScheduleRecurrence | undefined;
   createEvent: (input: CreateScheduleEventInput) => Promise<ScheduleEvent>;
@@ -68,6 +71,7 @@ export function useScheduler(): UseSchedulerResult {
   const [loaded, setLoaded] = useState(getScheduleLoaded());
   const [loading, setLoading] = useState(getScheduleLoading());
   const [error, setError] = useState<string | null>(getScheduleError());
+  const [incomplete, setIncomplete] = useState(getScheduleIncomplete());
 
   useEffect(() => {
     const unsubscribe = subscribeToScheduleStore(() => {
@@ -76,6 +80,7 @@ export function useScheduler(): UseSchedulerResult {
       setLoaded(getScheduleLoaded());
       setLoading(getScheduleLoading());
       setError(getScheduleError());
+      setIncomplete(getScheduleIncomplete());
     });
 
     return unsubscribe;
@@ -91,6 +96,7 @@ export function useScheduler(): UseSchedulerResult {
       setLoaded(false);
       setLoading(false);
       setError(null);
+      setIncomplete(false);
       return;
     }
 
@@ -100,6 +106,7 @@ export function useScheduler(): UseSchedulerResult {
       setLoaded(getScheduleLoaded());
       setLoading(getScheduleLoading());
       setError(getScheduleError());
+      setIncomplete(getScheduleIncomplete());
       return;
     }
 
@@ -140,6 +147,7 @@ export function useScheduler(): UseSchedulerResult {
     loaded,
     loading,
     error,
+    incomplete,
     getEvent: getScheduleEventById,
     getRecurrence: getScheduleRecurrenceById,
     createEvent: async (input) => {

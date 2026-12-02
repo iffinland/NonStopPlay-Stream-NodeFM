@@ -3,9 +3,21 @@
  *
  * Deterministic, pure domain implementation. All inputs are
  * explicit and no wall clock is read here.
+ *
+ * Performance (B-05): the live player resolves the timeline several
+ * times per second. Work that depends only on the immutable inputs
+ * (schedule validation/sorting, version validity, track permutations,
+ * durations) is memoized by input identity in WeakMaps. Outputs are
+ * identical to the uncached implementation; inputs must be treated as
+ * immutable, which the radio data store already guarantees.
  * ============================================================ */
 
-import type { DynamicProgramOccurrence, ScheduleEvent, Station } from '../../../types/domain';
+import type {
+  DynamicProgramOccurrence,
+  PlaylistVersionTrack,
+  ScheduleEvent,
+  Station,
+} from '../../../types/domain';
 import type {
   LiveState,
   PlaybackSourceTimeline,
@@ -36,6 +48,113 @@ type ActiveEventResolution =
   | { status: 'none' }
   | { status: 'ok'; event: ScheduleEvent }
   | { status: 'error'; failure: TimelineFailure };
+
+type PreparedScheduleEvent = { event: ScheduleEvent; startUtcMs: number; endUtcMs: number };
+
+type PreparedSchedule =
+  | { status: 'ok'; events: readonly PreparedScheduleEvent[] }
+  | { status: 'error'; failure: TimelineFailure };
+
+const preparedSchedules = new WeakMap<readonly ScheduleEvent[], PreparedSchedule>();
+const validVersionRecords = new WeakMap<object, boolean>();
+const validOccurrenceRecords = new WeakMap<object, boolean>();
+const playlistDurations = new WeakMap<readonly PlaylistVersionTrack[], number>();
+const permutations = new WeakMap<
+  readonly PlaylistVersionTrack[],
+  Map<string, PlaylistVersionTrack[]>
+>();
+// Seeds change per scheduled occurrence and AutoDJ session; keep only the
+// most recent few per track list so long sessions stay bounded.
+const MAX_PERMUTATIONS_PER_TRACK_LIST = 8;
+
+function isValidVersionCached(version: unknown): boolean {
+  if (!version || typeof version !== 'object') return isValidPlaylistVersionRecord(version);
+  let valid = validVersionRecords.get(version);
+  if (valid === undefined) {
+    valid = isValidPlaylistVersionRecord(version);
+    validVersionRecords.set(version, valid);
+  }
+  return valid;
+}
+
+function isValidOccurrenceCached(occurrence: unknown): boolean {
+  if (!occurrence || typeof occurrence !== 'object') {
+    return isValidDynamicOccurrenceRecord(occurrence);
+  }
+  let valid = validOccurrenceRecords.get(occurrence);
+  if (valid === undefined) {
+    valid = isValidDynamicOccurrenceRecord(occurrence);
+    validOccurrenceRecords.set(occurrence, valid);
+  }
+  return valid;
+}
+
+function playlistDurationMs(tracks: readonly PlaylistVersionTrack[]): number {
+  let duration = playlistDurations.get(tracks);
+  if (duration === undefined) {
+    duration = getPlaylistDurationMs(tracks);
+    playlistDurations.set(tracks, duration);
+  }
+  return duration;
+}
+
+/**
+ * Memoized deterministic permutation. The cached array is frozen: callers
+ * never mutate a playback order, and freezing turns any future mutation
+ * into an immediate error instead of silent cross-call corruption.
+ */
+function permuteTracksCached(
+  tracks: readonly PlaylistVersionTrack[],
+  seed: string,
+): PlaylistVersionTrack[] {
+  let bySeed = permutations.get(tracks);
+  if (!bySeed) {
+    bySeed = new Map();
+    permutations.set(tracks, bySeed);
+  }
+  let order = bySeed.get(seed);
+  if (!order) {
+    order = Object.freeze(permutePlaylistVersionTracks(tracks, seed)) as PlaylistVersionTrack[];
+    if (bySeed.size >= MAX_PERMUTATIONS_PER_TRACK_LIST) {
+      bySeed.delete(bySeed.keys().next().value!);
+    }
+    bySeed.set(seed, order);
+  }
+  return order;
+}
+
+const repeatAdjustedOrders = new WeakMap<
+  readonly PlaylistVersionTrack[],
+  Map<string, PlaylistVersionTrack[]>
+>();
+
+/**
+ * Memoized avoidImmediateTrackRepeat over a cached permutation, so the
+ * default-rotation playback order keeps one identity for a whole AutoDJ
+ * session (B-07: the player derives stable candidates from it).
+ */
+function avoidImmediateTrackRepeatCached(
+  order: readonly PlaylistVersionTrack[],
+  previousTrackId: string | null,
+): PlaylistVersionTrack[] {
+  let byPrevious = repeatAdjustedOrders.get(order);
+  if (!byPrevious) {
+    byPrevious = new Map();
+    repeatAdjustedOrders.set(order, byPrevious);
+  }
+  const key = previousTrackId ?? '';
+  let adjusted = byPrevious.get(key);
+  if (!adjusted) {
+    adjusted = Object.freeze(
+      avoidImmediateTrackRepeat(order, previousTrackId),
+    ) as PlaylistVersionTrack[];
+    if (byPrevious.size >= MAX_PERMUTATIONS_PER_TRACK_LIST) {
+      byPrevious.delete(byPrevious.keys().next().value!);
+    }
+    byPrevious.set(key, adjusted);
+  }
+  return adjusted;
+}
 
 type SourceResolution =
   { status: 'ok'; source: PlaybackSourceTimeline } | { status: 'error'; failure: TimelineFailure };
@@ -118,47 +237,70 @@ function validateScheduleEvent(event: ScheduleEvent): TimelineFailure | null {
   return null;
 }
 
+/** Validate and sort a schedule once per events array (identical checks/order). */
+function prepareSchedule(events: readonly ScheduleEvent[]): PreparedSchedule {
+  const cached = preparedSchedules.get(events);
+  if (cached) return cached;
+
+  let prepared: PreparedSchedule | null = null;
+  for (const event of events) {
+    const invalid = validateScheduleEvent(event);
+    if (invalid) {
+      prepared = { status: 'error', failure: invalid };
+      break;
+    }
+  }
+
+  if (!prepared) {
+    const parsed = events.map((event) => ({
+      event,
+      startUtcMs: parseUtcTimestampMs(event.startUtc)!,
+      endUtcMs: parseUtcTimestampMs(event.endUtc)!,
+    }));
+    // Array.prototype.sort is stable, so this matches sorting the events
+    // with the same start/end comparator.
+    const sorted = [...parsed].sort((left, right) => {
+      const startDelta = left.startUtcMs - right.startUtcMs;
+      if (startDelta !== 0) {
+        return startDelta;
+      }
+
+      return left.endUtcMs - right.endUtcMs;
+    });
+
+    for (let index = 1; index < sorted.length; index += 1) {
+      if (sorted[index].startUtcMs < sorted[index - 1].endUtcMs) {
+        prepared = {
+          status: 'error',
+          failure: failure(
+            'error',
+            'schedule-overlap',
+            'Malformed schedule data: schedule events overlap.',
+          ),
+        };
+        break;
+      }
+    }
+
+    prepared ??= { status: 'ok', events: parsed };
+  }
+
+  preparedSchedules.set(events, prepared);
+  return prepared;
+}
+
 function resolveActiveScheduleEvent(
   events: readonly ScheduleEvent[],
   nowUtcMs: number,
 ): ActiveEventResolution {
-  for (const event of events) {
-    const invalid = validateScheduleEvent(event);
-    if (invalid) {
-      return { status: 'error', failure: invalid };
-    }
+  const prepared = prepareSchedule(events);
+  if (prepared.status === 'error') {
+    return prepared;
   }
 
-  const sorted = [...events].sort((left, right) => {
-    const startDelta = parseUtcTimestampMs(left.startUtc)! - parseUtcTimestampMs(right.startUtc)!;
-    if (startDelta !== 0) {
-      return startDelta;
-    }
-
-    return parseUtcTimestampMs(left.endUtc)! - parseUtcTimestampMs(right.endUtc)!;
-  });
-
-  for (let index = 1; index < sorted.length; index += 1) {
-    const previousEnd = parseUtcTimestampMs(sorted[index - 1].endUtc)!;
-    const currentStart = parseUtcTimestampMs(sorted[index].startUtc)!;
-
-    if (currentStart < previousEnd) {
-      return {
-        status: 'error',
-        failure: failure(
-          'error',
-          'schedule-overlap',
-          'Malformed schedule data: schedule events overlap.',
-        ),
-      };
-    }
-  }
-
-  const active = events.filter((event) => {
-    const start = parseUtcTimestampMs(event.startUtc)!;
-    const end = parseUtcTimestampMs(event.endUtc)!;
-    return start <= nowUtcMs && nowUtcMs < end;
-  });
+  const active = prepared.events.filter(
+    (entry) => entry.startUtcMs <= nowUtcMs && nowUtcMs < entry.endUtcMs,
+  );
 
   if (active.length === 0) {
     return { status: 'none' };
@@ -175,7 +317,7 @@ function resolveActiveScheduleEvent(
     };
   }
 
-  return { status: 'ok', event: active[0] };
+  return { status: 'ok', event: active[0].event };
 }
 
 function resolvePlaylistSource(
@@ -197,7 +339,7 @@ function resolvePlaylistSource(
     };
   }
 
-  if (!isValidPlaylistVersionRecord(version) || version.versionId !== versionId) {
+  if (!isValidVersionCached(version) || version.versionId !== versionId) {
     return {
       status: 'error',
       failure: failure(
@@ -223,7 +365,7 @@ function resolvePlaylistSource(
   }
 
   const occurrenceStartUtcMs = parseUtcTimestampMs(scheduleEvent.startUtc)!;
-  const playbackTracks = permutePlaylistVersionTracks(
+  const playbackTracks = permuteTracksCached(
     version.tracks,
     buildScheduledPlaylistPermutationSeed(
       stationId,
@@ -288,7 +430,7 @@ function resolvePreviousScheduledFinalTrackId(
   }
 
   const source = sourceResolution.source;
-  const totalDurationMs = getPlaylistDurationMs(source.tracks);
+  const totalDurationMs = playlistDurationMs(source.tracks);
 
   if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
     return null;
@@ -334,7 +476,7 @@ function resolveDynamicSource(
 
   const occurrence = occurrences[0];
 
-  if (!isValidDynamicOccurrenceRecord(occurrence)) {
+  if (!isValidOccurrenceCached(occurrence)) {
     return {
       status: 'error',
       failure: failure(
@@ -400,7 +542,7 @@ function resolveDefaultSource(
     };
   }
 
-  if (!isValidPlaylistVersionRecord(version) || version.versionId !== versionId) {
+  if (!isValidVersionCached(version) || version.versionId !== versionId) {
     return {
       status: 'error',
       failure: failure(
@@ -427,12 +569,12 @@ function resolveDefaultSource(
     parseUtcTimestampMs(station.stationEpochUtc)!,
     input.scheduleEvents,
   );
-  const basePlaybackTracks = permutePlaylistVersionTracks(
+  const basePlaybackTracks = permuteTracksCached(
     version.tracks,
     buildAutoDjSessionPermutationSeed(station.stationId, version.versionId, sessionBoundaryUtcMs),
   );
   const previousTrackId = resolvePreviousScheduledFinalTrackId(nowUtcMs, input);
-  const playbackTracks = avoidImmediateTrackRepeat(basePlaybackTracks, previousTrackId);
+  const playbackTracks = avoidImmediateTrackRepeatCached(basePlaybackTracks, previousTrackId);
 
   return {
     status: 'ok',
@@ -476,7 +618,7 @@ function resolveActiveSource(nowUtcMs: number, input: TimelineInput): SourceReso
 }
 
 function buildLiveState(source: PlaybackSourceTimeline, nowUtcMs: number): TimelineResult {
-  const totalDurationMs = getPlaylistDurationMs(source.tracks);
+  const totalDurationMs = playlistDurationMs(source.tracks);
 
   if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
     return {
@@ -563,7 +705,7 @@ export function resolvePlaybackTrackOrder(
   }
 
   const source = sourceResolution.source;
-  const totalDurationMs = getPlaylistDurationMs(source.tracks);
+  const totalDurationMs = playlistDurationMs(source.tracks);
 
   if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
     return {
@@ -610,7 +752,7 @@ function upcomingTrackFromSource(
   source: PlaybackSourceTimeline,
   startUtcMs: number,
 ): UpcomingTrack | null {
-  const totalDurationMs = getPlaylistDurationMs(source.tracks);
+  const totalDurationMs = playlistDurationMs(source.tracks);
   if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
     return null;
   }
@@ -674,7 +816,7 @@ export function getUpcomingTracks(
     }
 
     const source = sourceResolution.source;
-    const totalDurationMs = getPlaylistDurationMs(source.tracks);
+    const totalDurationMs = playlistDurationMs(source.tracks);
     if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
       return {
         status: 'error',

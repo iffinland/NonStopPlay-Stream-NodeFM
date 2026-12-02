@@ -15,6 +15,7 @@ import {
   type LiveState,
   type TimelineInput,
   type TimelineResult,
+  type UpcomingResult,
   type UpcomingTrack,
 } from '../timeline';
 import { useStation } from '../../station';
@@ -50,6 +51,12 @@ export type UseRadioTimelineResult = {
 
 const UPCOMING_COUNT = 5;
 const BACKGROUND_UPCOMING_COUNT = 0;
+// Background audio is out of scope (count 0): return one stable empty result
+// instead of resolving the timeline again on every tick (B-05).
+const EMPTY_UPCOMING: UpcomingResult = { status: 'ready', tracks: [] };
+const EMPTY_IDS: string[] = [];
+const EMPTY_EVENTS: ScheduleEvent[] = [];
+const EMPTY_CANDIDATES: LivePlaybackCandidate[] = [];
 
 export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   const {
@@ -88,7 +95,10 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   );
 
   const backgroundUpcomingResult = useMemo(
-    () => getUpcomingTracks(nowUtcMs, BACKGROUND_UPCOMING_COUNT, timelineInput),
+    () =>
+      BACKGROUND_UPCOMING_COUNT > 0
+        ? getUpcomingTracks(nowUtcMs, BACKGROUND_UPCOMING_COUNT, timelineInput)
+        : EMPTY_UPCOMING,
     [nowUtcMs, timelineInput],
   );
 
@@ -98,17 +108,25 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       ? dataState.data.tracks[liveState.trackId]
       : null;
 
+  // Derive candidates from the order's stable parts (B-07). The engine keeps
+  // one playback-order array per source, so these change only on a real
+  // source, loop or data transition, not on every clock tick.
+  const order = playbackOrderResult.status === 'ready' ? playbackOrderResult.order : null;
+  const orderTracks = order?.tracks ?? null;
+  const orderSourceStartUtcMs = order?.source.sourceStartUtcMs ?? 0;
+  const orderLoopIndex = order?.currentLoopIndex ?? 0;
+  const orderTotalDurationMs = order?.totalDurationMs ?? 0;
+  const timelineData = dataState.data;
+
   const playbackCandidates = useMemo(() => {
-    if (playbackOrderResult.status !== 'ready' || !dataState.data) {
-      return [];
+    if (!orderTracks || !timelineData) {
+      return EMPTY_CANDIDATES;
     }
 
-    const { order } = playbackOrderResult;
-    const cycleStartUtcMs =
-      order.source.sourceStartUtcMs + order.currentLoopIndex * order.totalDurationMs;
+    const cycleStartUtcMs = orderSourceStartUtcMs + orderLoopIndex * orderTotalDurationMs;
     let cursorUtcMs = cycleStartUtcMs;
 
-    return order.tracks.map((track: PlaylistVersionTrack, index: number) => {
+    return orderTracks.map((track: PlaylistVersionTrack, index: number) => {
       const trackStartUtcMs = cursorUtcMs;
       const trackEndUtcMs = cursorUtcMs + track.durationMs;
       cursorUtcMs = trackEndUtcMs;
@@ -116,13 +134,13 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       return {
         trackId: track.trackId,
         durationMs: track.durationMs,
-        metadata: dataState.data?.tracks[track.trackId] ?? null,
+        metadata: timelineData.tracks[track.trackId] ?? null,
         trackIndex: index,
         trackStartUtcMs,
         trackEndUtcMs,
       };
     });
-  }, [dataState.data, playbackOrderResult]);
+  }, [orderTracks, orderSourceStartUtcMs, orderLoopIndex, orderTotalDurationMs, timelineData]);
 
   const upcoming = useMemo(() => {
     if (upcomingResult.status !== 'ready') {
@@ -160,23 +178,49 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
     });
   }, [backgroundUpcomingResult, dataState.data]);
 
-  return {
-    stationLoaded,
-    stationLoading,
-    stationError,
-    dataLoaded: dataState.loaded,
-    dataLoading: dataState.loading,
-    dataError: dataState.error,
-    nowUtcMs,
-    liveResult,
-    currentTrack,
-    liveState,
-    playbackCandidates,
-    missingTrackIds: dataState.data?.unavailableTrackIds ?? [],
-    upcoming,
-    backgroundUpcoming,
-    upcomingResult,
-    scheduleEvents: dataState.data?.scheduleEvents ?? [],
-    refreshData: dataState.refresh,
-  };
+  const missingTrackIds = dataState.data?.unavailableTrackIds ?? EMPTY_IDS;
+  const scheduleEvents = dataState.data?.scheduleEvents ?? EMPTY_EVENTS;
+
+  // One stable result object per actual change, so the live-radio timeline
+  // context does not change on every player progress tick (B-06).
+  return useMemo(
+    () => ({
+      stationLoaded,
+      stationLoading,
+      stationError,
+      dataLoaded: dataState.loaded,
+      dataLoading: dataState.loading,
+      dataError: dataState.error,
+      nowUtcMs,
+      liveResult,
+      currentTrack,
+      liveState,
+      playbackCandidates,
+      missingTrackIds,
+      upcoming,
+      backgroundUpcoming,
+      upcomingResult,
+      scheduleEvents,
+      refreshData: dataState.refresh,
+    }),
+    [
+      stationLoaded,
+      stationLoading,
+      stationError,
+      dataState.loaded,
+      dataState.loading,
+      dataState.error,
+      dataState.refresh,
+      nowUtcMs,
+      liveResult,
+      currentTrack,
+      liveState,
+      playbackCandidates,
+      missingTrackIds,
+      upcoming,
+      backgroundUpcoming,
+      upcomingResult,
+      scheduleEvents,
+    ],
+  );
 }

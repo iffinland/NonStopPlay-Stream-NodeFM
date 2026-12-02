@@ -20,12 +20,15 @@ vi.mock('../qortium/identity', () => ({
 
 import { fetchQdnResourceData, publishResource, searchQdnResources } from '../qortium/qdn';
 import { resolveNameWalletAddress } from '../qortium/identity';
+import { QdnResourceReadError } from '../qortium/qdnReadError';
 import {
   buildLegacyTrackLikeIdentifier,
   buildTrackLikeEnvelope,
   buildTrackLikeIdentifier,
 } from '../features/likes/services/likeService';
 import {
+  getLikeDiagnostics,
+  getLikeIncomplete,
   getLikeRecords,
   getTrackLikeAggregate,
   loadLikeRecords,
@@ -93,6 +96,84 @@ describe('Like store discovery', () => {
     expect(mockedFetch).toHaveBeenCalledTimes(2);
     expect(getLikeRecords()).toHaveLength(2);
     expect(getTrackLikeAggregate('track-1').count).toBe(2);
+  });
+
+  it('marks the load incomplete when a Like read fails transiently, but skips a confirmed NOT_FOUND', async () => {
+    const alice = envelope('track-1', 'alice', 'Q-alice');
+    const bob = envelope('track-1', 'bob', 'Q-bob');
+    const carol = envelope('track-1', 'carol', 'Q-carol');
+
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'alice', identifier: alice.identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'bob', identifier: bob.identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'carol', identifier: carol.identifier, created: 1, updated: 2 },
+    ]);
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === alice.identifier) return alice.payload;
+      if (ref.identifier === bob.identifier) {
+        throw new QdnResourceReadError('NOT_FOUND', 'QDN resource does not exist');
+      }
+      throw new Error('Data unavailable. Please try again later.');
+    });
+    mockedResolveName.mockResolvedValue('Q-alice');
+
+    await loadLikeRecords();
+
+    expect(getLikeRecords()).toHaveLength(1);
+    expect(getLikeIncomplete()).toBe(true);
+  });
+
+  it('does not mark the load incomplete for a confirmed NOT_FOUND alone', async () => {
+    const bob = envelope('track-1', 'bob', 'Q-bob');
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'bob', identifier: bob.identifier, created: 1, updated: 2 },
+    ]);
+    mockedFetch.mockRejectedValue(new QdnResourceReadError('NOT_FOUND', 'does not exist'));
+
+    await loadLikeRecords();
+
+    expect(getLikeRecords()).toHaveLength(0);
+    expect(getLikeIncomplete()).toBe(false);
+  });
+
+  it('keeps discovery order for records and diagnostics when fetches finish out of order (B-04)', async () => {
+    const likes = ['a', 'b', 'c', 'd'].map((suffix) =>
+      envelope('track-1', `user-${suffix}`, `Q-${suffix}`),
+    );
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'user-a', identifier: likes[0].identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: ' ', identifier: 'nodefm-like-no-metadata' },
+      { service: 'JSON', name: 'user-b', identifier: likes[1].identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'user-c', identifier: likes[2].identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'user-d', identifier: likes[3].identifier, created: 1, updated: 2 },
+    ]);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const delays = [40, 30, 20, 10];
+    mockedFetch.mockImplementation(async (ref) => {
+      const index = likes.findIndex((like) => like.identifier === ref.identifier);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, delays[index]));
+      inFlight -= 1;
+      if (index === 1) throw new Error('Data unavailable. Please try again later.');
+      return likes[index].payload;
+    });
+    mockedResolveName.mockImplementation(async (name) => `Q-${name.slice('user-'.length)}`);
+
+    await loadLikeRecords();
+
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(getLikeRecords().map((record) => record.metadata.identifier)).toEqual([
+      likes[0].identifier,
+      likes[2].identifier,
+      likes[3].identifier,
+    ]);
+    expect(getLikeDiagnostics().map((diagnostic) => diagnostic.code)).toEqual([
+      'INVALID_METADATA',
+      'MALFORMED_ENVELOPE',
+    ]);
+    expect(getLikeIncomplete()).toBe(true);
   });
 
   it('reads legacy Like identifiers published before the bounded format', async () => {

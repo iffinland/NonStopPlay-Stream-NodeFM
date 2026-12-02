@@ -6,10 +6,12 @@
  * it only reflects the actual station/timeline/player lifecycle.
  * ============================================================ */
 
-import { useLiveRadioPlayerContext } from '../player';
+import { usePlayerStateSelector } from '../../../audio';
+import { useLiveRadioTimelineState } from '../player';
 
 export function LiveRadioLoadingIndicator() {
-  const { timeline, playerState } = useLiveRadioPlayerContext();
+  const { timeline } = useLiveRadioTimelineState();
+  const playbackState = usePlayerStateSelector((state) => state.playbackState);
 
   let label: string | null = null;
 
@@ -18,9 +20,9 @@ export function LiveRadioLoadingIndicator() {
   } else if (timeline.dataLoading) {
     label = 'Loading live radio…';
   } else if (
-    playerState.playbackState === 'resolving' ||
-    playerState.playbackState === 'preparing' ||
-    playerState.playbackState === 'buffering'
+    playbackState === 'resolving' ||
+    playbackState === 'preparing' ||
+    playbackState === 'buffering'
   ) {
     label = 'Preparing live radio…';
   }

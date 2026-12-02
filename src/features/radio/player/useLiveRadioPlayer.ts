@@ -11,7 +11,7 @@
  * without mutating the canonical timeline.
  * ============================================================ */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AudioTrack, PlayerState } from '../../../audio/playbackTypes';
 import { useAudioEngine, usePlayerState } from '../../../audio';
 import type { Track } from '../../../types/domain';
@@ -321,14 +321,15 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     const candidates = timeline.playbackCandidates;
     const contextKey = liveContextKey(live, candidates);
 
-    if (
-      !contextKey ||
-      loadedContextKeyRef.current === contextKey ||
-      resolutionInFlightRef.current
-    ) {
+    if (!contextKey) {
       return;
     }
 
+    // Retry poller for the current live context (B-07). Its dependencies are
+    // stable between real transitions, so it now survives long enough to
+    // fire. It is set up even while a resolution is in flight or the context
+    // is loaded, because a resolution started in this same commit may still
+    // fail; each tick re-checks those conditions itself.
     const timer = window.setInterval(() => {
       if (
         loadedContextKeyRef.current !== contextKey &&
@@ -451,7 +452,9 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [engine]);
 
+  // Stable across renders (B-06): read the current state through the ref.
   const togglePlayPause = useCallback(() => {
+    const playerState = playerStateRef.current;
     if (playerState.playbackState === 'playing') {
       userPausedRef.current = true;
       engine.pause();
@@ -470,7 +473,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     }
 
     engine.play();
-  }, [engine, playerState.mode, playerState.playbackState]);
+  }, [engine]);
 
   const playPlaylist = useCallback(
     (
@@ -543,21 +546,43 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     setRetryNonce((value) => value + 1);
   }, []);
 
-  return {
-    timeline,
-    playerState,
-    playbackError,
-    playbackWarning,
-    togglePlayPause,
-    playPlaylist,
-    playNext,
-    playPrevious,
-    togglePlaylistShuffle,
-    togglePlaylistLoop,
-    seek,
-    returnToLive,
-    setVolume: engine.setVolume.bind(engine),
-    toggleMute: engine.toggleMute.bind(engine),
-    retry,
-  };
+  const setVolume = useCallback((volume: number) => engine.setVolume(volume), [engine]);
+  const toggleMute = useCallback(() => engine.toggleMute(), [engine]);
+
+  return useMemo(
+    () => ({
+      timeline,
+      playerState,
+      playbackError,
+      playbackWarning,
+      togglePlayPause,
+      playPlaylist,
+      playNext,
+      playPrevious,
+      togglePlaylistShuffle,
+      togglePlaylistLoop,
+      seek,
+      returnToLive,
+      setVolume,
+      toggleMute,
+      retry,
+    }),
+    [
+      timeline,
+      playerState,
+      playbackError,
+      playbackWarning,
+      togglePlayPause,
+      playPlaylist,
+      playNext,
+      playPrevious,
+      togglePlaylistShuffle,
+      togglePlaylistLoop,
+      seek,
+      returnToLive,
+      setVolume,
+      toggleMute,
+      retry,
+    ],
+  );
 }

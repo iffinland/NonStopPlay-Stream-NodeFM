@@ -1,6 +1,6 @@
 export { AudioEngine, getAudioEngine, createAudioEngine } from './AudioEngine';
 export { AudioProvider } from './AudioProvider';
-export { useAudioEngine, usePlayerState } from './audioContext';
+export { useAudioEngine, usePlayerState, usePlayerStateSelector } from './audioContext';
 export {
   createPlaylistQueueState,
   getCurrentPlaylistTrack,

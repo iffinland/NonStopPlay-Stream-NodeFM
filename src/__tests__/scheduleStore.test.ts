@@ -30,7 +30,10 @@ import {
   createScheduleEventAction,
   createScheduleRecurrenceAction,
   deleteScheduleEventAction,
+  ScheduleIncompleteError,
   getScheduleEvents,
+  getScheduleIncomplete,
+  getScheduleUnavailableIdentifiers,
   getScheduleLoadAction,
   getScheduleLoaded,
   getScheduleRecurrences,
@@ -45,6 +48,7 @@ import {
   getScheduleRecurrenceQdnIdentifier,
 } from '../features/scheduling/services/scheduleService';
 import type { ScheduleEvent } from '../types/domain';
+import { QdnResourceReadError } from '../qortium/qdnReadError';
 
 const OWNER_NAME = 'Owner';
 const OWNER_ADDRESS = 'Q-owner';
@@ -275,6 +279,64 @@ describe('schedule reconstruction', () => {
 
     await loadScheduleStore(OWNER_NAME, OWNER_ADDRESS);
     expect(getScheduleLoaded()).toBe(true);
+    expect(getScheduleEvents()).toEqual([]);
+    expect(getScheduleIncomplete()).toBe(false);
+  });
+
+  it('keeps a transiently unavailable event unknown, marks the load incomplete and blocks writes', async () => {
+    const first = eventPayload('e-1', '2026-01-15T18:00:00.000Z', '2026-01-15T19:00:00.000Z');
+    const second = eventPayload('e-2', '2026-01-15T19:00:00.000Z', '2026-01-15T20:00:00.000Z');
+    mockedSearch.mockResolvedValue([eventResource('e-1'), eventResource('e-2')]);
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === getScheduleEventQdnIdentifier('e-1')) return first;
+      // A node's generic message for a resource it has not downloaded yet.
+      throw new Error('Data unavailable. Please try again later.');
+    });
+
+    await loadScheduleStore(OWNER_NAME, OWNER_ADDRESS);
+
+    expect(getScheduleLoaded()).toBe(true);
+    expect(getScheduleIncomplete()).toBe(true);
+    expect(getScheduleUnavailableIdentifiers()).toEqual([getScheduleEventQdnIdentifier('e-2')]);
+    expect(getScheduleEvents().map((event) => event.eventId)).toEqual(['e-1']);
+
+    // The unread e-2 occupies 19:00-20:00; a new event there must not publish.
+    await expect(
+      createScheduleEventAction(
+        {
+          title: 'Overlap',
+          startUtc: '2026-01-15T19:30:00.000Z',
+          endUtc: '2026-01-15T20:30:00.000Z',
+          source: { type: 'playlist', playlistId: 'playlist-1', playlistVersionId: 'version-1' },
+        },
+        OWNER_NAME,
+      ),
+    ).rejects.toBeInstanceOf(ScheduleIncompleteError);
+    await expect(deleteScheduleEventAction('e-1', OWNER_NAME)).rejects.toBeInstanceOf(
+      ScheduleIncompleteError,
+    );
+    expect(mockedPublish).not.toHaveBeenCalled();
+    expect(mockedDelete).not.toHaveBeenCalled();
+
+    // A complete reload restores the event and re-enables writes.
+    mockedFetch.mockImplementation(async (ref) =>
+      ref.identifier === getScheduleEventQdnIdentifier('e-1') ? first : second,
+    );
+    resetScheduleStore();
+    await loadScheduleStore(OWNER_NAME, OWNER_ADDRESS);
+    expect(getScheduleIncomplete()).toBe(false);
+    expect(getScheduleEvents().map((event) => event.eventId)).toEqual(['e-1', 'e-2']);
+  });
+
+  it('still treats a confirmed NOT_FOUND as a tombstone without marking the load incomplete', async () => {
+    mockedSearch.mockResolvedValue([eventResource('e-1')]);
+    mockedFetch.mockRejectedValue(
+      new QdnResourceReadError('NOT_FOUND', 'This resource was removed from the station.'),
+    );
+
+    await loadScheduleStore(OWNER_NAME, OWNER_ADDRESS);
+    expect(getScheduleLoaded()).toBe(true);
+    expect(getScheduleIncomplete()).toBe(false);
     expect(getScheduleEvents()).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ import {
   searchQdnResources,
 } from '../../../qortium/qdn';
 import type { StationNotice } from '../../../types/domain';
+import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
   NOTICE_IDENTIFIER_PREFIX,
   NOTICE_QDN_SERVICE,
@@ -75,13 +76,6 @@ function metadataFromResult(result: {
         ? result.updated
         : null,
   };
-}
-
-function isMissingResourceError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /does not exist|not found|not published|unavailable|empty payload/i.test(error.message)
-  );
 }
 
 async function loadNoticeRecordsInternal(publisherName: string): Promise<void> {
@@ -144,19 +138,18 @@ async function loadNoticeRecordsInternal(publisherName: string): Promise<void> {
         identifier: metadata.identifier,
       });
     } catch (error) {
-      if (isMissingResourceError(error)) {
-        diagnostics.push({
-          code: 'RESOURCE_UNAVAILABLE',
-          identifier,
-          detail: `Notice resource is unavailable: ${
-            error instanceof Error ? error.message : 'unknown error'
-          }`,
-        });
-        noticeIncomplete = true;
-        continue;
-      }
-
-      throw error;
+      // A confirmed absence and a transient read failure both leave this
+      // notice unknown: keep the partial result and mark the load incomplete
+      // rather than failing the whole notice list.
+      diagnostics.push({
+        code: 'RESOURCE_UNAVAILABLE',
+        identifier,
+        detail: `Notice resource ${
+          isConfirmedQdnNotFoundError(error) ? 'was not found' : 'is unavailable'
+        }: ${error instanceof Error ? error.message : 'unknown error'}`,
+      });
+      noticeIncomplete = true;
+      continue;
     }
 
     const notice = deserializeNoticeFromQdn(payload);

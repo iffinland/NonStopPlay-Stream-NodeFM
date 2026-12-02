@@ -3,9 +3,12 @@
  *
  * Loads the immutable data needed by the pure timeline engine:
  * default/scheduled playlist versions, dynamic occurrences, and
- * track metadata. Schedule events are intentionally separate;
- * Phase 3 supplies an empty concrete-event list until Phase 4
- * publishes scheduler resources.
+ * track metadata.
+ *
+ * A single unavailable record must not take the whole radio offline:
+ * failed playlist versions and tracks are recorded as unavailable and
+ * the pure engine/player report or skip them. Only versions the
+ * timeline can still use are loaded (see selectTimelineVersionIds).
  * ============================================================ */
 
 import type {
@@ -16,13 +19,13 @@ import type {
   Track,
 } from '../../../types/domain';
 import { fetchQdnResourceData } from '../../../qortium/qdn';
-import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
   deserializePlaylistVersionFromQdn,
   getPlaylistVersionQdnIdentifier,
 } from '../../playlists/services/playlistService';
 import { deserializeTrackFromQdn, getTrackQdnIdentifier } from '../../tracks/services/trackService';
-import { isValidPlaylistVersionRecord } from './timelineMath';
+import { isValidPlaylistVersionRecord, parseUtcTimestampMs } from './timelineMath';
+import { getNowUtcMs } from './clock';
 import { loadScheduleEventsForPublisher } from '../../scheduling/services/scheduleStore';
 import { loadRequestShowOccurrencesForPublisher } from '../../dynamic-programs/request-show/requestShowStore';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
@@ -34,7 +37,63 @@ export type RadioTimelineData = {
   dynamicOccurrences: Record<string, DynamicProgramOccurrence>;
   tracks: Record<string, Track>;
   unavailableTrackIds: string[];
+  /** Needed versions that could not be read or validated; the engine reports them. */
+  unavailablePlaylistVersionIds: string[];
 };
+
+/** Concurrent QDN record reads during the radio data load. */
+const RECORD_FETCH_CONCURRENCY = 8;
+
+/** Events that ended within this window still load their version. */
+export const PAST_EVENT_VERSION_MARGIN_MS = 15 * 60_000;
+
+/**
+ * Select the playlist versions the deterministic timeline can still use at
+ * or after `nowUtcMs`:
+ * - the station's default rotation version;
+ * - every playlist event that has not ended before `nowUtcMs - margin`;
+ * - the most recently ended playlist event, because the AutoDJ order after a
+ *   program avoids repeating that program's final track. Omitting it would
+ *   make this listener's default-rotation order differ from listeners who
+ *   loaded earlier, breaking the shared broadcast position.
+ *
+ * Every later "most recently ended" event is one that had not ended at load
+ * time, so it is already included.
+ */
+export function selectTimelineVersionIds(
+  station: Station,
+  scheduleEvents: readonly ScheduleEvent[],
+  nowUtcMs: number,
+  marginMs = PAST_EVENT_VERSION_MARGIN_MS,
+): string[] {
+  const versionIds = new Set<string>([station.defaultRotationPlaylistVersionId]);
+  let latestEnded: { endUtcMs: number; event: ScheduleEvent } | null = null;
+
+  for (const event of scheduleEvents) {
+    const endUtcMs = parseUtcTimestampMs(event.endUtc);
+
+    if (endUtcMs !== null && endUtcMs <= nowUtcMs) {
+      if (!latestEnded || endUtcMs > latestEnded.endUtcMs) {
+        latestEnded = { endUtcMs, event };
+      }
+    }
+
+    if (event.source.type !== 'playlist') {
+      continue;
+    }
+
+    // Malformed intervals are kept so the engine can still report them.
+    if (endUtcMs === null || endUtcMs > nowUtcMs - marginMs) {
+      versionIds.add(event.source.playlistVersionId);
+    }
+  }
+
+  if (latestEnded?.event.source.type === 'playlist') {
+    versionIds.add(latestEnded.event.source.playlistVersionId);
+  }
+
+  return [...versionIds];
+}
 
 type DataListener = () => void;
 
@@ -141,17 +200,16 @@ export async function loadRadioTimelineData(
     const playlistVersions: Record<string, PlaylistVersion> = {};
     const tracks: Record<string, Track> = {};
     const unavailableTrackIds: string[] = [];
+    const unavailablePlaylistVersionIds: string[] = [];
     const dynamicOccurrences: Record<string, DynamicProgramOccurrence> = {};
-    const versionIds = new Set<string>([station.defaultRotationPlaylistVersionId]);
 
-    const scheduleEvents = await loadScheduleEventsForPublisher(publisherName);
-    for (const event of scheduleEvents) {
-      if (event.source.type === 'playlist') {
-        versionIds.add(event.source.playlistVersionId);
-      }
-    }
+    // Schedule events and Request Show occurrences are independent reads.
+    const [scheduleEvents, occurrenceRecords] = await Promise.all([
+      loadScheduleEventsForPublisher(publisherName),
+      loadRequestShowOccurrencesForPublisher(publisherName),
+    ]);
+    const versionIds = selectTimelineVersionIds(station, scheduleEvents, getNowUtcMs());
 
-    const occurrenceRecords = await loadRequestShowOccurrencesForPublisher(publisherName);
     for (const occurrence of occurrenceRecords) {
       if (dynamicOccurrences[occurrence.occurrenceId]) {
         throw new Error(`Duplicate Request Show occurrence: ${occurrence.occurrenceId}`);
@@ -160,15 +218,31 @@ export async function loadRadioTimelineData(
       dynamicOccurrences[occurrence.occurrenceId] = occurrence;
     }
 
-    for (const versionId of versionIds) {
-      const payload = await fetchRecord({
-        service: 'JSON',
-        name: publisherName,
-        identifier: getPlaylistVersionQdnIdentifier(versionId),
-      });
-      const version = requireVersion(payload, versionId);
-      playlistVersions[versionId] = version;
-    }
+    // Fetch concurrently, then assemble in input order so object key order
+    // and the unavailable lists stay deterministic regardless of timing.
+    const versionResults = await mapWithConcurrency(
+      versionIds,
+      RECORD_FETCH_CONCURRENCY,
+      async (versionId) => {
+        try {
+          const payload = await fetchRecord({
+            service: 'JSON',
+            name: publisherName,
+            identifier: getPlaylistVersionQdnIdentifier(versionId),
+          });
+          return requireVersion(payload, versionId);
+        } catch {
+          // The engine reports `playlist-version-unavailable` (or the default
+          // rotation equivalent) only if this version is actually on air.
+          return null;
+        }
+      },
+    );
+    versionIds.forEach((versionId, index) => {
+      const version = versionResults[index];
+      if (version) playlistVersions[versionId] = version;
+      else unavailablePlaylistVersionIds.push(versionId);
+    });
 
     const trackIds = new Set<string>();
     for (const version of Object.values(playlistVersions)) {
@@ -182,26 +256,29 @@ export async function loadRadioTimelineData(
       }
     }
 
-    await mapWithConcurrency([...trackIds], 8, async (trackId) => {
-      let payload: unknown;
-
-      try {
-        payload = await fetchRecord({
-          service: 'JSON',
-          name: publisherName,
-          identifier: getTrackQdnIdentifier(trackId),
-        });
-      } catch (error) {
-        if (isConfirmedQdnNotFoundError(error)) {
-          unavailableTrackIds.push(trackId);
-          return;
+    const orderedTrackIds = [...trackIds];
+    const trackResults = await mapWithConcurrency(
+      orderedTrackIds,
+      RECORD_FETCH_CONCURRENCY,
+      async (trackId) => {
+        try {
+          const payload = await fetchRecord({
+            service: 'JSON',
+            name: publisherName,
+            identifier: getTrackQdnIdentifier(trackId),
+          });
+          return requireTrack(payload, trackId);
+        } catch {
+          // Missing, unreadable and malformed metadata are all skipped by the
+          // player's deterministic fallback; the canonical timeline is unchanged.
+          return null;
         }
-
-        throw error;
-      }
-
-      const track = requireTrack(payload, trackId);
-      tracks[trackId] = track;
+      },
+    );
+    orderedTrackIds.forEach((trackId, index) => {
+      const track = trackResults[index];
+      if (track) tracks[trackId] = track;
+      else unavailableTrackIds.push(trackId);
     });
 
     if (epoch !== dataEpoch || dataLoadKey !== targetKey) {
@@ -215,6 +292,7 @@ export async function loadRadioTimelineData(
       dynamicOccurrences,
       tracks,
       unavailableTrackIds,
+      unavailablePlaylistVersionIds,
     };
     dataLoaded = true;
   } catch (error) {

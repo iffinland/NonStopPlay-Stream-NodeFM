@@ -135,6 +135,26 @@ describe('notice store discovery', () => {
     expect(getNoticeIncomplete()).toBe(true);
   });
 
+  it('keeps partial results instead of failing when a notice read fails transiently', async () => {
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'station', identifier: 'nodefm-notice-a', created: 1 },
+      { service: 'JSON', name: 'station', identifier: 'nodefm-notice-b', created: 2 },
+    ]);
+    mockedFetch.mockImplementation(async ({ identifier }) => {
+      if (identifier === 'nodefm-notice-b') {
+        throw new Error('[REQUEST_TIMEOUT] Qortal request FETCH_QDN_RESOURCE timed out');
+      }
+
+      return noticePayload('Good', (identifier as string).slice('nodefm-notice-'.length));
+    });
+
+    await loadNotices('station');
+
+    expect(getNoticeError()).toBeNull();
+    expect(getNoticeRecords()).toHaveLength(1);
+    expect(getNoticeIncomplete()).toBe(true);
+  });
+
   it('rejects publisher mismatches without accepting their payloads', async () => {
     mockedSearch.mockResolvedValue([
       {

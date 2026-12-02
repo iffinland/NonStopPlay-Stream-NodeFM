@@ -26,7 +26,10 @@ import {
   loadRadioTimelineData,
   resetRadioTimelineData,
 } from '../features/radio/timeline/radioTimelineDataStore';
-import type { Station } from '../types/domain';
+import { resolveLiveState, setNowUtcMsProviderForTests } from '../features/radio/timeline';
+import { getScheduleEventQdnIdentifier } from '../features/scheduling/services/scheduleService';
+import { QdnResourceReadError } from '../qortium/qdnReadError';
+import type { ScheduleEvent, Station } from '../types/domain';
 
 const mockedFetch = vi.mocked(fetchQdnResourceData);
 const mockedSearch = vi.mocked(searchQdnResources);
@@ -116,7 +119,7 @@ describe('radio timeline data store', () => {
     expect(Object.keys(getRadioTimelineData()?.tracks ?? {})).toEqual(['track-1', 'track-2']);
   });
 
-  it('reports unavailable or invalid default versions as data errors', async () => {
+  it('records an invalid default version as unavailable and lets the engine report it', async () => {
     const invalidVersion = {
       ...makeVersion(),
       tracks: [{ trackId: 'track-1', durationMs: 0 }],
@@ -126,11 +129,21 @@ describe('radio timeline data store', () => {
 
     await loadRadioTimelineData(station, 'Owner');
 
-    expect(getRadioTimelineDataLoaded()).toBe(false);
-    expect(getRadioTimelineDataError()).toMatch(/invalid or unavailable playlist version/i);
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    const data = getRadioTimelineData()!;
+    expect(data.unavailablePlaylistVersionIds).toEqual(['version-1']);
+    expect(data.playlistVersions).toEqual({});
+    expect(
+      resolveLiveState(Date.parse('2026-01-02T00:00:00.000Z'), {
+        station,
+        scheduleEvents: data.scheduleEvents,
+        playlistVersions: data.playlistVersions,
+        dynamicOccurrences: data.dynamicOccurrences,
+      }),
+    ).toMatchObject({ status: 'error', code: 'no-default-playlist-version' });
   });
 
-  it('keeps transient or unavailable track reads fatal', async () => {
+  it('records transient track read failures as unavailable instead of failing the radio', async () => {
     const version = makeVersion();
     mockedFetch.mockImplementation(async (ref) => {
       if (ref.identifier === getPlaylistVersionQdnIdentifier('version-1')) {
@@ -142,8 +155,9 @@ describe('radio timeline data store', () => {
 
     await loadRadioTimelineData(station, 'Owner');
 
-    expect(getRadioTimelineDataLoaded()).toBe(false);
-    expect(getRadioTimelineDataError()).toMatch(/track resource is unavailable/i);
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    expect(getRadioTimelineDataError()).toBeNull();
+    expect(getRadioTimelineData()?.unavailableTrackIds).toEqual(['track-1', 'track-2']);
   });
 
   it('skips a confirmed missing track and continues loading the rest', async () => {
@@ -174,7 +188,7 @@ describe('radio timeline data store', () => {
     expect(getRadioTimelineData()?.unavailableTrackIds).toEqual(['track-1']);
   });
 
-  it('keeps malformed track metadata fatal', async () => {
+  it('records malformed track metadata as unavailable', async () => {
     const version = makeVersion();
     mockedFetch.mockImplementation(async (ref) => {
       if (ref.identifier === getPlaylistVersionQdnIdentifier('version-1')) {
@@ -194,8 +208,9 @@ describe('radio timeline data store', () => {
 
     await loadRadioTimelineData(station, 'NodeFM');
 
-    expect(getRadioTimelineDataLoaded()).toBe(false);
-    expect(getRadioTimelineDataError()).toMatch(/invalid or unavailable track metadata/i);
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    expect(getRadioTimelineData()?.unavailableTrackIds).toEqual(['track-1']);
+    expect(Object.keys(getRadioTimelineData()?.tracks ?? {})).toEqual(['track-2']);
   });
 
   it('matches the observed listener-submission missing-track identifier', async () => {
@@ -227,5 +242,240 @@ describe('radio timeline data store', () => {
 
     expect(getRadioTimelineDataLoaded()).toBe(true);
     expect(getRadioTimelineData()?.unavailableTrackIds).toEqual([missingTrackId]);
+  });
+});
+
+describe('radio timeline data resilience (A-01)', () => {
+  const NOW = Date.parse('2026-03-10T12:00:00.000Z');
+
+  function playlistEvent(
+    eventId: string,
+    startUtc: string,
+    endUtc: string,
+    playlistVersionId: string,
+  ): ScheduleEvent {
+    return {
+      schemaVersion: 1,
+      eventId,
+      title: `Program ${eventId}`,
+      startUtc,
+      endUtc,
+      source: { type: 'playlist', playlistId: 'playlist-1', playlistVersionId },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+  }
+
+  function mockSchedule(events: ScheduleEvent[], missingEventIds: string[] = []) {
+    mockedSearch.mockImplementation(async (params) =>
+      params.query === 'nodefm-schedule-'
+        ? [...events.map((event) => event.eventId), ...missingEventIds].map((eventId) => ({
+            service: 'JSON',
+            name: 'Owner',
+            identifier: getScheduleEventQdnIdentifier(eventId),
+          }))
+        : [],
+    );
+  }
+
+  function mockFetch(
+    events: ScheduleEvent[],
+    versions: Record<string, unknown>,
+    missingEventIds: string[] = [],
+  ) {
+    mockedFetch.mockImplementation(async (ref) => {
+      for (const event of events) {
+        if (ref.identifier === getScheduleEventQdnIdentifier(event.eventId)) return event;
+      }
+      for (const eventId of missingEventIds) {
+        if (ref.identifier === getScheduleEventQdnIdentifier(eventId)) {
+          throw new QdnResourceReadError(
+            'NOT_FOUND',
+            'This resource was removed from the station.',
+          );
+        }
+      }
+      for (const [versionId, version] of Object.entries(versions)) {
+        if (ref.identifier === getPlaylistVersionQdnIdentifier(versionId)) {
+          if (version instanceof Error) throw version;
+          return version;
+        }
+      }
+      if (ref.identifier === getTrackQdnIdentifier('track-1')) {
+        return trackPayload('track-1', 60_000);
+      }
+      if (ref.identifier === getTrackQdnIdentifier('track-2')) {
+        return trackPayload('track-2', 90_000);
+      }
+      throw new Error(`Unexpected fetch: ${ref.identifier}`);
+    });
+  }
+
+  function liveAt(nowUtcMs: number) {
+    const data = getRadioTimelineData()!;
+    return resolveLiveState(nowUtcMs, {
+      station,
+      scheduleEvents: data.scheduleEvents,
+      playlistVersions: data.playlistVersions,
+      dynamicOccurrences: data.dynamicOccurrences,
+    });
+  }
+
+  beforeEach(() => {
+    resetRadioTimelineData();
+    mockedFetch.mockReset();
+    mockedSearch.mockReset();
+    setNowUtcMsProviderForTests(() => NOW);
+    return () => setNowUtcMsProviderForTests(null);
+  });
+
+  it('does not fetch versions of long-past events that the timeline can no longer use', async () => {
+    const old = playlistEvent(
+      'old',
+      '2026-03-01T10:00:00.000Z',
+      '2026-03-01T11:00:00.000Z',
+      'version-old',
+    );
+    const recent = playlistEvent(
+      'recent',
+      '2026-03-09T10:00:00.000Z',
+      '2026-03-09T11:00:00.000Z',
+      'version-1',
+    );
+    mockSchedule([old, recent]);
+    mockFetch([old, recent], { 'version-1': makeVersion() });
+
+    await loadRadioTimelineData(station, 'Owner');
+
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ identifier: getPlaylistVersionQdnIdentifier('version-old') }),
+    );
+    expect(liveAt(NOW).status).toBe('ready');
+  });
+
+  it('keeps the radio playing when the most recent past event has a failing version', async () => {
+    const past = playlistEvent(
+      'past',
+      '2026-03-09T10:00:00.000Z',
+      '2026-03-09T11:00:00.000Z',
+      'version-broken',
+    );
+    mockSchedule([past]);
+    mockFetch([past], {
+      'version-1': makeVersion(),
+      'version-broken': new Error('Data unavailable. Please try again later.'),
+    });
+
+    await loadRadioTimelineData(station, 'Owner');
+
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    expect(getRadioTimelineDataError()).toBeNull();
+    expect(getRadioTimelineData()?.unavailablePlaylistVersionIds).toEqual(['version-broken']);
+    expect(liveAt(NOW)).toMatchObject({ status: 'ready', live: { mode: 'default-rotation' } });
+  });
+
+  it('reports a clear unavailable state for an active event whose version fails', async () => {
+    const active = playlistEvent(
+      'active',
+      '2026-03-10T11:00:00.000Z',
+      '2026-03-10T13:00:00.000Z',
+      'version-broken',
+    );
+    mockSchedule([active]);
+    mockFetch([active], {
+      'version-1': makeVersion(),
+      'version-broken': new Error('Data unavailable. Please try again later.'),
+    });
+
+    await loadRadioTimelineData(station, 'Owner');
+
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    expect(liveAt(NOW)).toMatchObject({ status: 'error', code: 'playlist-version-unavailable' });
+    // After the program ends, default rotation resumes from the same data.
+    expect(liveAt(Date.parse('2026-03-10T13:30:00.000Z')).status).toBe('ready');
+  });
+
+  it('skips a past schedule record confirmed NOT_FOUND', async () => {
+    const recent = playlistEvent(
+      'recent',
+      '2026-03-09T10:00:00.000Z',
+      '2026-03-09T11:00:00.000Z',
+      'version-1',
+    );
+    mockSchedule([recent], ['removed']);
+    mockFetch([recent], { 'version-1': makeVersion() }, ['removed']);
+
+    await loadRadioTimelineData(station, 'Owner');
+
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+    expect(getRadioTimelineData()?.scheduleEvents.map((event) => event.eventId)).toEqual([
+      'recent',
+    ]);
+  });
+});
+
+describe('radio timeline data load ordering (B-03)', () => {
+  beforeEach(() => {
+    resetRadioTimelineData();
+    mockedFetch.mockReset();
+    mockedSearch.mockReset();
+  });
+
+  it('starts schedule and Request Show discovery together', async () => {
+    const started: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockedSearch.mockImplementation(async (params) => {
+      started.push(String(params.query));
+      await gate;
+      return [];
+    });
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === getPlaylistVersionQdnIdentifier('version-1')) return makeVersion();
+      return trackPayload(String(ref.identifier).replace('nodefm-track-', ''), 60_000);
+    });
+
+    const load = loadRadioTimelineData(station, 'Owner');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(started).toHaveLength(2);
+    release();
+    await load;
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+  });
+
+  it('keeps track and unavailable-track order independent of fetch completion order', async () => {
+    const version = makeVersion([
+      { trackId: 'track-1', durationMs: 60_000 },
+      { trackId: 'track-2', durationMs: 60_000 },
+      { trackId: 'track-3', durationMs: 60_000 },
+      { trackId: 'track-4', durationMs: 60_000 },
+    ]);
+    mockedSearch.mockResolvedValue([]);
+    // Earlier tracks answer later, so completion order is reversed.
+    const delays: Record<string, number> = {
+      'track-1': 40,
+      'track-2': 30,
+      'track-3': 20,
+      'track-4': 10,
+    };
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === getPlaylistVersionQdnIdentifier('version-1')) return version;
+      const trackId = String(ref.identifier).replace('nodefm-track-', '');
+      await new Promise((resolve) => setTimeout(resolve, delays[trackId]));
+      if (trackId === 'track-1' || trackId === 'track-3') {
+        throw new Error('Data unavailable. Please try again later.');
+      }
+      return trackPayload(trackId, 60_000);
+    });
+
+    await loadRadioTimelineData(station, 'Owner');
+
+    const data = getRadioTimelineData()!;
+    expect(Object.keys(data.tracks)).toEqual(['track-2', 'track-4']);
+    expect(data.unavailableTrackIds).toEqual(['track-1', 'track-3']);
+    expect(Object.keys(data.playlistVersions)).toEqual(['version-1']);
   });
 });
