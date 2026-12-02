@@ -15,6 +15,7 @@ import {
   type LiveState,
   type TimelineInput,
   type TimelineResult,
+  type UpcomingResult,
   type UpcomingTrack,
 } from '../timeline';
 import { useStation } from '../../station';
@@ -50,6 +51,9 @@ export type UseRadioTimelineResult = {
 
 const UPCOMING_COUNT = 5;
 const BACKGROUND_UPCOMING_COUNT = 0;
+// Background audio is out of scope (count 0): return one stable empty result
+// instead of resolving the timeline again on every tick (B-05).
+const EMPTY_UPCOMING: UpcomingResult = { status: 'ready', tracks: [] };
 
 export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   const {
@@ -88,7 +92,10 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   );
 
   const backgroundUpcomingResult = useMemo(
-    () => getUpcomingTracks(nowUtcMs, BACKGROUND_UPCOMING_COUNT, timelineInput),
+    () =>
+      BACKGROUND_UPCOMING_COUNT > 0
+        ? getUpcomingTracks(nowUtcMs, BACKGROUND_UPCOMING_COUNT, timelineInput)
+        : EMPTY_UPCOMING,
     [nowUtcMs, timelineInput],
   );
 
