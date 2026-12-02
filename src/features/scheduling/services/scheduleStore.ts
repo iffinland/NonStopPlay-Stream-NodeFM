@@ -47,6 +47,7 @@ import { compileScheduleRecurrence, recurrencePeriodEnd } from './recurrenceComp
 import { formatZonedDateInput } from './timezone';
 import { parseUtcTimestampMs } from './scheduleService';
 import { hasStationAccess } from '../../../qortium/stationAccess';
+import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
 import {
   generateRequestShowOccurrence,
@@ -61,6 +62,8 @@ let scheduleRecurrences: ScheduleRecurrence[] = [];
 let scheduleLoaded = false;
 let scheduleLoading = false;
 let scheduleError: string | null = null;
+let scheduleIncomplete = false;
+let scheduleUnavailableIdentifiers: string[] = [];
 let scheduleEpoch = 0;
 let scheduleActiveScope: string | null = null;
 
@@ -74,11 +77,27 @@ function scopeKey(ownerName: string, ownerAddress: string): string {
   return `${ownerAddress}\u0000${ownerName}`;
 }
 
-function isMissingResourceError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /does not exist|not found|not published|unavailable|empty payload/i.test(error.message)
-  );
+/**
+ * Thrown by every schedule write while the admin store is incomplete. A
+ * record that could not be read (as opposed to one confirmed missing) may
+ * still be a live event, so conflict checks against the loaded set would be
+ * unsafe until a complete reload succeeds.
+ */
+export class ScheduleIncompleteError extends Error {
+  constructor(readonly unavailableIdentifiers: readonly string[]) {
+    super(
+      `The schedule could not be loaded completely (${unavailableIdentifiers.length} record${
+        unavailableIdentifiers.length === 1 ? '' : 's'
+      } unavailable). Reload the schedule before changing it.`,
+    );
+    this.name = 'ScheduleIncompleteError';
+  }
+}
+
+function assertScheduleWritable(): void {
+  if (scheduleIncomplete) {
+    throw new ScheduleIncompleteError(scheduleUnavailableIdentifiers);
+  }
 }
 
 function scheduleEventPublishResource(
@@ -416,6 +435,15 @@ export function getScheduleError(): string | null {
   return scheduleError;
 }
 
+/** True when some schedule records could not be read; writes are blocked. */
+export function getScheduleIncomplete(): boolean {
+  return scheduleIncomplete;
+}
+
+export function getScheduleUnavailableIdentifiers(): readonly string[] {
+  return scheduleUnavailableIdentifiers;
+}
+
 export function getScheduleActiveScope(): string | null {
   return scheduleActiveScope;
 }
@@ -477,19 +505,27 @@ async function discoverScheduleIdentifiers(ownerName: string) {
   return identifiers;
 }
 
-async function fetchScheduleRecord(ownerName: string, identifier: string): Promise<unknown> {
-  try {
-    return await fetchQdnResourceData({
-      service: SCHEDULE_QDN_SERVICE,
-      name: ownerName,
-      identifier,
-    });
-  } catch (error) {
-    if (isMissingResourceError(error)) {
-      return { nodefmTombstone: true, identifier };
-    }
+type ScheduleRecordRead =
+  { status: 'ok'; payload: unknown } | { status: 'tombstone' } | { status: 'unavailable' };
 
-    throw error;
+async function fetchScheduleRecord(
+  ownerName: string,
+  identifier: string,
+): Promise<ScheduleRecordRead> {
+  try {
+    return {
+      status: 'ok',
+      payload: await fetchQdnResourceData({
+        service: SCHEDULE_QDN_SERVICE,
+        name: ownerName,
+        identifier,
+      }),
+    };
+  } catch (error) {
+    // Only a confirmed absence is a removal. Any other read failure (for
+    // example a node's generic "data unavailable" for a resource it has not
+    // downloaded yet) leaves the record unknown, never deleted.
+    return isConfirmedQdnNotFoundError(error) ? { status: 'tombstone' } : { status: 'unavailable' };
   }
 }
 
@@ -512,17 +548,21 @@ export async function loadScheduleStore(ownerName: string, ownerAddress: string)
     const identifiers = await discoverScheduleIdentifiers(ownerName);
     const loadedEvents: ScheduleEvent[] = [];
     const loadedRecurrences: ScheduleRecurrence[] = [];
+    const unavailableIdentifiers: string[] = [];
 
     for (const identifier of identifiers) {
-      const payload = await fetchScheduleRecord(ownerName, identifier);
+      const read = await fetchScheduleRecord(ownerName, identifier);
 
-      if (
-        payload &&
-        typeof payload === 'object' &&
-        (payload as { nodefmTombstone?: boolean }).nodefmTombstone === true
-      ) {
+      if (read.status === 'tombstone') {
         continue;
       }
+
+      if (read.status === 'unavailable') {
+        unavailableIdentifiers.push(identifier);
+        continue;
+      }
+
+      const payload = read.payload;
 
       if (identifier.startsWith(SCHEDULE_RECURRENCE_IDENTIFIER_PREFIX)) {
         const recurrence = deserializeScheduleRecurrenceFromQdn(payload);
@@ -550,6 +590,8 @@ export async function loadScheduleStore(ownerName: string, ownerAddress: string)
 
     scheduleEvents = loadedEvents;
     scheduleRecurrences = loadedRecurrences;
+    scheduleIncomplete = unavailableIdentifiers.length > 0;
+    scheduleUnavailableIdentifiers = unavailableIdentifiers;
     scheduleLoaded = true;
   } catch (error) {
     if (epoch !== scheduleEpoch || scheduleActiveScope !== targetScope) {
@@ -619,6 +661,8 @@ export function resetScheduleStore(): void {
   scheduleLoaded = false;
   scheduleLoading = false;
   scheduleError = null;
+  scheduleIncomplete = false;
+  scheduleUnavailableIdentifiers = [];
   scheduleActiveScope = null;
   scheduleEpoch += 1;
   notify();
@@ -653,6 +697,7 @@ export async function createScheduleEventAction(
   input: CreateScheduleEventInput,
   ownerName: string,
 ): Promise<ScheduleEvent> {
+  assertScheduleWritable();
   const event = createScheduleEvent(input);
   const conflicts = assertNoConflicts(event);
 
@@ -705,6 +750,7 @@ export async function updateScheduleEventAction(
   input: EditScheduleEventInput,
   ownerName: string,
 ): Promise<ScheduleEvent> {
+  assertScheduleWritable();
   const index = scheduleEvents.findIndex((event) => event.eventId === eventId);
   if (index === -1) {
     throw new Error(`Schedule event not found: ${eventId}`);
@@ -731,6 +777,7 @@ export async function updateScheduleEventAction(
 }
 
 export async function deleteScheduleEventAction(eventId: string, ownerName: string): Promise<void> {
+  assertScheduleWritable();
   const index = scheduleEvents.findIndex((event) => event.eventId === eventId);
   if (index === -1) {
     throw new Error(`Schedule event not found: ${eventId}`);
@@ -916,6 +963,7 @@ export async function createScheduleRecurrenceAction(
   ownerName: string,
   nowUtcMs: number,
 ): Promise<ScheduleRecurrence> {
+  assertScheduleWritable();
   const recurrence = createScheduleRecurrence(input);
   assertRecurrenceReconcileSafe(recurrence, nowUtcMs);
   await persistScheduleRecurrence(recurrence, ownerName);
@@ -938,6 +986,7 @@ export async function updateScheduleRecurrenceAction(
   ownerName: string,
   nowUtcMs: number,
 ): Promise<ScheduleRecurrence> {
+  assertScheduleWritable();
   const index = scheduleRecurrences.findIndex(
     (recurrence) => recurrence.recurrenceId === recurrenceId,
   );
@@ -975,6 +1024,7 @@ export async function retryScheduleRecurrenceEventsAction(
   ownerName: string,
   nowUtcMs: number,
 ): Promise<ScheduleRecurrenceApplyResult> {
+  assertScheduleWritable();
   const recurrence = scheduleRecurrences.find((item) => item.recurrenceId === recurrenceId);
   if (!recurrence) {
     throw new Error(`Schedule recurrence not found: ${recurrenceId}`);
@@ -992,6 +1042,7 @@ export async function deleteScheduleRecurrenceAction(
   ownerName: string,
   nowUtcMs: number,
 ): Promise<ScheduleRecurrenceDeleteResult> {
+  assertScheduleWritable();
   const recurrence = scheduleRecurrences.find((item) => item.recurrenceId === recurrenceId);
   if (!recurrence) {
     throw new Error(`Schedule recurrence not found: ${recurrenceId}`);
@@ -1174,6 +1225,7 @@ export async function saveRecurringProgramAction(
   existingId?: string,
   requestShow?: RequestShowPublication,
 ): Promise<ScheduleRecurrence> {
+  assertScheduleWritable();
   const epoch = scheduleEpoch;
   const previous = existingId
     ? scheduleRecurrences.find((r) => r.recurrenceId === existingId)
@@ -1229,6 +1281,7 @@ export async function saveScheduledProgramAction(
   existingId?: string,
   requestShow?: RequestShowPublication,
 ): Promise<ScheduleEvent> {
+  assertScheduleWritable();
   const epoch = scheduleEpoch;
   const previous = existingId
     ? scheduleEvents.find((event) => event.eventId === existingId)

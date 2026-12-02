@@ -13,6 +13,7 @@ import {
   searchQdnResources,
 } from '../../../qortium/qdn';
 import { resolveNameWalletAddress } from '../../../qortium/identity';
+import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import type { TrackLikeAggregate, TrackLikeRecord } from './likeService';
 import {
   LIKE_IDENTIFIER_PREFIX,
@@ -47,13 +48,6 @@ const listeners = new Set<LikeListener>();
 
 function notify() {
   listeners.forEach((listener) => listener());
-}
-
-function isMissingResourceError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /does not exist|not found|not published|unavailable|empty payload/i.test(error.message)
-  );
 }
 
 function identityValidator(): LikeIdentityValidator {
@@ -215,7 +209,9 @@ async function loadLikeRecordsInternal(): Promise<void> {
         identifier: metadata.identifier,
       });
     } catch (error) {
-      if (isMissingResourceError(error)) {
+      // Only a confirmed absence is skipped silently; any other read failure
+      // keeps the load incomplete below instead of hiding the Like.
+      if (isConfirmedQdnNotFoundError(error)) {
         continue;
       }
 

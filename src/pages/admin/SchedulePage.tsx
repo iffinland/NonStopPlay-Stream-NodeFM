@@ -68,6 +68,7 @@ export default function SchedulePage() {
     loaded: schedulesLoaded,
     loading: schedulesLoading,
     error: schedulesError,
+    incomplete: schedulesIncomplete,
     events,
     recurrences,
     getRecurrence,
@@ -333,6 +334,20 @@ export default function SchedulePage() {
         {scheduleAction === 'create' && !canAuthor && playlistsLoaded && (
           <p className="admin-schedule__hint">
             Schedule Playlist requires at least one playlist before a program can be created.
+          </p>
+        )}
+
+        {schedulesIncomplete && (
+          <p className="form-error" role="alert">
+            Some schedule records could not be loaded from QDN. Schedule changes are disabled until
+            a complete reload succeeds.{' '}
+            <button
+              className="button button--secondary"
+              type="button"
+              onClick={() => void refreshSchedules()}
+            >
+              Reload schedule
+            </button>
           </p>
         )}
 

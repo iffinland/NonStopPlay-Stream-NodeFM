@@ -20,12 +20,14 @@ vi.mock('../qortium/identity', () => ({
 
 import { fetchQdnResourceData, publishResource, searchQdnResources } from '../qortium/qdn';
 import { resolveNameWalletAddress } from '../qortium/identity';
+import { QdnResourceReadError } from '../qortium/qdnReadError';
 import {
   buildLegacyTrackLikeIdentifier,
   buildTrackLikeEnvelope,
   buildTrackLikeIdentifier,
 } from '../features/likes/services/likeService';
 import {
+  getLikeIncomplete,
   getLikeRecords,
   getTrackLikeAggregate,
   loadLikeRecords,
@@ -93,6 +95,44 @@ describe('Like store discovery', () => {
     expect(mockedFetch).toHaveBeenCalledTimes(2);
     expect(getLikeRecords()).toHaveLength(2);
     expect(getTrackLikeAggregate('track-1').count).toBe(2);
+  });
+
+  it('marks the load incomplete when a Like read fails transiently, but skips a confirmed NOT_FOUND', async () => {
+    const alice = envelope('track-1', 'alice', 'Q-alice');
+    const bob = envelope('track-1', 'bob', 'Q-bob');
+    const carol = envelope('track-1', 'carol', 'Q-carol');
+
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'alice', identifier: alice.identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'bob', identifier: bob.identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'carol', identifier: carol.identifier, created: 1, updated: 2 },
+    ]);
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === alice.identifier) return alice.payload;
+      if (ref.identifier === bob.identifier) {
+        throw new QdnResourceReadError('NOT_FOUND', 'QDN resource does not exist');
+      }
+      throw new Error('Data unavailable. Please try again later.');
+    });
+    mockedResolveName.mockResolvedValue('Q-alice');
+
+    await loadLikeRecords();
+
+    expect(getLikeRecords()).toHaveLength(1);
+    expect(getLikeIncomplete()).toBe(true);
+  });
+
+  it('does not mark the load incomplete for a confirmed NOT_FOUND alone', async () => {
+    const bob = envelope('track-1', 'bob', 'Q-bob');
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'bob', identifier: bob.identifier, created: 1, updated: 2 },
+    ]);
+    mockedFetch.mockRejectedValue(new QdnResourceReadError('NOT_FOUND', 'does not exist'));
+
+    await loadLikeRecords();
+
+    expect(getLikeRecords()).toHaveLength(0);
+    expect(getLikeIncomplete()).toBe(false);
   });
 
   it('reads legacy Like identifiers published before the bounded format', async () => {
