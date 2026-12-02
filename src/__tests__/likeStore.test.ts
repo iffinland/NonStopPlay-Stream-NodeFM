@@ -27,6 +27,7 @@ import {
   buildTrackLikeIdentifier,
 } from '../features/likes/services/likeService';
 import {
+  getLikeDiagnostics,
   getLikeIncomplete,
   getLikeRecords,
   getTrackLikeAggregate,
@@ -133,6 +134,46 @@ describe('Like store discovery', () => {
 
     expect(getLikeRecords()).toHaveLength(0);
     expect(getLikeIncomplete()).toBe(false);
+  });
+
+  it('keeps discovery order for records and diagnostics when fetches finish out of order (B-04)', async () => {
+    const likes = ['a', 'b', 'c', 'd'].map((suffix) =>
+      envelope('track-1', `user-${suffix}`, `Q-${suffix}`),
+    );
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'user-a', identifier: likes[0].identifier, created: 1, updated: 2 },
+      { service: 'JSON', identifier: 'nodefm-like-no-metadata' },
+      { service: 'JSON', name: 'user-b', identifier: likes[1].identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'user-c', identifier: likes[2].identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'user-d', identifier: likes[3].identifier, created: 1, updated: 2 },
+    ]);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const delays = [40, 30, 20, 10];
+    mockedFetch.mockImplementation(async (ref) => {
+      const index = likes.findIndex((like) => like.identifier === ref.identifier);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, delays[index]));
+      inFlight -= 1;
+      if (index === 1) throw new Error('Data unavailable. Please try again later.');
+      return likes[index].payload;
+    });
+    mockedResolveName.mockImplementation(async (name) => `Q-${name.slice('user-'.length)}`);
+
+    await loadLikeRecords();
+
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(getLikeRecords().map((record) => record.metadata.identifier)).toEqual([
+      likes[0].identifier,
+      likes[2].identifier,
+      likes[3].identifier,
+    ]);
+    expect(getLikeDiagnostics().map((diagnostic) => diagnostic.code)).toEqual([
+      'INVALID_METADATA',
+      'MALFORMED_ENVELOPE',
+    ]);
+    expect(getLikeIncomplete()).toBe(true);
   });
 
   it('reads legacy Like identifiers published before the bounded format', async () => {

@@ -14,6 +14,7 @@ import {
 } from '../../../qortium/qdn';
 import { resolveNameWalletAddress } from '../../../qortium/identity';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { mapWithConcurrency } from '../../../utils/mapConcurrent';
 import type { TrackLikeAggregate, TrackLikeRecord } from './likeService';
 import {
   LIKE_IDENTIFIER_PREFIX,
@@ -31,6 +32,9 @@ import {
   type LikeIdentityValidator,
   type LikeState,
 } from './likeService';
+
+/** Concurrent Like record reads; Likes come from many listener publishers. */
+const LIKE_FETCH_CONCURRENCY = 6;
 
 type LikeListener = () => void;
 
@@ -174,94 +178,128 @@ async function loadLikeRecordsInternal(): Promise<void> {
     includeMetadata: true,
   });
 
-  const loaded: TrackLikeRecord[] = [];
-  const diagnostics: LikeDiagnostic[] = [];
-  const seenIdentifiers = new Set<string>();
+  type LikeOutcome =
+    | { kind: 'skip' }
+    | { kind: 'diagnostic'; diagnostic: LikeDiagnostic; unavailable?: true }
+    | { kind: 'record'; record: TrackLikeRecord };
+  type LikeCandidate = { metadata: NonNullable<ReturnType<typeof resourceMetadata>> };
 
-  for (const result of results) {
+  // Classify discovery rows in order first (deduplication keeps the first
+  // occurrence), then fetch the candidates concurrently and assemble every
+  // outcome in discovery order so records and diagnostics stay deterministic.
+  const seenIdentifiers = new Set<string>();
+  const planned: Array<LikeOutcome | LikeCandidate> = results.map((result) => {
     const metadata = resourceMetadata(result);
     const identifier = typeof result.identifier === 'string' ? result.identifier : '<unknown>';
 
     if (!metadata) {
-      diagnostics.push({
-        code: 'INVALID_METADATA',
-        identifier,
-        detail: 'Like discovery result is missing trusted QDN metadata.',
-      });
-      continue;
-    }
-
-    if (!metadata.identifier.startsWith(LIKE_IDENTIFIER_PREFIX)) {
-      continue;
-    }
-
-    if (seenIdentifiers.has(metadata.identifier)) {
-      continue;
-    }
-
-    seenIdentifiers.add(metadata.identifier);
-
-    let payload: unknown;
-    try {
-      payload = await fetchQdnResourceData({
-        service: LIKE_QDN_SERVICE,
-        name: metadata.publisherName,
-        identifier: metadata.identifier,
-      });
-    } catch (error) {
-      // Only a confirmed absence is skipped silently; any other read failure
-      // keeps the load incomplete below instead of hiding the Like.
-      if (isConfirmedQdnNotFoundError(error)) {
-        continue;
-      }
-
-      diagnostics.push({
-        code: 'MALFORMED_ENVELOPE',
-        identifier,
-        detail: `Like resource is unavailable: ${
-          error instanceof Error ? error.message : 'unknown error'
-        }`,
-      });
-      likeIncomplete = true;
-      continue;
-    }
-
-    const envelope = deserializeTrackLikeEnvelopeFromQdn(payload);
-    if (!envelope) {
-      diagnostics.push({
-        code: classifyInvalidTrackLikeEnvelope(payload),
-        identifier,
-        detail: 'invalid Like envelope',
-      });
-      continue;
+      return {
+        kind: 'diagnostic',
+        diagnostic: {
+          code: 'INVALID_METADATA',
+          identifier,
+          detail: 'Like discovery result is missing trusted QDN metadata.',
+        },
+      };
     }
 
     if (
-      envelope.recordId !== metadata.identifier ||
-      !isTrackLikeIdentifierForPair(
-        metadata.identifier,
-        envelope.body.targetId,
-        envelope.body.walletAddress,
-      )
+      !metadata.identifier.startsWith(LIKE_IDENTIFIER_PREFIX) ||
+      seenIdentifiers.has(metadata.identifier)
     ) {
-      diagnostics.push({
-        code: 'IDENTIFIER_MISMATCH',
-        identifier,
-        detail: 'Like resource identifier does not match the target/actor pair.',
-      });
-      continue;
+      return { kind: 'skip' };
     }
 
-    const normalizedName = normalizeName(metadata.publisherName);
-    if (!walletByName.has(normalizedName)) {
+    seenIdentifiers.add(metadata.identifier);
+    return { metadata };
+  });
+
+  const outcomes = await mapWithConcurrency(
+    planned,
+    LIKE_FETCH_CONCURRENCY,
+    async (item): Promise<LikeOutcome> => {
+      if (!('metadata' in item)) return item;
+      const { metadata } = item;
+      const identifier = metadata.identifier;
+
+      let payload: unknown;
       try {
-        walletByName.set(normalizedName, await resolveNameWalletAddress(metadata.publisherName));
-      } catch {
-        walletByName.set(normalizedName, null);
-      }
-    }
+        payload = await fetchQdnResourceData({
+          service: LIKE_QDN_SERVICE,
+          name: metadata.publisherName,
+          identifier: metadata.identifier,
+        });
+      } catch (error) {
+        // Only a confirmed absence is skipped silently; any other read failure
+        // keeps the load incomplete instead of hiding the Like.
+        if (isConfirmedQdnNotFoundError(error)) {
+          return { kind: 'skip' };
+        }
 
-    loaded.push({ metadata, envelope });
+        return {
+          kind: 'diagnostic',
+          unavailable: true,
+          diagnostic: {
+            code: 'MALFORMED_ENVELOPE',
+            identifier,
+            detail: `Like resource is unavailable: ${
+              error instanceof Error ? error.message : 'unknown error'
+            }`,
+          },
+        };
+      }
+
+      const envelope = deserializeTrackLikeEnvelopeFromQdn(payload);
+      if (!envelope) {
+        return {
+          kind: 'diagnostic',
+          diagnostic: {
+            code: classifyInvalidTrackLikeEnvelope(payload),
+            identifier,
+            detail: 'invalid Like envelope',
+          },
+        };
+      }
+
+      if (
+        envelope.recordId !== metadata.identifier ||
+        !isTrackLikeIdentifierForPair(
+          metadata.identifier,
+          envelope.body.targetId,
+          envelope.body.walletAddress,
+        )
+      ) {
+        return {
+          kind: 'diagnostic',
+          diagnostic: {
+            code: 'IDENTIFIER_MISMATCH',
+            identifier,
+            detail: 'Like resource identifier does not match the target/actor pair.',
+          },
+        };
+      }
+
+      const normalizedName = normalizeName(metadata.publisherName);
+      if (!walletByName.has(normalizedName)) {
+        try {
+          walletByName.set(normalizedName, await resolveNameWalletAddress(metadata.publisherName));
+        } catch {
+          walletByName.set(normalizedName, null);
+        }
+      }
+
+      return { kind: 'record', record: { metadata, envelope } };
+    },
+  );
+
+  const loaded: TrackLikeRecord[] = [];
+  const diagnostics: LikeDiagnostic[] = [];
+  for (const outcome of outcomes) {
+    if (outcome.kind === 'record') loaded.push(outcome.record);
+    if (outcome.kind === 'diagnostic') {
+      diagnostics.push(outcome.diagnostic);
+      if (outcome.unavailable) likeIncomplete = true;
+    }
   }
 
   likeRecords = loaded;
