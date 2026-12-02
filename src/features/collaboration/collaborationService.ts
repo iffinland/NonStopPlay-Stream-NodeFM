@@ -47,6 +47,18 @@ const key = (service: string, identifier: string) => `${service}\u0000${identifi
 const name = () => getCanonicalNodeFmAppIdentity().name;
 let cached: { at: number; registry: Registry } | null = null;
 let viewCache: { at: number; registry: Registry; records: Records } | null = null;
+// Concurrent reads share one materialization (B-01). Writes bump the view
+// generation so a read started before a write can neither be joined after it
+// nor repopulate viewCache with pre-write records.
+let viewGeneration = 0;
+let materializeLoad: { key: string; generation: number; promise: Promise<Records> } | null = null;
+function invalidateView() {
+  viewCache = null;
+  materializeLoad = null;
+  viewGeneration += 1;
+}
+const viewKey = (registry: Registry) =>
+  `${registry.station}\u0000${registry.owner}\u0000${registry.epoch}`;
 let writing = false;
 let registryLoad: Promise<Registry> | null = null;
 const confirmedManifests = new Map<string, Manifest>();
@@ -255,6 +267,14 @@ async function readManifest(registry: Registry, member: Member): Promise<Manifes
   return { ...value, records } as Manifest;
 }
 async function materialize(registry: Registry, fresh = false): Promise<Records> {
+  const viewId = viewKey(registry);
+  if (
+    !fresh &&
+    materializeLoad &&
+    materializeLoad.key === viewId &&
+    materializeLoad.generation === viewGeneration
+  )
+    return materializeLoad.promise;
   if (
     !fresh &&
     viewCache &&
@@ -264,6 +284,23 @@ async function materialize(registry: Registry, fresh = false): Promise<Records> 
     Date.now() - viewCache.at < 10000
   )
     return viewCache.records;
+  const generation = viewGeneration;
+  const promise = buildView(registry).then((records) => {
+    if (generation === viewGeneration) viewCache = { at: Date.now(), registry, records };
+    return records;
+  });
+  if (!fresh) {
+    const load = { key: viewId, generation, promise };
+    materializeLoad = load;
+    void promise
+      .finally(() => {
+        if (materializeLoad === load) materializeLoad = null;
+      })
+      .catch(() => undefined);
+  }
+  return promise;
+}
+async function buildView(registry: Registry): Promise<Records> {
   let records: Records = { ...registry.inlineRecords };
   if (registry.checkpoint) {
     const value = await fetchData(registry.checkpoint.name, registry.checkpoint.identifier);
@@ -302,7 +339,6 @@ async function materialize(registry: Registry, fresh = false): Promise<Records> 
         records[id] = record;
     }
   }
-  viewCache = { at: Date.now(), registry, records };
   return records;
 }
 async function account() {
@@ -431,7 +467,7 @@ export async function updateAdmins(admins: Omit<Member, 'grantId'>[]): Promise<R
     });
     const accepted = { ...next, inlineRecords: snapshot.records };
     cached = { at: Date.now(), registry: accepted };
-    viewCache = null;
+    invalidateView();
     confirmedManifests.clear();
     return accepted;
   } finally {
@@ -576,7 +612,7 @@ async function intercept(
           'Station permissions changed during publication. Reload the station to check its result.',
         );
       confirmedManifests.set(actor, manifest);
-      viewCache = null;
+      invalidateView();
       const signature = String(
         result.find((tx) => object(tx) && tx.identifier === manifestResource.identifier)!.signature,
       );
@@ -655,7 +691,7 @@ export function initializeCollaboration() {
 }
 export function resetCollaboration() {
   cached = null;
-  viewCache = null;
+  invalidateView();
   writing = false;
   registryLoad = null;
   confirmedManifests.clear();

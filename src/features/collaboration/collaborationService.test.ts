@@ -312,6 +312,28 @@ describe('Qortal station collaborators through the production publishing/read bo
       expect.objectContaining({ playlistId: playlist.playlistId, versionStatus: 'ready' }),
     );
   });
+  it('shares one materialization between concurrent station reads (B-01)', async () => {
+    await publishResource(input('nodefm-track-a', { title: 'A' }));
+    await publishResource(input('nodefm-track-b', { title: 'B' }));
+    resetCollaboration();
+    initializeCollaboration();
+    const bridge = vi.mocked(
+      (window as unknown as { qortalRequest: (p: Record<string, unknown>) => unknown })
+        .qortalRequest,
+    );
+    bridge.mockClear();
+    const reads = await Promise.all(
+      ['nodefm-track-a', 'nodefm-track-b', 'nodefm-track-a', 'nodefm-track-b'].map((identifier) =>
+        fetchQdnResourceData({ service: 'JSON', name: 'Station', identifier }),
+      ),
+    );
+    expect(reads.map((value) => (value as { title: string }).title)).toEqual(['A', 'B', 'A', 'B']);
+    const manifestFetches = bridge.mock.calls.filter(
+      ([payload]) =>
+        payload.action === 'FETCH_QDN_RESOURCE' && /^nodefm-team-/.test(String(payload.identifier)),
+    );
+    expect(manifestFetches).toHaveLength(1);
+  });
   it('works when Hub renders from HTTP without SubtleCrypto', async () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'unique-grant' });
     await expect(updateAdmins([{ name: 'Editor', address: 'Q-editor' }])).resolves.toMatchObject({
