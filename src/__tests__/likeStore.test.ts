@@ -142,7 +142,7 @@ describe('Like store discovery', () => {
     );
     mockedSearch.mockResolvedValue([
       { service: 'JSON', name: 'user-a', identifier: likes[0].identifier, created: 1, updated: 2 },
-      { service: 'JSON', identifier: 'nodefm-like-no-metadata' },
+      { service: 'JSON', name: ' ', identifier: 'nodefm-like-no-metadata' },
       { service: 'JSON', name: 'user-b', identifier: likes[1].identifier, created: 1, updated: 2 },
       { service: 'JSON', name: 'user-c', identifier: likes[2].identifier, created: 1, updated: 2 },
       { service: 'JSON', name: 'user-d', identifier: likes[3].identifier, created: 1, updated: 2 },
