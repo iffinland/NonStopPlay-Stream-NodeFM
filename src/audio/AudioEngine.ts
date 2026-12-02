@@ -33,6 +33,9 @@ export class AudioEngine {
   private audio: HTMLAudioElement | null = null;
   private pendingSeekSec: number | null = null;
   private lastTimeUpdateAt = 0;
+  // Bumped whenever the media source changes. A play() promise rejected
+  // after its source was replaced belongs to an older generation (C-01).
+  private loadGeneration = 0;
   private state: PlayerState;
   private listeners = new Set<PlayerListener>();
 
@@ -164,6 +167,7 @@ export class AudioEngine {
     };
     this.notify();
 
+    this.loadGeneration += 1;
     audio.src = track.url;
     audio.load();
   }
@@ -221,6 +225,7 @@ export class AudioEngine {
     };
     this.notify();
 
+    this.loadGeneration += 1;
     audio.src = track.url;
     audio.load();
   }
@@ -244,10 +249,21 @@ export class AudioEngine {
     }
 
     const audio = this.ensureAudio();
+    const generation = this.loadGeneration;
     audio.play().catch((error) => {
+      // A newer load() replaced the source while this play() was pending:
+      // its rejection says nothing about the current track (C-01).
+      if (generation !== this.loadGeneration) {
+        return;
+      }
+
       // Browser autoplay policy — surface gracefully
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         this.updatePlaybackState('paused');
+      } else if (error instanceof DOMException && error.name === 'AbortError') {
+        // play() interrupted by pause() or a new load request; the media
+        // element's own events report the resulting state.
+        return;
       } else {
         this.notifyError(error instanceof Error ? error.message : 'Playback failed.');
       }
@@ -430,6 +446,7 @@ export class AudioEngine {
 
   /** Reset to LIVE mode — the caller must recalculate the live position. */
   returnToLive(): void {
+    this.loadGeneration += 1;
     if (this.audio) {
       this.audio.pause();
       this.audio.src = '';
@@ -450,6 +467,7 @@ export class AudioEngine {
   }
 
   destroy(): void {
+    this.loadGeneration += 1;
     if (this.audio) {
       this.audio.pause();
       this.audio.src = '';
