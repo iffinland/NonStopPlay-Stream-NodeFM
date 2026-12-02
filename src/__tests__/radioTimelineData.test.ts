@@ -414,3 +414,68 @@ describe('radio timeline data resilience (A-01)', () => {
     ]);
   });
 });
+
+describe('radio timeline data load ordering (B-03)', () => {
+  beforeEach(() => {
+    resetRadioTimelineData();
+    mockedFetch.mockReset();
+    mockedSearch.mockReset();
+  });
+
+  it('starts schedule and Request Show discovery together', async () => {
+    const started: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockedSearch.mockImplementation(async (params) => {
+      started.push(String(params.query));
+      await gate;
+      return [];
+    });
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === getPlaylistVersionQdnIdentifier('version-1')) return makeVersion();
+      return trackPayload(String(ref.identifier).replace('nodefm-track-', ''), 60_000);
+    });
+
+    const load = loadRadioTimelineData(station, 'Owner');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(started).toHaveLength(2);
+    release();
+    await load;
+    expect(getRadioTimelineDataLoaded()).toBe(true);
+  });
+
+  it('keeps track and unavailable-track order independent of fetch completion order', async () => {
+    const version = makeVersion([
+      { trackId: 'track-1', durationMs: 60_000 },
+      { trackId: 'track-2', durationMs: 60_000 },
+      { trackId: 'track-3', durationMs: 60_000 },
+      { trackId: 'track-4', durationMs: 60_000 },
+    ]);
+    mockedSearch.mockResolvedValue([]);
+    // Earlier tracks answer later, so completion order is reversed.
+    const delays: Record<string, number> = {
+      'track-1': 40,
+      'track-2': 30,
+      'track-3': 20,
+      'track-4': 10,
+    };
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === getPlaylistVersionQdnIdentifier('version-1')) return version;
+      const trackId = String(ref.identifier).replace('nodefm-track-', '');
+      await new Promise((resolve) => setTimeout(resolve, delays[trackId]));
+      if (trackId === 'track-1' || trackId === 'track-3') {
+        throw new Error('Data unavailable. Please try again later.');
+      }
+      return trackPayload(trackId, 60_000);
+    });
+
+    await loadRadioTimelineData(station, 'Owner');
+
+    const data = getRadioTimelineData()!;
+    expect(Object.keys(data.tracks)).toEqual(['track-2', 'track-4']);
+    expect(data.unavailableTrackIds).toEqual(['track-1', 'track-3']);
+    expect(Object.keys(data.playlistVersions)).toEqual(['version-1']);
+  });
+});
