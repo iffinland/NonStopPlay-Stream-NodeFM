@@ -15,14 +15,20 @@ Replace platform boundaries using verified Qortal contracts. Do not restore the
 old target implementation as the architecture foundation.
 
 Keep work reports in `reports/`; durable specs/operator documentation in `docs/`.
+Claude-generated audits and analysis reports go in `docs/claude/`.
 Inspect Git status and relevant build/tools before each phase. Run meaningful
 affected tests and required build, lint and formatting checks.
 
-Deliver test ZIPs for owner runtime verification. Do not commit/push conversion
-iterations until explicitly authorized. Final main publication, tags, release,
-deployment and QDN transactions require explicit owner authorization. The
-initial import and audit were authorized separately; that does not authorize
-releasing an untested conversion.
+Owner authorization (2026-12-02): commit and push to the working repository
+`main` branch are allowed for normal development iterations and documentation,
+without a separate per-commit approval. Commit messages must be clear and
+scoped. Do not commit secrets, local `.env` files, or generated build output.
+
+Deliver test ZIPs for owner runtime verification of conversion iterations.
+Final main publication of a release, tags, GitHub releases, deployment and QDN
+transactions still require explicit owner authorization. The initial import and
+audit were authorized separately; that does not authorize releasing an untested
+conversion.
 
 Release descriptors under `.github/releases/` trigger the repository's release
 workflow on main. Change/add them only for an explicitly owner-authorized release.
