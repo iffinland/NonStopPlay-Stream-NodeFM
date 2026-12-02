@@ -15,7 +15,8 @@ import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useAuth } from '../app/providers/authContext';
 import { useStation } from '../features/station';
-import { useLiveRadioPlayerContext } from '../features/radio/player';
+import { useLiveRadioControls } from '../features/radio/player';
+import { usePlayerStateSelector, type PlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
 import type { Track } from '../types/domain';
@@ -26,12 +27,23 @@ import {
 } from '../features/listener-playlists/services/listenerPlaylistDetailService';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
 
+const selectMode = (state: PlayerState) => state.mode;
+const selectCurrentTrack = (state: PlayerState) => state.currentTrack;
+const selectPlaybackState = (state: PlayerState) => state.playbackState;
+const selectPlaylistQueue = (state: PlayerState) => state.playlistQueue;
+const selectError = (state: PlayerState) => state.error;
+
 export default function ListenerPlaylistDetailPage() {
   const { playlistId } = useParams<{ playlistId: string }>();
   const { ownerName } = useAuth();
   const { publisherName: stationPublisherName, loading: stationLoading } = useStation();
-  const { playerState, playPlaylist, togglePlayPause, playNext, playPrevious } =
-    useLiveRadioPlayerContext();
+  const { playPlaylist, togglePlayPause, playNext, playPrevious } = useLiveRadioControls();
+  // Only the fields this page shows; progress ticks do not re-render it (B-06).
+  const mode = usePlayerStateSelector(selectMode);
+  const currentTrack = usePlayerStateSelector(selectCurrentTrack);
+  const playbackState = usePlayerStateSelector(selectPlaybackState);
+  const playlistQueue = usePlayerStateSelector(selectPlaylistQueue);
+  const playerError = usePlayerStateSelector(selectError);
 
   const [result, setResult] = useState<ListenerPlaylistDetailResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -214,21 +226,21 @@ export default function ListenerPlaylistDetailPage() {
           >
             Shuffle Play
           </button>
-          {playerState.mode === 'PLAYLIST' && (
+          {mode === 'PLAYLIST' && (
             <>
               <button
                 className="button button--secondary"
                 type="button"
                 onClick={togglePlayPause}
-                disabled={!playerState.currentTrack}
+                disabled={!currentTrack}
               >
-                {playerState.playbackState === 'playing' ? 'Pause' : 'Play'}
+                {playbackState === 'playing' ? 'Pause' : 'Play'}
               </button>
               <button
                 className="button button--secondary"
                 type="button"
                 onClick={playPrevious}
-                disabled={!playerState.playlistQueue}
+                disabled={!playlistQueue}
               >
                 Previous
               </button>
@@ -236,14 +248,14 @@ export default function ListenerPlaylistDetailPage() {
                 className="button button--secondary"
                 type="button"
                 onClick={playNext}
-                disabled={!playerState.playlistQueue}
+                disabled={!playlistQueue}
               >
                 Next
               </button>
             </>
           )}
           {startError && <p className="form-error">{startError}</p>}
-          {playerState.error && <p className="form-error">{playerState.error}</p>}
+          {playerError && <p className="form-error">{playerError}</p>}
         </section>
 
         <section className="playlist-detail__tracks">
@@ -263,7 +275,7 @@ export default function ListenerPlaylistDetailPage() {
                 <li
                   key={`${entry.track.trackId}-${trackIndex}`}
                   className={`playlist-detail__track${
-                    entry.track.trackId === playerState.currentTrack?.trackId
+                    entry.track.trackId === currentTrack?.trackId
                       ? ' playlist-detail__track--playing'
                       : ''
                   }`}

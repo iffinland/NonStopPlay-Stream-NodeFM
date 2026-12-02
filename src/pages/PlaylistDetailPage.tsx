@@ -13,7 +13,8 @@ import { PageShell } from '../components/PageShell';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useStation } from '../features/station';
-import { useLiveRadioPlayerContext } from '../features/radio/player';
+import { useLiveRadioControls } from '../features/radio/player';
+import { usePlayerStateSelector, type PlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
 import type { Track } from '../types/domain';
@@ -25,12 +26,15 @@ import {
 } from '../features/playlists/services/publicPlaylistService';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
 
+const selectMode = (state: PlayerState) => state.mode;
+const selectCurrentTrack = (state: PlayerState) => state.currentTrack;
+const selectPlaylistModeState = (state: PlayerState) => (state.mode === 'PLAYLIST' ? state : null);
+
 export default function PlaylistDetailPage() {
   const { playlistId } = useParams<{ playlistId: string }>();
   const [searchParams] = useSearchParams();
   const { publisherName, loading: stationLoading } = useStation();
   const {
-    playerState,
     togglePlayPause,
     playPlaylist,
     playNext,
@@ -39,7 +43,12 @@ export default function PlaylistDetailPage() {
     togglePlaylistLoop,
     seek,
     returnToLive,
-  } = useLiveRadioPlayerContext();
+  } = useLiveRadioControls();
+  // Subscribe to progress only while this page drives PLAYLIST playback; in
+  // LIVE mode only track changes re-render the page (B-06).
+  const mode = usePlayerStateSelector(selectMode);
+  const currentTrack = usePlayerStateSelector(selectCurrentTrack);
+  const playlistPlayer = usePlayerStateSelector(selectPlaylistModeState);
 
   const [result, setResult] = useState<PublicPlaylistDetailResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -118,14 +127,11 @@ export default function PlaylistDetailPage() {
     [detail, playPlaylist],
   );
 
-  const queue = playerState.playlistQueue;
-  const currentTrack = playerState.currentTrack;
-  const isPlaying = playerState.playbackState === 'playing';
+  const queue = playlistPlayer?.playlistQueue ?? null;
+  const isPlaying = playlistPlayer?.playbackState === 'playing';
+  const currentOffsetSec = playlistPlayer?.currentOffsetSec ?? 0;
   const durationSec = currentTrack ? Math.max(0, currentTrack.durationMs / 1000) : 0;
-  const offsetSec = Math.max(
-    0,
-    Math.min(playerState.currentOffsetSec, durationSec || playerState.currentOffsetSec),
-  );
+  const offsetSec = Math.max(0, Math.min(currentOffsetSec, durationSec || currentOffsetSec));
 
   if (loading || (stationLoading && !result && !error)) {
     return (
@@ -181,7 +187,7 @@ export default function PlaylistDetailPage() {
 
   const { playlist, version, tracks } = result.detail;
   const coverUrl =
-    playerState.mode === 'PLAYLIST' && currentTrack?.coverUrl
+    mode === 'PLAYLIST' && currentTrack?.coverUrl
       ? currentTrack.coverUrl
       : (tracks.find((item) => item.coverUrl)?.coverUrl ?? undefined);
 
@@ -208,7 +214,7 @@ export default function PlaylistDetailPage() {
           </div>
         </div>
 
-        {playerState.mode === 'PLAYLIST' ? (
+        {mode === 'PLAYLIST' ? (
           <section className="playlist-controls">
             <button className="button button--secondary" type="button" onClick={returnToLive}>
               Return to Live
@@ -269,7 +275,9 @@ export default function PlaylistDetailPage() {
               </div>
             )}
             {startError && <p className="playlist-detail__error">{startError}</p>}
-            {playerState.error && <p className="playlist-detail__error">{playerState.error}</p>}
+            {playlistPlayer?.error && (
+              <p className="playlist-detail__error">{playlistPlayer.error}</p>
+            )}
           </section>
         ) : (
           <section className="playlist-controls">

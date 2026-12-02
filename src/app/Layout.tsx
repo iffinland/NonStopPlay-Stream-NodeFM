@@ -12,7 +12,8 @@ import { useAuth } from './providers/authContext';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useStation } from '../features/station';
-import { useLiveRadioPlayerContext } from '../features/radio/player';
+import { useLiveRadioControls, useLiveRadioTimelineState } from '../features/radio/player';
+import { usePlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
 import { PageErrorBoundary } from '../components/PageErrorBoundary';
@@ -39,9 +40,11 @@ export function Layout() {
     refresh: refreshStation,
   } = useStation();
   const [detailTrack, setDetailTrack] = useState<Track | null>(null);
+  // The player bar shows progress, so the shell follows every player tick;
+  // pages rendered through <Outlet> are not re-rendered by this (B-06).
+  const playerState = usePlayerState();
+  const { timeline, playbackError } = useLiveRadioTimelineState();
   const {
-    playerState,
-    timeline,
     togglePlayPause,
     playNext,
     playPrevious,
@@ -50,8 +53,7 @@ export function Layout() {
     setVolume,
     toggleMute,
     returnToLive,
-    playbackError,
-  } = useLiveRadioPlayerContext();
+  } = useLiveRadioControls();
 
   const liveState = timeline.liveState;
   const currentTrack = playerState.currentTrack;

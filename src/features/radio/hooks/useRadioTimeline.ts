@@ -54,6 +54,8 @@ const BACKGROUND_UPCOMING_COUNT = 0;
 // Background audio is out of scope (count 0): return one stable empty result
 // instead of resolving the timeline again on every tick (B-05).
 const EMPTY_UPCOMING: UpcomingResult = { status: 'ready', tracks: [] };
+const EMPTY_IDS: string[] = [];
+const EMPTY_EVENTS: ScheduleEvent[] = [];
 
 export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   const {
@@ -167,23 +169,49 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
     });
   }, [backgroundUpcomingResult, dataState.data]);
 
-  return {
-    stationLoaded,
-    stationLoading,
-    stationError,
-    dataLoaded: dataState.loaded,
-    dataLoading: dataState.loading,
-    dataError: dataState.error,
-    nowUtcMs,
-    liveResult,
-    currentTrack,
-    liveState,
-    playbackCandidates,
-    missingTrackIds: dataState.data?.unavailableTrackIds ?? [],
-    upcoming,
-    backgroundUpcoming,
-    upcomingResult,
-    scheduleEvents: dataState.data?.scheduleEvents ?? [],
-    refreshData: dataState.refresh,
-  };
+  const missingTrackIds = dataState.data?.unavailableTrackIds ?? EMPTY_IDS;
+  const scheduleEvents = dataState.data?.scheduleEvents ?? EMPTY_EVENTS;
+
+  // One stable result object per actual change, so the live-radio timeline
+  // context does not change on every player progress tick (B-06).
+  return useMemo(
+    () => ({
+      stationLoaded,
+      stationLoading,
+      stationError,
+      dataLoaded: dataState.loaded,
+      dataLoading: dataState.loading,
+      dataError: dataState.error,
+      nowUtcMs,
+      liveResult,
+      currentTrack,
+      liveState,
+      playbackCandidates,
+      missingTrackIds,
+      upcoming,
+      backgroundUpcoming,
+      upcomingResult,
+      scheduleEvents,
+      refreshData: dataState.refresh,
+    }),
+    [
+      stationLoaded,
+      stationLoading,
+      stationError,
+      dataState.loaded,
+      dataState.loading,
+      dataState.error,
+      dataState.refresh,
+      nowUtcMs,
+      liveResult,
+      currentTrack,
+      liveState,
+      playbackCandidates,
+      missingTrackIds,
+      upcoming,
+      backgroundUpcoming,
+      upcomingResult,
+      scheduleEvents,
+    ],
+  );
 }

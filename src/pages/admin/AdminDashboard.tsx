@@ -9,7 +9,7 @@ import { Spinner } from '../../components/Spinner';
 
 import { Link } from 'react-router-dom';
 import { PageShell } from '../../components/PageShell';
-import { useLiveRadioPlayerContext } from '../../features/radio/player';
+import { useLiveRadioTimelineState } from '../../features/radio/player';
 import { useStation } from '../../features/station';
 import { useLibrary } from '../../hooks/useLibrary';
 import { usePlaylists } from '../../hooks/usePlaylists';
@@ -24,7 +24,7 @@ import {
 import { formatUtcDateTime } from '../../utils/utcTime';
 
 export default function AdminDashboard() {
-  const { timeline } = useLiveRadioPlayerContext();
+  const { timeline } = useLiveRadioTimelineState();
   const { station } = useStation();
   const {
     tracks,

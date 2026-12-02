@@ -6,7 +6,8 @@
  * ============================================================ */
 
 import { PageShell } from '../components/PageShell';
-import { useLiveRadioPlayerContext } from '../features/radio/player';
+import { useLiveRadioControls, useLiveRadioTimelineState } from '../features/radio/player';
+import { usePlayerStateSelector, type PlayerState } from '../audio';
 import { StationMusicScopeBadge, useStation } from '../features/station';
 import { useAuth } from '../app/providers/authContext';
 import { useLikes } from '../features/likes/useLikes';
@@ -27,18 +28,22 @@ import { TrackDetailModal } from '../features/tracks';
 import { recordStartupEvent } from '../services/perf/startupDiagnostics';
 import { LiveRadioLoadingIndicator } from '../features/radio/components/LiveRadioLoadingIndicator';
 
+const selectCurrentTrack = (state: PlayerState) => state.currentTrack;
+
 export default function RadioPage() {
-  const { playerState, timeline, playbackError, playbackWarning, retry } =
-    useLiveRadioPlayerContext();
+  const { timeline, playbackError, playbackWarning } = useLiveRadioTimelineState();
+  const { retry } = useLiveRadioControls();
+  // Only the loaded track (title/artist/cover); not every progress tick (B-06).
+  const playerTrack = usePlayerStateSelector(selectCurrentTrack);
   const { station, loading: stationLoading, refresh: refreshStation } = useStation();
   const { auth } = useAuth();
   const stationTimeZone = station?.timezone ?? '';
   const liveState = timeline.liveState;
   const currentTrack = timeline.currentTrack;
-  const displayTitle = currentTrack?.title ?? playerState.currentTrack?.title ?? '—';
+  const displayTitle = currentTrack?.title ?? playerTrack?.title ?? '—';
   const displayArtist =
     currentTrack?.artist ??
-    playerState.currentTrack?.artist ??
+    playerTrack?.artist ??
     (stationLoading ? 'Loading station…' : 'No track playing');
   const currentTrackId = currentTrack?.trackId ?? '';
   const {
@@ -105,12 +110,8 @@ export default function RadioPage() {
           <div className="radio-page__hero-signal" aria-hidden="true" />
           <div className="radio-page__now-playing">
             <div className="now-playing__cover">
-              {playerState.currentTrack?.coverUrl ? (
-                <img
-                  className="now-playing__cover-image"
-                  src={playerState.currentTrack.coverUrl}
-                  alt=""
-                />
+              {playerTrack?.coverUrl ? (
+                <img className="now-playing__cover-image" src={playerTrack.coverUrl} alt="" />
               ) : (
                 <div className="now-playing__cover-placeholder" aria-hidden="true">
                   <span className="signal-cover__core signal-cover__core--lg" />
