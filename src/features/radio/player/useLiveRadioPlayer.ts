@@ -321,14 +321,15 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     const candidates = timeline.playbackCandidates;
     const contextKey = liveContextKey(live, candidates);
 
-    if (
-      !contextKey ||
-      loadedContextKeyRef.current === contextKey ||
-      resolutionInFlightRef.current
-    ) {
+    if (!contextKey) {
       return;
     }
 
+    // Retry poller for the current live context (B-07). Its dependencies are
+    // stable between real transitions, so it now survives long enough to
+    // fire. It is set up even while a resolution is in flight or the context
+    // is loaded, because a resolution started in this same commit may still
+    // fail; each tick re-checks those conditions itself.
     const timer = window.setInterval(() => {
       if (
         loadedContextKeyRef.current !== contextKey &&

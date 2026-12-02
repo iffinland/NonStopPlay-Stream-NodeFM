@@ -56,6 +56,7 @@ const BACKGROUND_UPCOMING_COUNT = 0;
 const EMPTY_UPCOMING: UpcomingResult = { status: 'ready', tracks: [] };
 const EMPTY_IDS: string[] = [];
 const EMPTY_EVENTS: ScheduleEvent[] = [];
+const EMPTY_CANDIDATES: LivePlaybackCandidate[] = [];
 
 export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   const {
@@ -107,17 +108,25 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       ? dataState.data.tracks[liveState.trackId]
       : null;
 
+  // Derive candidates from the order's stable parts (B-07). The engine keeps
+  // one playback-order array per source, so these change only on a real
+  // source, loop or data transition, not on every clock tick.
+  const order = playbackOrderResult.status === 'ready' ? playbackOrderResult.order : null;
+  const orderTracks = order?.tracks ?? null;
+  const orderSourceStartUtcMs = order?.source.sourceStartUtcMs ?? 0;
+  const orderLoopIndex = order?.currentLoopIndex ?? 0;
+  const orderTotalDurationMs = order?.totalDurationMs ?? 0;
+  const timelineData = dataState.data;
+
   const playbackCandidates = useMemo(() => {
-    if (playbackOrderResult.status !== 'ready' || !dataState.data) {
-      return [];
+    if (!orderTracks || !timelineData) {
+      return EMPTY_CANDIDATES;
     }
 
-    const { order } = playbackOrderResult;
-    const cycleStartUtcMs =
-      order.source.sourceStartUtcMs + order.currentLoopIndex * order.totalDurationMs;
+    const cycleStartUtcMs = orderSourceStartUtcMs + orderLoopIndex * orderTotalDurationMs;
     let cursorUtcMs = cycleStartUtcMs;
 
-    return order.tracks.map((track: PlaylistVersionTrack, index: number) => {
+    return orderTracks.map((track: PlaylistVersionTrack, index: number) => {
       const trackStartUtcMs = cursorUtcMs;
       const trackEndUtcMs = cursorUtcMs + track.durationMs;
       cursorUtcMs = trackEndUtcMs;
@@ -125,13 +134,13 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       return {
         trackId: track.trackId,
         durationMs: track.durationMs,
-        metadata: dataState.data?.tracks[track.trackId] ?? null,
+        metadata: timelineData.tracks[track.trackId] ?? null,
         trackIndex: index,
         trackStartUtcMs,
         trackEndUtcMs,
       };
     });
-  }, [dataState.data, playbackOrderResult]);
+  }, [orderTracks, orderSourceStartUtcMs, orderLoopIndex, orderTotalDurationMs, timelineData]);
 
   const upcoming = useMemo(() => {
     if (upcomingResult.status !== 'ready') {

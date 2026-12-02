@@ -123,6 +123,39 @@ function permuteTracksCached(
   return order;
 }
 
+const repeatAdjustedOrders = new WeakMap<
+  readonly PlaylistVersionTrack[],
+  Map<string, PlaylistVersionTrack[]>
+>();
+
+/**
+ * Memoized avoidImmediateTrackRepeat over a cached permutation, so the
+ * default-rotation playback order keeps one identity for a whole AutoDJ
+ * session (B-07: the player derives stable candidates from it).
+ */
+function avoidImmediateTrackRepeatCached(
+  order: readonly PlaylistVersionTrack[],
+  previousTrackId: string | null,
+): PlaylistVersionTrack[] {
+  let byPrevious = repeatAdjustedOrders.get(order);
+  if (!byPrevious) {
+    byPrevious = new Map();
+    repeatAdjustedOrders.set(order, byPrevious);
+  }
+  const key = previousTrackId ?? '';
+  let adjusted = byPrevious.get(key);
+  if (!adjusted) {
+    adjusted = Object.freeze(
+      avoidImmediateTrackRepeat(order, previousTrackId),
+    ) as PlaylistVersionTrack[];
+    if (byPrevious.size >= MAX_PERMUTATIONS_PER_TRACK_LIST) {
+      byPrevious.delete(byPrevious.keys().next().value!);
+    }
+    byPrevious.set(key, adjusted);
+  }
+  return adjusted;
+}
+
 type SourceResolution =
   { status: 'ok'; source: PlaybackSourceTimeline } | { status: 'error'; failure: TimelineFailure };
 
@@ -541,7 +574,7 @@ function resolveDefaultSource(
     buildAutoDjSessionPermutationSeed(station.stationId, version.versionId, sessionBoundaryUtcMs),
   );
   const previousTrackId = resolvePreviousScheduledFinalTrackId(nowUtcMs, input);
-  const playbackTracks = avoidImmediateTrackRepeat(basePlaybackTracks, previousTrackId);
+  const playbackTracks = avoidImmediateTrackRepeatCached(basePlaybackTracks, previousTrackId);
 
   return {
     status: 'ok',
