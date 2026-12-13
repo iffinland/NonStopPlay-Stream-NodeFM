@@ -6,6 +6,8 @@ import {
   resolveMember,
   updateAdmins,
   getStationRole,
+  getKnownMedia,
+  seedKnownMedia,
 } from './collaborationService';
 import { installStationAccess } from '../../qortium/stationAccess';
 import {
@@ -1199,6 +1201,39 @@ describe('station view read caching (B-02)', () => {
       return fixture(p);
     });
     await expect(readTrack()).rejects.toThrow(/Data unavailable/);
+  });
+
+  it('finds media from an earlier visit before the station documents arrive (P-03)', async () => {
+    const audio = { service: 'AUDIO', name: 'Station', identifier: 'nodefm-audio-song' };
+    await updateAdmins([{ name: 'Editor', address: 'Q-editor' }]);
+    actor = 'Q-editor';
+    await publishResource({ ...audio, bytesBase64: btoa('sound'), fileName: 'song.mp3' });
+    await getQdnResourceStatus(audio);
+    const known = getKnownMedia([audio, { ...audio, name: 'Someone else' }]);
+    expect(known).toEqual([{ ...audio, name: 'Editor' }]);
+
+    resetCollaboration();
+    initializeCollaboration();
+    seedKnownMedia([...known, null, { ...audio, name: 7 }, { ...audio, service: 'JSON' }]);
+    const request = vi.mocked(
+      Reflect.get(window, 'qortalRequest') as (p: Record<string, unknown>) => Promise<unknown>,
+    );
+    request.mockImplementation((p) =>
+      p.service === 'AUDIO' ? Promise.resolve(fixture(p)) : new Promise(() => {}),
+    );
+    request.mockClear();
+    await expect(getQdnResourceStatus(audio)).resolves.toEqual({ status: 'READY' });
+    expect(bridgeCalls().map((p) => p.name)).toEqual(['Editor']);
+
+    // The verified view replaces the stored references.
+    request.mockImplementation(async (p) => fixture(p));
+    resetCollaboration();
+    initializeCollaboration();
+    seedKnownMedia([{ ...audio, name: 'Stranger' }]);
+    await readTrack().catch(() => undefined);
+    request.mockClear();
+    await getQdnResourceStatus(audio);
+    expect(bridgeCalls().map((p) => p.name)).toEqual(['Editor']);
   });
 
   it('answers a media read from the known view while station data refreshes (P-02)', async () => {

@@ -13,6 +13,7 @@ vi.mock('../qortium/bridge', () => ({
 
 import { sendBridgeRequest } from '../qortium/bridge';
 import {
+  clearCoverUrlCache,
   resolveQdnCoverUrl,
   resolveTrackPlayback,
   resolveTrackCoverUrl,
@@ -45,6 +46,7 @@ function trackWithCover(): Track {
 describe('track cover resolution', () => {
   beforeEach(() => {
     mockedSend.mockReset();
+    clearCoverUrlCache();
   });
 
   it('resolves a ready cover to its ranged QDN stream URL', async () => {
@@ -129,6 +131,37 @@ describe('track cover resolution', () => {
     });
 
     await expect(resolveQdnCoverUrl(cover)).resolves.toBeUndefined();
+  });
+
+  it('asks the node only once for a cover that was ready', async () => {
+    mockedSend.mockImplementation(async (request) =>
+      request.action === 'GET_QDN_RESOURCE_URL' ? '/arbitrary/cover' : { status: 'READY' },
+    );
+    await resolveQdnCoverUrl(cover);
+    const { length } = mockedSend.mock.calls;
+    await expect(resolveQdnCoverUrl(cover)).resolves.toBe('/arbitrary/cover');
+    expect(mockedSend.mock.calls).toHaveLength(length);
+  });
+
+  it('gives the current track its cover URL without waiting for the download', async () => {
+    mockedSend.mockImplementation(async (request) =>
+      request.action === 'GET_QDN_RESOURCE_URL' ? '/arbitrary/cover' : { status: 'DOWNLOADING' },
+    );
+    await expect(resolveTrackCoverUrl(trackWithCover())).resolves.toBe('/arbitrary/cover');
+    expect(mockedSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again for the audio URL when the early request failed', async () => {
+    let urlRequests = 0;
+    mockedSend.mockImplementation(async (request) => {
+      if (request.action !== 'GET_QDN_RESOURCE_URL') return { status: 'READY' };
+      urlRequests += 1;
+      if (urlRequests === 1) throw new Error('timeout');
+      return '/arbitrary/audio';
+    });
+    await expect(resolveTrackPlayback(trackWithCover())).resolves.toEqual({
+      audioUrl: '/arbitrary/audio',
+    });
   });
 
   it('returns undefined for tracks without a cover reference', async () => {

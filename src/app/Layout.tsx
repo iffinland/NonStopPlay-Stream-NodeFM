@@ -1,4 +1,5 @@
 import { Spinner } from '../components/Spinner';
+import { CoverImage } from '../components/CoverImage';
 /* ============================================================
  * NodeFM Station — Public Layout
  *
@@ -153,13 +154,15 @@ export function Layout() {
 
       <footer className="layout__player-bar" aria-label="Audio player">
         <div className="player-bar__info">
-          {currentTrack?.coverUrl ? (
-            <img className="player-bar__cover" src={currentTrack.coverUrl} alt="" />
-          ) : (
-            <span className="player-bar__cover-placeholder" aria-hidden="true">
-              <span className="signal-cover__core signal-cover__core--sm" />
-            </span>
-          )}
+          <CoverImage
+            className="player-bar__cover"
+            src={currentTrack?.coverUrl}
+            fallback={
+              <span className="player-bar__cover-placeholder" aria-hidden="true">
+                <span className="signal-cover__core signal-cover__core--sm" />
+              </span>
+            }
+          />
           <div className="player-bar__track-meta">
             <span
               className={`player-bar__status${

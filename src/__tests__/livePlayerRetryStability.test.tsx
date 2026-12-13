@@ -63,6 +63,7 @@ const candidates: LivePlaybackCandidate[] = [
 
 function timelineAt(nowUtcMs: number): UseRadioTimelineResult {
   return {
+    displayStation: null,
     stationLoaded: true,
     stationLoading: false,
     stationError: null,

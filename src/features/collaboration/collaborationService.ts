@@ -200,10 +200,12 @@ export async function loadRegistry(fresh = false): Promise<Registry> {
   if (!fresh && cached && Date.now() - cached.at < 15000) return cached.registry;
   if (registryLoad) return registryLoad;
   const pending = (async () => {
-    const station = name(),
-      owner = await ownerOf(station);
+    const station = name();
+    const [owner, access] = await Promise.all([
+      ownerOf(station),
+      fetchIfPublished(station, ACCESS_DOCUMENT),
+    ]);
     let registry: Registry;
-    const access = await fetchIfPublished(station, ACCESS_DOCUMENT);
     if (access) {
       const document = access.value;
       if (!object(document) || document.schemaVersion !== 2)
@@ -293,12 +295,15 @@ function validRecords(value: unknown, author?: string): Records {
   return value as Records;
 }
 async function readManifest(registry: Registry, member: Member): Promise<Manifest | null> {
-  if ((await ownerOf(member.name)) !== member.address) return null;
   const id = await manifestId(registry.station);
+  const publishedRead = fetchIfPublished(member.name, id);
+  // Read early, but used only after the name ownership is verified.
+  publishedRead.catch(() => undefined);
+  if ((await ownerOf(member.name)) !== member.address) return null;
   const local = confirmedManifests.get(member.address);
   const accepted =
     local && local.epoch === registry.epoch && local.grantId === member.grantId ? local : null;
-  const published = await fetchIfPublished(member.name, id);
+  const published = await publishedRead;
   if (!published) return accepted;
   const { value, text } = published;
   if (
@@ -343,6 +348,7 @@ async function materialize(registry: Registry, fresh = false): Promise<Records> 
     return viewCache.records;
   const generation = viewGeneration;
   const promise = buildView(registry).then((records) => {
+    seededMedia = null;
     if (generation === viewGeneration) viewCache = { at: Date.now(), registry, records };
     return records;
   });
@@ -373,6 +379,39 @@ function knownMediaView(): Records | null {
       .catch(() => undefined);
   }
   return viewCache.records;
+}
+/** Publisher that really holds a station media file, by service and identifier. */
+type KnownMedia = { service: string; identifier: string; name: string };
+// From an earlier visit; used only until the first view of this session.
+let seededMedia: Map<string, KnownMedia> | null = null;
+export function getKnownMedia(
+  refs: ReadonlyArray<{ service: string; name: string; identifier?: string }>,
+): KnownMedia[] {
+  if (!viewCache) return [];
+  const { records } = viewCache;
+  return refs.flatMap(({ service, name: publisher, identifier }) => {
+    if (publisher !== name() || !identifier || !managed(service, identifier)) return [];
+    const record = records[key(service, identifier)];
+    if (record?.deleted) return [];
+    return [{ service, identifier, name: record?.media?.name ?? publisher }];
+  });
+}
+/** `value` comes from storage and is not trusted: malformed entries are ignored. */
+export function seedKnownMedia(value: unknown): void {
+  if (viewCache || !Array.isArray(value)) return;
+  seededMedia = new Map(
+    value.flatMap((item): Array<[string, KnownMedia]> => {
+      if (!object(item) || (item.service !== 'AUDIO' && item.service !== 'IMAGE')) return [];
+      const { service, identifier, name: publisher } = item;
+      if (!managed(service, identifier) || typeof publisher !== 'string' || !publisher) return [];
+      return [
+        [
+          key(service, String(identifier)),
+          { service, identifier: String(identifier), name: publisher },
+        ],
+      ];
+    }),
+  );
 }
 async function buildView(registry: Registry): Promise<Records> {
   let records: Records = { ...registry.inlineRecords };
@@ -584,6 +623,11 @@ async function intercept(
     const record = known?.[key(payload.service, String(payload.identifier ?? 'default'))];
     if (record?.media) return { handled: true, value: await raw({ ...payload, ...record.media }) };
     if (known && !record) return { handled: false };
+    const seeded = known
+      ? undefined
+      : seededMedia?.get(key(payload.service, String(payload.identifier ?? 'default')));
+    if (seeded && action !== 'SEARCH_QDN_RESOURCES' && action !== 'LIST_QDN_RESOURCES')
+      return { handled: true, value: await raw({ ...payload, ...seeded }) };
   }
   const registry = await loadRegistry(writes);
   if (writes) {
@@ -721,9 +765,11 @@ async function intercept(
       writing = false;
     }
   }
-  const records = await materialize(registry);
   if (action === 'SEARCH_QDN_RESOURCES' || action === 'LIST_QDN_RESOURCES') {
-    const base = await searchLegacyResources(payload);
+    const [records, base] = await Promise.all([
+      materialize(registry),
+      searchLegacyResources(payload),
+    ]);
     const map = new Map(
       base
         .filter(object)
@@ -757,6 +803,7 @@ async function intercept(
     }
     return { handled: true, value: [...map.values()] };
   }
+  const records = await materialize(registry);
   const record = records[key(String(payload.service), String(payload.identifier ?? 'default'))];
   if (!record) return { handled: false };
   if (record.deleted) {
@@ -787,6 +834,7 @@ export function resetCollaboration() {
   verifiedCheckpoints.clear();
   validatedManifests.clear();
   mediaRefreshAt = 0;
+  seededMedia = null;
   writing = false;
   registryLoad = null;
   confirmedManifests.clear();

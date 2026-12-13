@@ -5,6 +5,7 @@
  * Phase 1: Shell only. Live player and timeline come in Phase 3.
  * ============================================================ */
 
+import { CoverImage } from '../components/CoverImage';
 import { PageShell } from '../components/PageShell';
 import {
   useLiveRadioControls,
@@ -41,7 +42,8 @@ export default function RadioPage() {
   const playerTrack = usePlayerStateSelector(selectCurrentTrack);
   const { station, loading: stationLoading, refresh: refreshStation } = useStation();
   const { auth } = useAuth();
-  const stationTimeZone = station?.timezone ?? '';
+  const { displayStation } = timeline;
+  const stationTimeZone = displayStation?.timezone ?? '';
   const liveState = timeline.liveState;
   const currentTrack = timeline.currentTrack;
   const displayTitle = currentTrack?.title ?? playerTrack?.title ?? '—';
@@ -110,20 +112,22 @@ export default function RadioPage() {
   };
 
   return (
-    <PageShell title={station?.name ?? 'NodeFM Radio'}>
+    <PageShell title={displayStation?.name ?? 'NodeFM Radio'}>
       <div className="radio-page">
         {/* Now Playing Section */}
         <section className="radio-page__hero" aria-label="Now playing">
           <div className="radio-page__hero-signal" aria-hidden="true" />
           <div className="radio-page__now-playing">
             <div className="now-playing__cover">
-              {playerTrack?.coverUrl ? (
-                <img className="now-playing__cover-image" src={playerTrack.coverUrl} alt="" />
-              ) : (
-                <div className="now-playing__cover-placeholder" aria-hidden="true">
-                  <span className="signal-cover__core signal-cover__core--lg" />
-                </div>
-              )}
+              <CoverImage
+                className="now-playing__cover-image"
+                src={playerTrack?.coverUrl}
+                fallback={
+                  <div className="now-playing__cover-placeholder" aria-hidden="true">
+                    <span className="signal-cover__core signal-cover__core--lg" />
+                  </div>
+                }
+              />
             </div>
             <div className="now-playing__info">
               <div className="now-playing__status-row">
@@ -142,7 +146,7 @@ export default function RadioPage() {
               {liveState?.programTitle && (
                 <p className="now-playing__program">{liveState.programTitle}</p>
               )}
-              <StationMusicScopeBadge musicScope={station?.musicScope} />
+              <StationMusicScopeBadge musicScope={displayStation?.musicScope} />
               {currentTrack && (
                 <p className="now-playing__track-time">
                   {formatDurationMs(currentTrack.durationMs)} track duration

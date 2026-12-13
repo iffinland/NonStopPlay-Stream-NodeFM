@@ -99,6 +99,7 @@ function timelineNow(): UseRadioTimelineResult {
   const nowUtcMs = Date.now();
   return {
     nowUtcMs,
+    dataLoaded: true,
     currentTrack: track,
     liveState: {
       mode: 'default-rotation',

@@ -495,6 +495,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   useWarmUpcoming(
     nextResources,
     soundStarted &&
+      timeline.dataLoaded &&
       !isDownloadingLive &&
       playerState.playbackState !== 'paused' &&
       playerState.playbackState !== 'error',

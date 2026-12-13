@@ -8,6 +8,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStation } from '../../station';
+import { getCanonicalNodeFmAppIdentity } from '../../../qortium/navigation';
+import { clearStationSnapshot, replaceStationSnapshot } from '../timeline/stationSnapshot';
 import { useBackoffRetry } from '../../../hooks/useBackoffRetry';
 import { recordStartupEvent } from '../../../services/perf/startupDiagnostics';
 import {
@@ -90,6 +92,14 @@ export function useRadioTimelineData(): UseRadioTimelineDataResult {
       });
     }
   }, [error, loaded, loading]);
+
+  useEffect(() => {
+    if (loaded && data) replaceStationSnapshot(data.station.publisherName, data);
+  }, [data, loaded]);
+
+  useEffect(() => {
+    if (stationLoaded && !station) clearStationSnapshot(getCanonicalNodeFmAppIdentity().name);
+  }, [station, stationLoaded]);
 
   const refresh = useCallback(async () => {
     if (!station || !publisherName) {

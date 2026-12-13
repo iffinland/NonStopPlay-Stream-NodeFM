@@ -4,9 +4,43 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>NodeFM</title>
+    <style>
+      /* Shown until the application replaces the content of #root. */
+      body {
+        margin: 0;
+        background: #06111c;
+      }
+      .boot {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1rem;
+        min-height: 100vh;
+        color: #e6f4ff;
+        font-family: system-ui, sans-serif;
+      }
+      .boot__signal {
+        width: 3rem;
+        height: 3rem;
+        border: 3px solid rgba(53, 220, 255, 0.25);
+        border-top-color: #35dcff;
+        border-radius: 50%;
+        animation: boot-spin 0.9s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <div class="boot__signal" aria-hidden="true"></div>
+        <div>NodeFM is loading…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

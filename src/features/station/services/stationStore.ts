@@ -111,6 +111,9 @@ export async function loadStationConfig(preferredName: string | null = null): Pr
         name: publisher,
         identifier: STATION_QDN_IDENTIFIER,
       };
+      // Independent of the config read; verified below before it is used.
+      const ownerLookup = resolveNameWalletAddress(publisher);
+      ownerLookup?.catch(() => undefined);
       // A Qortal node can report NOT_PUBLISHED before a missing download fails
       // with a generic "data unavailable". Only this explicit status is absence.
       const status = await getQdnResourceStatus(ref).catch(() => null);
@@ -131,7 +134,7 @@ export async function loadStationConfig(preferredName: string | null = null): Pr
       if (parsed.publisherName !== publisher) {
         throw new Error('Station configuration publisher does not match this Qortal app.');
       }
-      const owner = await resolveNameWalletAddress(publisher);
+      const owner = await ownerLookup;
       if (!owner || owner !== parsed.ownerAddress) {
         throw new Error('Station owner does not match the registered Qortal publisher.');
       }
