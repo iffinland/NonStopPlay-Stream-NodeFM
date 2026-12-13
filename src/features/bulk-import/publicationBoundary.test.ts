@@ -68,14 +68,14 @@ describe('bulk import publication boundary', () => {
     expect(unavailableBulkPublicationAdapter.capability()).toEqual({
       status: 'unavailable',
       reason: 'requires-home-2-capability',
-      message: 'Bulk publication requires the upcoming Qortium Home capability.',
+      message: 'Bulk publication is available only when the app is open in Qortal Hub.',
     });
 
     await expect(
       unavailableBulkPublicationAdapter.acquirePublicationSources(makeIntent()),
     ).rejects.toThrow(BulkPublicationUnavailableError);
     await expect(unavailableBulkPublicationAdapter.publishBatch(makeIntent(), [])).rejects.toThrow(
-      /upcoming Qortium Home capability/i,
+      /open in Qortal Hub/i,
     );
     await expect(unavailableBulkPublicationAdapter.reconcileBatch(makeIntent())).rejects.toThrow(
       BulkPublicationUnavailableError,

@@ -474,7 +474,7 @@ export function isBulkPublicationRowResultCurrent(
 
 export class BulkPublicationUnavailableError extends Error {
   constructor() {
-    super('Bulk publication requires the upcoming Qortium Home capability.');
+    super('Bulk publication is available only when the app is open in Qortal Hub.');
     this.name = 'BulkPublicationUnavailableError';
   }
 }
@@ -483,7 +483,7 @@ export const unavailableBulkPublicationAdapter: BulkPublicationAdapter = {
   capability: () => ({
     status: 'unavailable',
     reason: 'requires-home-2-capability',
-    message: 'Bulk publication requires the upcoming Qortium Home capability.',
+    message: 'Bulk publication is available only when the app is open in Qortal Hub.',
   }),
   acquirePublicationSources: async () => {
     throw new BulkPublicationUnavailableError();

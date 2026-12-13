@@ -36,13 +36,12 @@ export type UseNoticesResult = {
 };
 
 export function useNotices(): UseNoticesResult {
-  const { publisherName, station, isOwner: owner, canManage } = useStation();
+  const { publisherName, station, canManage } = useStation();
 
   const [loaded, setLoaded] = useState(getNoticeLoaded());
   const [loading, setLoading] = useState(getNoticeLoading());
   const [error, setError] = useState<string | null>(getNoticeError());
   const [incomplete, setIncomplete] = useState(getNoticeIncomplete());
-  const isOwner = canManage ?? owner;
   const { auth } = useAuth();
   const actorAddress = auth.status === 'authenticated' ? auth.address : null;
   const [diagnosticsCount, setDiagnosticsCount] = useState(getNoticeDiagnostics().length);
@@ -71,7 +70,7 @@ export function useNotices(): UseNoticesResult {
 
   const handleSaveNotice = useCallback(
     async (notice: StationNotice) => {
-      if (!isOwner || !station?.ownerAddress) {
+      if (!canManage || !station?.ownerAddress) {
         throw new Error('Only the station owner can manage station notices.');
       }
 
@@ -81,12 +80,12 @@ export function useNotices(): UseNoticesResult {
 
       return saveNotice(notice, publisherName, actorAddress, station.ownerAddress);
     },
-    [isOwner, publisherName, station?.ownerAddress, actorAddress],
+    [canManage, publisherName, station?.ownerAddress, actorAddress],
   );
 
   const handleDeleteNotice = useCallback(
     async (noticeId: string) => {
-      if (!isOwner || !station?.ownerAddress) {
+      if (!canManage || !station?.ownerAddress) {
         throw new Error('Only the station owner can manage station notices.');
       }
 
@@ -96,7 +95,7 @@ export function useNotices(): UseNoticesResult {
 
       await deleteNotice(noticeId, publisherName, actorAddress, station.ownerAddress);
     },
-    [isOwner, publisherName, station?.ownerAddress, actorAddress],
+    [canManage, publisherName, station?.ownerAddress, actorAddress],
   );
 
   void revision;

@@ -3,7 +3,7 @@ import { useAuth } from '../../app/providers/authContext';
  * NodeFM Station — Library Page (Admin)
  *
  * Full music library management UI.
- * Phase 2: upload, add QDN, edit, delete, status display.
+ * Upload, add QDN audio, edit, remove, and show status.
  * ============================================================ */
 
 import { useState, useCallback, useEffect } from 'react';

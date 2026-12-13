@@ -304,7 +304,7 @@ async function collectOccurrences(ownerName: string): Promise<DynamicProgramOccu
 
 /**
  * Authoritative deletion check against current QDN state. This is used by
- * the production store before DELETE_QDN_RESOURCE is called for a version.
+ * the production store before a version is removed from the station.
  */
 export async function collectPlaylistVersionReferences(
   versionId: string,

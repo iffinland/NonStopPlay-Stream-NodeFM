@@ -3,8 +3,8 @@
  *
  * Defines the domain entities specified in docs/QORTIUM-DATA-MODEL.md.
  * These are TypeScript representations of the data model contract.
- * Qortium service/identifier values are stubs until validated against
- * the current Qortium implementation in Phase 1+.
+ * The records are JSON documents on Qortal QDN; each service module
+ * owns their identifiers, validation and serialization.
  * ============================================================ */
 
 // ── QDN Resource Reference ──────────────────────────────────────────

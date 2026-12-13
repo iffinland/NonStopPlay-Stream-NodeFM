@@ -1,10 +1,8 @@
 /* ============================================================
  * NodeFM Station — Stable Account Identity
  *
- * Home reports a wallet lock-state change through the same
- * `qortium:selected-account-changed` signal as a real account change,
- * and the auth provider answers every signal with a transient
- * `loading` state.
+ * Asking Hub for the account again can pass through a transient
+ * `loading` state even when the account stays the same.
  *
  * That transient is not an identity change. Consumers that reset
  * authored state (drafts, in-flight publish UI) on identity change must

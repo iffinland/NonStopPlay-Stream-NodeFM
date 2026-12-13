@@ -12,7 +12,7 @@ AGENTS.md; read it first and follow it. This file only adds practical notes.
 ## Commands
 
 - Install: `npm ci`
-- Test: `npm test` (vitest, 119 files / 993 tests as of RC.9)
+- Test: `npm test` (vitest)
 - Build: `npm run build` (tsc -b + vite build)
 - Lint: `npm run lint`
 - Format check: `npm run format:check`
@@ -45,7 +45,3 @@ Run the affected tests plus build, lint and format checks before reporting work 
 - Preserve the deterministic timeline, scheduling and player model.
 - Platform boundaries use verified Qortal contracts (bridge, QDN, Hub approvals).
 - Do not restore the old Qortium implementation as the foundation.
-
-## Known oddities
-
-- `src/audio/AudioEngine.ts.bak` is a backup file; do not treat it as current code.

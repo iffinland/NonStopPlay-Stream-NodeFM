@@ -32,12 +32,6 @@ import { getUpcomingPlaylistTracks } from '../../../audio/playlistQueue';
 import { retryBackoffMs } from '../../../hooks/useBackoffRetry';
 import type { QdnReadinessProgress } from '../../../qortium/qdn';
 import { recordStartupEvent } from '../../../services/perf/startupDiagnostics';
-import {
-  controlQdnBackgroundAudio,
-  getQdnBackgroundAudioStatus,
-  isQdnBackgroundAudioSupported,
-  startLiveBackgroundAudio,
-} from './backgroundAudio';
 
 const RETRY_DELAY_MS = 5_000;
 
@@ -155,8 +149,6 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   timelineCurrentTrackRef.current = timeline.currentTrack;
   const timelineRef = useRef(timeline);
   timelineRef.current = timeline;
-  const backgroundUpcomingRef = useRef(timeline.backgroundUpcoming);
-  backgroundUpcomingRef.current = timeline.backgroundUpcoming;
 
   const loadedTrackIdRef = useRef<string | null>(null);
   const loadedSignatureRef = useRef<string | null>(null);
@@ -171,8 +163,6 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   const unbufferedResyncAtRef = useRef(0);
   const userPausedRef = useRef(false);
   const firstPlayableRecordedRef = useRef(false);
-  const backgroundHandoffRef = useRef(false);
-  const backgroundTransitionRef = useRef(0);
 
   const playIfAllowed = useCallback(() => {
     if (!userPausedRef.current) {
@@ -521,76 +511,6 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       playerState.playbackState !== 'paused' &&
       playerState.playbackState !== 'error',
   );
-
-  useEffect(() => {
-    // Warm the capability check while the WebView is foregrounded so the
-    // visibility handoff does not depend on starting a bridge round-trip
-    // after Android has already begun suspending page work.
-    void isQdnBackgroundAudioSupported();
-
-    const handleVisibilityChange = async () => {
-      const transition = ++backgroundTransitionRef.current;
-
-      if (document.hidden) {
-        const state = playerStateRef.current;
-        const live = timelineLiveRef.current;
-        const currentTrack = timelineCurrentTrackRef.current;
-        if (
-          state.mode !== 'LIVE' ||
-          !isPlaybackActive(state.playbackState) ||
-          userPausedRef.current ||
-          !live ||
-          !currentTrack ||
-          !(await isQdnBackgroundAudioSupported()) ||
-          transition !== backgroundTransitionRef.current ||
-          !document.hidden
-        ) {
-          return;
-        }
-
-        engine.pause();
-        try {
-          await startLiveBackgroundAudio(live, currentTrack, backgroundUpcomingRef.current);
-          if (transition !== backgroundTransitionRef.current || !document.hidden) {
-            await controlQdnBackgroundAudio('stop').catch(() => undefined);
-            if (!document.hidden && !userPausedRef.current) engine.play();
-            return;
-          }
-          backgroundHandoffRef.current = true;
-        } catch {
-          if (
-            transition === backgroundTransitionRef.current &&
-            document.hidden &&
-            !userPausedRef.current
-          ) {
-            engine.play();
-          }
-        }
-        return;
-      }
-
-      if (!backgroundHandoffRef.current) return;
-      backgroundHandoffRef.current = false;
-      const status = await getQdnBackgroundAudioStatus().catch(() => null);
-      await controlQdnBackgroundAudio('stop').catch(() => undefined);
-      if (transition !== backgroundTransitionRef.current || document.hidden) return;
-
-      userPausedRef.current = status?.playWhenReady === false;
-      loadedTrackIdRef.current = null;
-      loadedSignatureRef.current = null;
-      loadedContextKeyRef.current = null;
-      resolvingContextKeyRef.current = null;
-      resolutionGenerationRef.current += 1;
-      resolutionInFlightRef.current = false;
-      retryContextKeyRef.current = null;
-      retryAfterUtcMsRef.current = 0;
-      engine.returnToLive();
-      setRetryNonce((value) => value + 1);
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [engine]);
 
   // Stable across renders (B-06): read the current state through the ref.
   const togglePlayPause = useCallback(() => {

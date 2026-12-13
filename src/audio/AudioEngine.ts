@@ -4,9 +4,7 @@
  * Global audio playback engine.
  * Only one instance should exist in the app.
  * It does NOT decide what is scheduled — that is the
- * RadioTimelineEngine's responsibility (Phase 3).
- *
- * Phase 1: skeleton with core playback mechanics only.
+ * RadioTimelineEngine's responsibility.
  * ============================================================ */
 
 import {

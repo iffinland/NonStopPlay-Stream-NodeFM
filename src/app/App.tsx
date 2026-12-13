@@ -3,12 +3,8 @@
  *
  * Wraps providers + router.
  *
- * Phase 2: stationOwnerAddress is null (no Station config yet).
- * AuthProvider applies the Phase 2 bootstrap: the authenticated
- * Qortium selected account becomes the temporary owner.
- *
- * Phase 3: when Station config is published with a real
- * ownerAddress, pass it here and the bootstrap is replaced.
+ * The station owner is the Qortal owner of the APP name; StationProvider
+ * verifies it. Opening the app needs no account.
  * ============================================================ */
 
 import { AppProviders } from './providers/AppProviders';

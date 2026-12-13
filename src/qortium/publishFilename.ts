@@ -1,28 +1,16 @@
 /* ============================================================
- * NodeFM Station — QDN Publish Filename Contract (Home 2.1)
+ * NodeFM Station — QDN Publish Filename Contract
  *
- * NodeFM publishes browser File objects through the Qortium bridge.
- * The filename handed to Home's publish-source staging is the
- * filename Home publishes, so NodeFM forwards the original name.
- *
- * Home 2.1 sanitizes the staged name itself — leaf-only, control
- * characters replaced, trailing dots/spaces trimmed, 180 characters
- * (`sanitizeHomeV2BlobFileName` in
- * `electron/home-v2-publish-blob-source.ts`) — and it keeps Unicode:
- * accented, Cyrillic, CJK and symbol characters survive staging.
- * That behavior is Home's issue #330 fix, shipped in Home
- * `v2.1.0-beta.11` (merge commit `11f50967`, PR #337).
- *
- * NodeFM therefore keeps only the input rules Home cannot be asked to
- * repair: a filename must be a single leaf name and must not carry
- * path or control characters. Unicode is never transliterated, hashed
- * or ASCII-normalized, because Home 2.1 and Core both accept it.
+ * NodeFM publishes browser File objects under their original name,
+ * including every Unicode character; Qortal Core accepts it. Only names
+ * with a path or control characters are refused, because a published
+ * filename must be a single leaf name.
  * ============================================================ */
 
 export type QdnPublishFilename = {
   /** The original user-visible filename, NFC-normalized and trimmed. */
   display: string;
-  /** The filename handed to Home's publish-source staging. */
+  /** The filename that is published. */
   staged: string;
 };
 

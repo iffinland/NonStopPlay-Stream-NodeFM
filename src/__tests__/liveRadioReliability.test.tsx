@@ -38,13 +38,6 @@ vi.mock('../features/radio/player/resolveTrackPlayback', () => ({
   resolveTrackCoverUrl: async () => undefined,
 }));
 
-vi.mock('../features/radio/player/backgroundAudio', () => ({
-  isQdnBackgroundAudioSupported: async () => false,
-  startLiveBackgroundAudio: async () => undefined,
-  controlQdnBackgroundAudio: async () => undefined,
-  getQdnBackgroundAudioStatus: async () => null,
-}));
-
 const isReady = vi.fn<(id?: string) => boolean>();
 const warmed: string[] = [];
 vi.mock('../qortium/qdn', () => ({
@@ -116,7 +109,6 @@ function timelineNow(): UseRadioTimelineResult {
     upcoming: others
       .slice(0, 4)
       .map((item) => ({ trackId: item.trackId, durationMs: item.durationMs, track: item })),
-    backgroundUpcoming: [],
   } as unknown as UseRadioTimelineResult;
 }
 

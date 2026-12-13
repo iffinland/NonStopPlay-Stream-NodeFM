@@ -15,7 +15,8 @@ export type StationContextValue = {
   error: string | null;
   publisherName: string | null;
   isOwner: boolean;
-  canManage?: boolean;
+  /** The owner, or an administrator named by the owner. */
+  canManage: boolean;
   registeredOwnerAddress?: string | null;
   ownerLookupLoading?: boolean;
   ownerLookupError?: string | null;
@@ -30,6 +31,7 @@ export const StationContext = createContext<StationContextValue>({
   error: null,
   publisherName: null,
   isOwner: false,
+  canManage: false,
   saveStation: async () => {
     throw new Error('StationProvider is missing.');
   },

@@ -52,10 +52,7 @@ export type QdnResourceInfo = {
   };
 };
 
-/**
- * Search QDN resources. Compatible with the Qortium Home bridge
- * SEARCH_QDN_RESOURCES action.
- */
+/** One search request; see searchAll.ts for results without a natural limit. */
 export async function searchQdnResources(params: QdnSearchParams): Promise<QdnResourceInfo[]> {
   const payload: Record<string, unknown> = {
     action: 'SEARCH_QDN_RESOURCES',
@@ -78,48 +75,6 @@ export async function searchQdnResources(params: QdnSearchParams): Promise<QdnRe
   if (params.exactMatchNames !== undefined) payload.exactMatchNames = params.exactMatchNames;
 
   return sendBridgeRequest(payload) as Promise<QdnResourceInfo[]>;
-}
-
-// ── List ────────────────────────────────────────────────────────────
-
-/**
- * List QDN resources. Compatible with the Qortium Home bridge
- * LIST_QDN_RESOURCES action.
- */
-export async function listQdnResources(params: QdnSearchParams): Promise<QdnResourceInfo[]> {
-  const payload: Record<string, unknown> = {
-    action: 'LIST_QDN_RESOURCES',
-    limit: params.limit ?? 50,
-  };
-
-  if (params.service) payload.service = params.service;
-  if (params.name) payload.name = params.name;
-  if (params.includeMetadata) payload.includeMetadata = true;
-  if (params.includeStatus) payload.includeStatus = true;
-
-  return sendBridgeRequest(payload) as Promise<QdnResourceInfo[]>;
-}
-
-// ── Resource Metadata ───────────────────────────────────────────────
-
-export type QdnResourceMetadata = {
-  title?: string;
-  description?: string;
-  category?: string;
-  tags?: string[];
-  mimeType?: string;
-  size?: number;
-  created?: number;
-  updated?: number;
-};
-
-export async function getQdnResourceMetadata(ref: QdnResourceRef): Promise<QdnResourceMetadata> {
-  return sendBridgeRequest({
-    action: 'GET_QDN_RESOURCE_METADATA',
-    service: ref.service,
-    name: ref.name,
-    ...(ref.identifier ? { identifier: ref.identifier } : {}),
-  }) as Promise<QdnResourceMetadata>;
 }
 
 // ── Resource Status ─────────────────────────────────────────────────
@@ -301,12 +256,7 @@ export async function isQdnResourceReady(ref: QdnResourceRef): Promise<boolean> 
 
 // ── Resource URL ────────────────────────────────────────────────────
 
-/**
- * Validate the current Qortium Home GET_QDN_RESOURCE_URL contract.
- *
- * Current Home returns the render URL as a raw string, not an
- * `{ url: string }` envelope.
- */
+/** Qortal answers GET_QDN_RESOURCE_URL with the URL as a plain string. */
 export function requireQdnResourceUrl(value: unknown): string {
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error('GET_QDN_RESOURCE_URL did not return a resource URL string.');
@@ -315,11 +265,7 @@ export function requireQdnResourceUrl(value: unknown): string {
   return value;
 }
 
-/**
- * Get the ordinary render URL for a QDN resource.
- * Media playback should use getQdnResourceStreamUrl() instead so Home can
- * provide the platform-appropriate ranged stream transport.
- */
+/** URL of a resource on the node that serves this app. */
 export async function getQdnResourceUrl(ref: QdnResourceRef): Promise<string> {
   const result = await sendBridgeRequest({
     action: 'GET_QDN_RESOURCE_URL',
@@ -331,77 +277,9 @@ export async function getQdnResourceUrl(ref: QdnResourceRef): Promise<string> {
   return requireQdnResourceUrl(result);
 }
 
-/** Validate the current Qortium Home media stream URL contract. */
-export function requireQdnResourceStreamUrl(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error('GET_QDN_RESOURCE_STREAM_URL did not return a resource URL string.');
-  }
-
-  return value;
-}
-
-/** Resolve the Qortal resource endpoint used by audio and image elements. */
+/** The same URL, for audio and image elements; Core answers ranged requests. */
 export async function getQdnResourceStreamUrl(ref: QdnResourceRef): Promise<string> {
-  // Qortal's resource endpoint supplies Range/206; Home's stream action does not exist.
   return getQdnResourceUrl(ref);
-}
-
-export type QdnBackgroundAudioItem = {
-  artist?: string;
-  durationMs: number;
-  endPositionMs: number;
-  expectedStartUtcMs: number;
-  mediaId: string;
-  resource: QdnResourceRef;
-  title: string;
-};
-
-export type QdnBackgroundAudioStatus = {
-  currentIndex: number;
-  currentPositionMs: number;
-  hasQueue: boolean;
-  isPlaying: boolean;
-  mediaId: string | null;
-  playbackState: 'idle' | 'buffering' | 'ready' | 'ended';
-  playWhenReady: boolean;
-};
-
-export async function supportsQdnBackgroundAudio(): Promise<boolean> {
-  // Only foreground playback is in scope for the Qortal version.
-  return false;
-}
-
-export async function setQdnBackgroundAudioQueue(
-  items: readonly QdnBackgroundAudioItem[],
-  startPositionMs: number,
-): Promise<QdnBackgroundAudioStatus> {
-  return sendBridgeRequest({
-    action: 'SET_QDN_BACKGROUND_AUDIO_QUEUE',
-    items: items.map((item) => ({
-      artist: item.artist,
-      durationMs: item.durationMs,
-      endPositionMs: item.endPositionMs,
-      expectedStartUtcMs: item.expectedStartUtcMs,
-      mediaId: item.mediaId,
-      service: item.resource.service,
-      name: item.resource.name,
-      ...(item.resource.identifier ? { identifier: item.resource.identifier } : {}),
-      title: item.title,
-    })),
-    playWhenReady: true,
-    startIndex: 0,
-    startPositionMs: Math.max(0, Math.round(startPositionMs)),
-  });
-}
-
-export async function controlQdnBackgroundAudio(
-  command: 'pause' | 'play' | 'stop',
-): Promise<QdnBackgroundAudioStatus> {
-  return sendBridgeRequest({ action: 'CONTROL_QDN_BACKGROUND_AUDIO', command });
-}
-
-export async function getQdnBackgroundAudioStatus(): Promise<QdnBackgroundAudioStatus> {
-  return sendBridgeRequest({ action: 'GET_QDN_BACKGROUND_AUDIO_STATUS' });
 }
 
 // ── Remove Station Resource ─────────────────────────────────────────
@@ -430,10 +308,8 @@ export async function removeStationResource(ref: QdnResourceRef): Promise<unknow
 // ── Fetch Resource ──────────────────────────────────────────────────
 
 /**
- * Canonical decoder for the current Qortium Home FETCH_QDN_RESOURCE
- * contract.
- *
- * Home's `fetchNodeApiPayload` returns the node response `data` directly:
+ * Canonical decoder for FETCH_QDN_RESOURCE, which returns the node's
+ * response directly:
  * - already parsed JSON (objects, arrays, or JSON primitives);
  * - raw string content for non-JSON bodies or when JSON parsing fails;
  * - `null` for an empty body.

@@ -54,20 +54,6 @@ describe('Qortal bridge transport', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it('passes a resource path with the Core filepath field', async () => {
-    const request = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal('window', { qortalRequest: request });
-    const { fetchQdnResource } = await import('../qortium/bridge');
-    await fetchQdnResource('DOCUMENT', 'Station', 'catalog', 'nested/data.json');
-    expect(request).toHaveBeenCalledWith({
-      action: 'FETCH_QDN_RESOURCE',
-      service: 'DOCUMENT',
-      name: 'Station',
-      identifier: 'catalog',
-      filepath: 'nested/data.json',
-    });
-  });
-
   it('resolves window.qortalRequest as the application bridge', () => {
     const qortalRequest = vi.fn();
     vi.stubGlobal('window', { qortalRequest });

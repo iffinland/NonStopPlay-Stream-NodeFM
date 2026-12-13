@@ -3,7 +3,7 @@ import { Spinner } from '../../components/Spinner';
  * NodeFM Station — Playlists Admin Page
  *
  * Playlist list management with CRUD.
- * Phase 2: create, list, navigate to editor.
+ * Create, list, and open the editor.
  * ============================================================ */
 
 import { useState, useCallback, useEffect } from 'react';

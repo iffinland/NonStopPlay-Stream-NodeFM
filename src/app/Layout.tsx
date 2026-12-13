@@ -4,8 +4,8 @@ import { CoverImage } from '../components/CoverImage';
  * NodeFM Station — Public Layout
  *
  * Public-facing layout with navigation header and player bar.
- * Shows an Admin link when the authenticated user is the
- * station owner (Phase 2 bootstrap or Phase 3 station config).
+ * Shows an Admin link when the connected account may manage the
+ * station: the APP name's owner or an administrator named by them.
  * AdminGuard remains the actual authorization gate.
  * ============================================================ */
 
@@ -37,7 +37,6 @@ export function Layout() {
   const location = useLocation();
   const { auth, refresh: connect, disconnect } = useAuth();
   const {
-    isOwner,
     canManage,
     station,
     ownerLookupLoading,
@@ -96,7 +95,7 @@ export function Layout() {
               {label}
             </Link>
           ))}
-          {(canManage ?? isOwner) && (
+          {canManage && (
             <Link
               to="/admin"
               className={`layout__nav-link${location.pathname.startsWith('/admin') ? ' layout__nav-link--active' : ''}`}

@@ -49,8 +49,6 @@ export class QortalBridgeError extends Error {
     this.name = 'QortalBridgeError';
   }
 }
-// Retain the old export while later port phases replace their platform imports.
-export { QortalBridgeError as QortiumBridgeError };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -392,51 +390,11 @@ export async function sendBridgeRequestRaw<T = unknown>(
   throw new QortalBridgeError('REQUEST_FAILED', `Qortal request ${action} failed.`);
 }
 
-// ── Convenience: QDN Resource Fetch ─────────────────────────────────
-
-export function fetchQdnResource(
-  service: string,
-  name: string,
-  identifier?: string,
-  path?: string,
-): Promise<unknown> {
-  return sendBridgeRequest({
-    action: 'FETCH_QDN_RESOURCE',
-    service,
-    name,
-    identifier,
-    ...(path ? { filepath: path } : {}),
-  });
-}
-
 // ── Convenience: Selected Account ───────────────────────────────────
 
 export function getSelectedAccount(): Promise<unknown> {
   return sendBridgeRequest({
     action: 'GET_USER_ACCOUNT',
-  });
-}
-
-// ── Convenience: QDN Resource Status ────────────────────────────────
-
-export function getQdnResourceStatus(
-  service: string,
-  name: string,
-  identifier?: string,
-): Promise<unknown> {
-  return sendBridgeRequest({
-    action: 'GET_QDN_RESOURCE_STATUS',
-    service,
-    name,
-    identifier,
-  });
-}
-
-// ── Convenience: Home Settings ──────────────────────────────────────
-
-export function getHomeSettings(): Promise<unknown> {
-  return sendBridgeRequest({
-    action: 'GET_HOME_SETTINGS',
   });
 }
 

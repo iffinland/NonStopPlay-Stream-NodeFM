@@ -15,7 +15,6 @@ import {
   type LiveState,
   type TimelineInput,
   type TimelineResult,
-  type UpcomingResult,
   type UpcomingTrack,
 } from '../timeline';
 import { useStation } from '../../station';
@@ -50,17 +49,12 @@ export type UseRadioTimelineResult = {
   upcoming: UpcomingTrackWithMetadata[];
   /** Every loaded station track, for the filler while live audio downloads. */
   stationTracks: readonly Track[];
-  backgroundUpcoming: Array<UpcomingTrackWithMetadata & { track: Track }>;
   upcomingResult: ReturnType<typeof getUpcomingTracks>;
   scheduleEvents: ScheduleEvent[];
   refreshData: () => Promise<void>;
 };
 
 const UPCOMING_COUNT = 5;
-const BACKGROUND_UPCOMING_COUNT = 0;
-// Background audio is out of scope (count 0): return one stable empty result
-// instead of resolving the timeline again on every tick (B-05).
-const EMPTY_UPCOMING: UpcomingResult = { status: 'ready', tracks: [] };
 const EMPTY_IDS: string[] = [];
 const EMPTY_TRACKS: readonly Track[] = [];
 const EMPTY_EVENTS: ScheduleEvent[] = [];
@@ -106,14 +100,6 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
 
   const upcomingResult = useMemo(
     () => getUpcomingTracks(nowUtcMs, UPCOMING_COUNT, timelineInput),
-    [nowUtcMs, timelineInput],
-  );
-
-  const backgroundUpcomingResult = useMemo(
-    () =>
-      BACKGROUND_UPCOMING_COUNT > 0
-        ? getUpcomingTracks(nowUtcMs, BACKGROUND_UPCOMING_COUNT, timelineInput)
-        : EMPTY_UPCOMING,
     [nowUtcMs, timelineInput],
   );
 
@@ -175,24 +161,6 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
     });
   }, [upcomingResult, timelineData]);
 
-  const backgroundUpcoming = useMemo(() => {
-    if (backgroundUpcomingResult.status !== 'ready' || !timelineData) return [];
-    return backgroundUpcomingResult.tracks.flatMap((item) => {
-      const track = timelineData?.tracks[item.trackId];
-      return track
-        ? [
-            {
-              ...item,
-              title: track.title,
-              artist: track.artist,
-              durationMs: item.durationMs,
-              track,
-            },
-          ]
-        : [];
-    });
-  }, [backgroundUpcomingResult, timelineData]);
-
   const stationTracks = useMemo(
     () => (timelineData ? Object.values(timelineData.tracks) : EMPTY_TRACKS),
     [timelineData],
@@ -219,7 +187,6 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       missingTrackIds,
       upcoming,
       stationTracks,
-      backgroundUpcoming,
       upcomingResult,
       scheduleEvents,
       refreshData: dataState.refresh,
@@ -242,7 +209,6 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       missingTrackIds,
       upcoming,
       stationTracks,
-      backgroundUpcoming,
       upcomingResult,
       scheduleEvents,
     ],

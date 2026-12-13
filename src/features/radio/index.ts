@@ -1,7 +1,6 @@
 export {
   resolveLiveState,
   getUpcomingTracks,
-  getCurrentScheduleEvent,
   getNowUtcMs,
   setNowUtcMsProviderForTests,
 } from './timeline';

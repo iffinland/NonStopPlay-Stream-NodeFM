@@ -18,7 +18,6 @@ import {
   fetchQdnResourceData,
   getQdnResourceStreamUrl,
   getQdnResourceUrl,
-  requireQdnResourceStreamUrl,
   requireQdnResourceUrl,
   searchQdnResources,
 } from '../qortium/qdn';
@@ -96,21 +95,6 @@ describe('GET_QDN_RESOURCE_URL raw string contract', () => {
 describe('GET_QDN_RESOURCE_STREAM_URL raw string contract', () => {
   beforeEach(() => {
     mockedSend.mockReset();
-  });
-
-  it('accepts an opaque media URL string', () => {
-    expect(requireQdnResourceStreamUrl('https://home.invalid/qdn-media/token')).toBe(
-      'https://home.invalid/qdn-media/token',
-    );
-  });
-
-  it('rejects empty and non-string bridge values', () => {
-    expect(() => requireQdnResourceStreamUrl('')).toThrow(/resource URL string/);
-    expect(() => requireQdnResourceStreamUrl('   ')).toThrow(/resource URL string/);
-    expect(() => requireQdnResourceStreamUrl({ url: 'https://home.invalid' })).toThrow(
-      /resource URL string/,
-    );
-    expect(() => requireQdnResourceStreamUrl(null)).toThrow(/resource URL string/);
   });
 
   it('requests the exact audio coordinate and returns the opaque URL unchanged', async () => {

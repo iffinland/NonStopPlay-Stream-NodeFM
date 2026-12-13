@@ -1,8 +1,8 @@
 /* ============================================================
  * NodeFM Station — Radio Page (Public)
  *
- * The primary listener experience.
- * Phase 1: Shell only. Live player and timeline come in Phase 3.
+ * The primary listener experience: what is on air now, the player,
+ * Like and Share, and the tracks and programs coming up.
  * ============================================================ */
 
 import { CoverImage } from '../components/CoverImage';

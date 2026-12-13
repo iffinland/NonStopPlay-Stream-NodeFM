@@ -55,7 +55,7 @@ export async function resolveAuth(): Promise<AuthState> {
   return authResolvePromise;
 }
 
-/** Error messages from Home that mean "no account selected" rather than a failure. */
+/** Error messages that mean "no account selected" rather than a failure. */
 const NO_ACCOUNT_MESSAGES = ['No account is selected for this tab.', 'No account is selected'];
 
 function isNoAccountError(error: unknown): boolean {
@@ -88,7 +88,7 @@ async function resolveAuthInternal(): Promise<AuthState> {
     };
   } catch (error) {
     // Map "no selected account" to unauthenticated instead of error.
-    // This is a normal state when the user hasn't selected an account in Home.
+    // This is a normal state when the user hasn't selected an account.
     if (isNoAccountError(error)) {
       return { status: 'unauthenticated' };
     }
@@ -109,16 +109,6 @@ export function refreshAuth(background = false): void {
   authResolveEpoch += 1;
   cachedAuthState = { status: 'loading' };
   authResolvePromise = null;
-}
-
-/**
- * Check whether the given address matches the station owner.
- * Phase 1: simple address comparison against a hardcoded owner address
- * or one provided from station config.
- */
-export function isStationOwner(userAddress: string | null, ownerAddress: string | null): boolean {
-  if (!userAddress || !ownerAddress) return false;
-  return userAddress === ownerAddress;
 }
 
 /** Revalidate an established Hub session when its app becomes active again. */

@@ -3,7 +3,7 @@
  *
  * Route definitions for public and admin areas.
  * Admin routes are lazy-loaded and owner-gated.
- * Uses Qortium-compatible BrowserRouter with _qdnBase.
+ * Uses BrowserRouter below the _qdnBase path given by Qortal Core.
  * ============================================================ */
 
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
@@ -50,7 +50,7 @@ function PageLoader() {
 
 function AdminGuard({ children }: { children: React.ReactNode }) {
   const { auth } = useAuth();
-  const { isOwner, canManage, ownerLookupLoading } = useStation();
+  const { canManage, ownerLookupLoading } = useStation();
   // An admin address can be opened directly, before anyone asked for the account.
   useAccountRequest();
   const [asked, setAsked] = useState(false);
@@ -60,7 +60,7 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
     return <LoadingState message="Checking authorization…" />;
   }
 
-  if (!(canManage ?? isOwner)) {
+  if (!canManage) {
     return <Navigate to="/" replace />;
   }
 

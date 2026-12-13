@@ -2,7 +2,6 @@
  * NodeFM Station — About Page (Public)
  *
  * Station information and notices.
- * Phase 1: Shell only.
  * ============================================================ */
 
 import { PageShell } from '../components/PageShell';

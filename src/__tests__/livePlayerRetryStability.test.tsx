@@ -28,13 +28,6 @@ vi.mock('../features/radio/player/resolveTrackPlayback', () => ({
   resolveTrackCoverUrl: async () => undefined,
 }));
 
-vi.mock('../features/radio/player/backgroundAudio', () => ({
-  isQdnBackgroundAudioSupported: async () => false,
-  startLiveBackgroundAudio: async () => undefined,
-  controlQdnBackgroundAudio: async () => undefined,
-  getQdnBackgroundAudioStatus: async () => null,
-}));
-
 import { useLiveRadioPlayer } from '../features/radio/player/useLiveRadioPlayer';
 
 const START = Date.parse('2026-03-10T12:00:00.000Z');
@@ -88,7 +81,6 @@ function timelineAt(nowUtcMs: number): UseRadioTimelineResult {
     missingTrackIds: [],
     upcoming: [],
     stationTracks: [],
-    backgroundUpcoming: [],
     upcomingResult: { status: 'ready', tracks: [] },
     scheduleEvents: [],
     refreshData: async () => {},

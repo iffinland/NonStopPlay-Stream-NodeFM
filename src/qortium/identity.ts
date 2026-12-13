@@ -1,5 +1,5 @@
 /* ============================================================
- * NodeFM Station — Qortium Identity Helpers
+ * NodeFM Station — Qortal Identity Helpers
  *
  * Small, reusable account/name identity resolution built on the
  * verified GET_ACCOUNT_NAMES and GET_NAME_DATA bridge actions.

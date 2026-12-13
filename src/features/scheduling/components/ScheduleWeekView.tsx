@@ -60,13 +60,18 @@ function getMondayDate(dateString: string): string {
   return addDaysToLocalDate(dateString, -mondayOffset);
 }
 
-function buildSegments(event: ScheduleEvent, weekDays: string[], timeZone: string): Segment[] {
+type WeekDay = { day: string; startUtcMs: number; endUtcMs: number };
+
+function buildSegments(
+  event: ScheduleEvent,
+  weekDays: readonly WeekDay[],
+  timeZone: string,
+): Segment[] {
   const startMs = Date.parse(event.startUtc);
   const endMs = Date.parse(event.endUtc);
   const segments: Segment[] = [];
 
-  for (const day of weekDays) {
-    const bounds = getLocalDayBoundsUtcMs(day, timeZone);
+  for (const { day, ...bounds } of weekDays) {
     const segmentStart = Math.max(startMs, bounds.startUtcMs);
     const segmentEnd = Math.min(endMs, bounds.endUtcMs);
 
@@ -75,7 +80,9 @@ function buildSegments(event: ScheduleEvent, weekDays: string[], timeZone: strin
     }
 
     const startMinutes = minutesIntoLocalDay(segmentStart, timeZone);
-    const endMinutes = minutesIntoLocalDay(segmentEnd, timeZone);
+    // The end of the day is minute 0 of the next one.
+    const endMinutes =
+      segmentEnd === bounds.endUtcMs ? 24 * 60 : minutesIntoLocalDay(segmentEnd, timeZone);
 
     segments.push({
       event,
@@ -113,8 +120,11 @@ export function ScheduleWeekView({
       byDay.set(day, []);
     }
 
+    // Finding a day's UTC bounds is slow, so it is done once per day.
+    const days = weekDays.map((day) => ({ day, ...getLocalDayBoundsUtcMs(day, timeZone) }));
+
     for (const event of events) {
-      for (const segment of buildSegments(event, weekDays, timeZone)) {
+      for (const segment of buildSegments(event, days, timeZone)) {
         byDay.get(segment.day)?.push(segment);
       }
     }

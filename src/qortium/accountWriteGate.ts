@@ -11,10 +11,6 @@ export class QortalAccountRequiredError extends Error {
     this.name = 'QortalAccountRequiredError';
   }
 }
-export { QortalAccountRequiredError as QortiumAccountRequiredError };
-export function resetAccountWriteGateCache(): void {
-  /* Signed writes always re-read Hub. */
-}
 export async function getAccountWriteReadiness(): Promise<AccountWriteReadiness> {
   const value = await sendBridgeRequest<unknown>({ action: 'GET_USER_ACCOUNT' });
   const address =
@@ -49,10 +45,4 @@ export async function assertPublisherOwner(
   ) {
     throw new Error(`The current Qortal account does not own the publishing name ${name}.`);
   }
-}
-export async function runAccountWrite<T>(
-  action: string,
-  operation: (ticket: AccountWriteTicket) => Promise<T>,
-): Promise<T> {
-  return operation(await requireAccountWrite(action));
 }

@@ -114,9 +114,9 @@ export default function ListenerPlaylistEditorPage() {
   );
   const uploadPagination = usePagination(filteredUploads.length);
 
-  // A lock-state-only auth refresh is not an identity change: the last
+  // Asking for the same account again is not an identity change: the last
   // resolved account is held through the transient loading state so authored
-  // drafts and in-flight publish UI survive Home locking/unlocking the wallet.
+  // drafts and in-flight publish UI survive it.
   const identity = useStableAccountIdentity(auth);
   const ownerName = identity?.name ?? null;
   const ownerAddress = identity?.address ?? null;
