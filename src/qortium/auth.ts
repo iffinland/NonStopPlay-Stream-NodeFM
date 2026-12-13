@@ -100,9 +100,12 @@ async function resolveAuthInternal(): Promise<AuthState> {
   }
 }
 
-/** Force re-fetch of auth state. */
-export function refreshAuth(): void {
-  clearIdentityCaches();
+/**
+ * Force re-fetch of auth state. A background check keeps the short-lived name
+ * lookups: they are stored per address, so another account never gets them.
+ */
+export function refreshAuth(background = false): void {
+  if (!background) clearIdentityCaches();
   authResolveEpoch += 1;
   cachedAuthState = { status: 'loading' };
   authResolvePromise = null;

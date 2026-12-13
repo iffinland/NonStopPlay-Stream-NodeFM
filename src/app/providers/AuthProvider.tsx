@@ -6,7 +6,7 @@
  * Station ownership/admin authorization lives in StationProvider.
  * ============================================================ */
 
-import { useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   resolveAuth,
   refreshAuth,
@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     askedRef.current = true;
     const epoch = ++authEpochRef.current;
     if (!pendingRef.current) {
-      refreshAuth();
+      refreshAuth(background);
       pendingRef.current = resolveAuth();
     }
     const pending = pendingRef.current;
@@ -85,9 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadAuth]);
 
   const ownerName = auth.status === 'authenticated' ? (auth.name ?? null) : null;
-  return (
-    <AuthContext.Provider value={{ auth, ownerName, refresh, requestAccount, disconnect }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ auth, ownerName, refresh, requestAccount, disconnect }),
+    [auth, ownerName, refresh, requestAccount, disconnect],
   );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

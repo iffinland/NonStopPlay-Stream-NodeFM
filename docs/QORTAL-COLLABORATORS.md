@@ -59,6 +59,15 @@ The next edit after observing both concurrent versions can replace the winner.
 Different writers have separate manifests. Use one active editing tab per wallet
 to avoid racing two copies of that wallet's mutable manifest.
 
+Every change republishes its author's whole manifest, so a manifest that has
+grown makes each small edit larger. **Admin → Manage admins** shows the size of
+every station document and warns from 2 MB; the application limit is 16 MiB.
+Adding or removing an administrator also compacts the station: the accepted
+view moves into the owner's access document and all manifests start empty.
+
+When the node stops answering, reads go on with the last known station data for
+up to one hour. Writes and permission checks always need a fresh registry.
+
 Each write verifies the live account, current membership and registered name
 owner. Signed success is returned only when every real resource, including the
 manifest, has a matching signed transaction result. Partial/unknown batches do

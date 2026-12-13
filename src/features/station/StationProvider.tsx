@@ -5,7 +5,7 @@
  * station metadata plus owner authorization.
  * ============================================================ */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../../app/providers/authContext';
 import { clearIdentityCaches } from '../../qortium/identity';
 import { useBackoffRetry } from '../../hooks/useBackoffRetry';
@@ -151,20 +151,39 @@ export function StationProvider({ children }: { children: ReactNode }) {
     [userAddress, station, loaded, error, canManage, access.owner],
   );
 
-  const value: StationContextValue = {
-    station,
-    loaded,
-    loading,
-    error,
-    publisherName,
-    isOwner,
-    canManage,
-    registeredOwnerAddress: access.owner,
-    ownerLookupLoading: publisherOwner.loading || (access.enabled && access.loading),
-    ownerLookupError: publisherOwner.error || (access.enabled ? access.error : null),
-    saveStation,
-    refresh,
-  };
+  const registeredOwnerAddress = access.owner;
+  const ownerLookupLoading = publisherOwner.loading || (access.enabled && access.loading);
+  const ownerLookupError = publisherOwner.error || (access.enabled ? access.error : null);
+  const value = useMemo<StationContextValue>(
+    () => ({
+      station,
+      loaded,
+      loading,
+      error,
+      publisherName,
+      isOwner,
+      canManage,
+      registeredOwnerAddress,
+      ownerLookupLoading,
+      ownerLookupError,
+      saveStation,
+      refresh,
+    }),
+    [
+      station,
+      loaded,
+      loading,
+      error,
+      publisherName,
+      isOwner,
+      canManage,
+      registeredOwnerAddress,
+      ownerLookupLoading,
+      ownerLookupError,
+      saveStation,
+      refresh,
+    ],
+  );
 
   return <StationContext.Provider value={value}>{children}</StationContext.Provider>;
 }

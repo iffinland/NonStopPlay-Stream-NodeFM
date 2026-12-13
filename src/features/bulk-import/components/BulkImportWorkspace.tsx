@@ -51,6 +51,11 @@ import { BULK_IMPORT_MAX_TOTAL_BYTES } from '../limits';
 import { extractEmbeddedAudioMetadata } from '../services/audioMetadata';
 import { resolveLocalAudioDurationMs, shouldAttemptLocalAudioDecode } from '../services/localAudio';
 import { loadBulkImportBatch, saveBulkImportBatch } from '../services/bulkImportStorage';
+import {
+  readMetadataArtifact,
+  removeMetadataArtifacts,
+  storeMetadataArtifact,
+} from '../services/metadataArtifactStorage';
 import type {
   BulkImportBatch,
   BulkImportDurationSource,
@@ -146,17 +151,8 @@ function BulkImportWorkspaceInner({
                   `cover-${row.id}.${entry.coverBlob.type === 'image/png' ? 'png' : entry.coverBlob.type === 'image/webp' ? 'webp' : entry.coverBlob.type === 'image/gif' ? 'gif' : 'jpg'}`,
               }
             : null;
-        let artifact = metadataArtifactsRef.current[rowId];
-        if (!artifact) {
-          try {
-            artifact = JSON.parse(
-              window.sessionStorage.getItem(`nodefm.bulk.metadata:${current.id}:${rowId}`) ||
-                'null',
-            );
-          } catch {
-            return null;
-          }
-        }
+        const artifact =
+          metadataArtifactsRef.current[rowId] ?? readMetadataArtifact(current.id, rowId);
         return artifact &&
           artifact.sourceGeneration === row.sourceGeneration &&
           artifact.metadataRevision === computeMetadataContentRevision(row.metadata) &&
@@ -441,7 +437,7 @@ function BulkImportWorkspaceInner({
       }
 
       delete metadataArtifactsRef.current[rowId];
-      window.sessionStorage.removeItem(`nodefm.bulk.metadata:${current.id}:${rowId}`);
+      removeMetadataArtifacts(current.id, [rowId]);
       commitBatch(removeBulkImportRow(current, rowId));
     },
     [commitBatch, revokeCoverPreviewUrl],
@@ -573,8 +569,10 @@ function BulkImportWorkspaceInner({
     revokeAllCoverPreviewUrls();
     clearTransientRegistry(transientRegistryRef.current);
     publicationAdapter.dispose();
-    for (const row of batchRef.current.rows)
-      window.sessionStorage.removeItem(`nodefm.bulk.metadata:${batchRef.current.id}:${row.id}`);
+    removeMetadataArtifacts(
+      batchRef.current.id,
+      batchRef.current.rows.map((row) => row.id),
+    );
     metadataArtifactsRef.current = {};
     setPublicationMessage('');
     commitBatch(createBulkImportBatch(role, scope));
@@ -630,16 +628,20 @@ function BulkImportWorkspaceInner({
             : null;
         },
         saveArtifact: (id, artifact) => {
-          window.sessionStorage.setItem(
-            `nodefm.bulk.metadata:${batchRef.current.id}:${id}`,
-            JSON.stringify(artifact),
-          );
           metadataArtifactsRef.current[id] = artifact;
+          storeMetadataArtifact(batchRef.current.id, id, artifact);
         },
         isCurrent: () => workspaceEpochRef.current === epoch,
         onTrack: upsertTrackLocally,
         onProgress: setPublicationMessage,
       });
+      // Confirmed tracks never need their stored metadata document again.
+      removeMetadataArtifacts(
+        batchRef.current.id,
+        batchRef.current.rows
+          .filter((row) => getBulkImportPublicationStatus(row) === 'complete')
+          .map((row) => row.id),
+      );
       setPublication((current) =>
         current
           ? {

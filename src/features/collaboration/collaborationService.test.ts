@@ -5,6 +5,7 @@ import {
   resetCollaboration,
   resolveMember,
   updateAdmins,
+  getStationDocumentSizes,
   getStationRole,
   getKnownMedia,
   seedKnownMedia,
@@ -1301,6 +1302,48 @@ describe('station view read caching (B-02)', () => {
     now.mockReturnValue(start + 240_000);
     await expect(readTrack('nodefm-track-a')).rejects.toThrow();
   });
+});
+describe('reads while the node does not answer (C-04)', () => {
+  it('keeps showing known station data, but never allows a write or a role from it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await publishResource(input());
+    const ref = { service: 'JSON', name: 'Station', identifier: 'nodefm-track-song' };
+    await fetchQdnResourceData(ref);
+    const real = window as unknown as { qortalRequest: (p: unknown) => Promise<unknown> };
+    real.qortalRequest = vi.fn(async (p) => {
+      if ((p as { action: string }).action === 'GET_USER_ACCOUNT') return { address: actor };
+      throw new Error('Node unavailable');
+    });
+    const start = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(start + 5 * 60_000);
+
+    await expect(fetchQdnResourceData(ref)).resolves.toMatchObject({ title: 'Shared song' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    await expect(getStationRole('Q-owner', true)).rejects.toThrow('Node unavailable');
+    const sent = writes.length;
+    await expect(publishResource(input())).rejects.toThrow();
+    expect(writes).toHaveLength(sent);
+
+    vi.spyOn(Date, 'now').mockReturnValue(start + 2 * 60 * 60_000);
+    await expect(fetchQdnResourceData(ref)).rejects.toThrow('Node unavailable');
+    warn.mockRestore();
+    vi.mocked(Date.now).mockRestore();
+  });
+});
+it('names the running update when a second one starts (C-06)', async () => {
+  const first = publishResource(input('nodefm-playlist-one', { title: 'One' }));
+  const second = publishResource(input());
+  const results = await Promise.allSettled([first, second]);
+  const failed = results.filter((result) => result.status === 'rejected');
+  expect(failed).toHaveLength(1);
+  expect(String(failed[0].reason)).toMatch(/still running \(saving: (playlist|track)\)/);
+});
+it('reports the size of each station document (B-10)', async () => {
+  await publishResource(input());
+  const { registry } = await getStationRole('Q-owner', true);
+  const sizes = await getStationDocumentSizes(registry);
+  expect(sizes).toEqual([{ name: 'Station', bytes: expect.any(Number) }]);
+  expect(sizes[0].bytes).toBeGreaterThan(200);
 });
 it('shows the actual failed physical-resource reason while keeping the whole station outcome uncertain', async () => {
   const request = vi.mocked(

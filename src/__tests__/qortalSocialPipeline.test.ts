@@ -67,6 +67,24 @@ it.each([
   ).rejects.toBeInstanceOf(SocialActionUncertainError);
   expect(request.mock.calls.filter(([p]) => p.action === 'SEND_COIN')).toHaveLength(1);
 });
+it.each(['User declined request', 'Insufficient funds'])(
+  'says plainly that nothing was sent after "%s"',
+  async (error) => {
+    host({ error });
+    const attempt = sendStationTip({ recipient: 'Q-owner', amount: '2', tipsEnabled: true });
+    await expect(attempt).rejects.toThrow(error);
+    await expect(attempt).rejects.not.toBeInstanceOf(SocialActionUncertainError);
+  },
+);
+it.each(['Request timed out', 'Transaction rejected', 'Failed to fetch'])(
+  'keeps the outcome uncertain after "%s"',
+  async (error) => {
+    host({ error });
+    await expect(
+      sendStationTip({ recipient: 'Q-owner', amount: '2', tipsEnabled: true }),
+    ).rejects.toBeInstanceOf(SocialActionUncertainError);
+  },
+);
 it('never automatically retries a rejected Hub payment', async () => {
   const request = host({ error: 'User declined request' });
   await expect(

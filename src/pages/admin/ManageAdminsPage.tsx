@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useStation } from '../../features/station';
 import {
+  getStationDocumentSizes,
   loadRegistry,
   resolveMember,
   updateAdmins,
   type Registry,
   type Member,
+  type StationDocumentSize,
 } from '../../features/collaboration/collaborationService';
+import { StationDataSize } from '../../features/collaboration/StationDataSize';
 import { LoadingState } from '../../components/LoadingState';
 import { Spinner } from '../../components/Spinner';
 import { PageShell } from '../../components/PageShell';
@@ -21,6 +24,19 @@ export default function ManageAdminsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [attempted, setAttempted] = useState(false);
+  const [sizes, setSizes] = useState<StationDocumentSize[]>([]);
+  useEffect(() => {
+    if (!registry) return;
+    let current = true;
+    void getStationDocumentSizes(registry)
+      .then((value) => {
+        if (current) setSizes(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [registry]);
   useEffect(() => {
     if (!isOwner) return;
     let current = true;
@@ -148,6 +164,7 @@ export default function ManageAdminsPage() {
           {!registry.admins.length && <p>No additional administrators.</p>}
         </fieldset>
       )}
+      <StationDataSize sizes={sizes} />
       {busy && (
         <p role="status">
           <Spinner /> Publishing or checking station permissions…

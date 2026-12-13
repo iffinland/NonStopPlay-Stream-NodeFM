@@ -12,6 +12,8 @@ import {
 const context = vi.hoisted(() => ({ isOwner: true }));
 vi.mock('../../features/station', () => ({ useStation: () => context }));
 vi.mock('../../features/collaboration/collaborationService', () => ({
+  getStationDocumentSizes: vi.fn(async () => [{ name: 'Station', bytes: 3 * 1024 * 1024 }]),
+  STATION_DOCUMENT_MAX_BYTES: 16 * 1024 * 1024,
   loadRegistry: vi.fn(),
   resolveMember: vi.fn(),
   updateAdmins: vi.fn(),
@@ -90,4 +92,10 @@ it('shows progress and prevents a second publication after an unknown outcome', 
   fireEvent.click(screen.getByRole('button', { name: 'Add administrator' }));
   expect(updateAdmins).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+it('shows how large the station documents are and warns before they get slow', async () => {
+  page();
+  const size = await screen.findByText(/3\.0 MB of 16 MB/);
+  expect(size.textContent).toContain('Station');
+  expect(screen.getByText(/every change sends it again/)).toBeTruthy();
 });

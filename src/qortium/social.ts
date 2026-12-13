@@ -26,6 +26,17 @@ export class SocialActionUncertainError extends Error {
 }
 const active = new Set<string>();
 
+/**
+ * Only answers that prove nothing was sent: the person declined, or the
+ * wallet cannot pay. Anything less clear stays uncertain, because repeating
+ * a payment that did go out would cost money.
+ */
+function declined(error: unknown): boolean {
+  return /\bdeclined\b|user (?:has )?(?:cancell?ed|rejected|denied)|insufficient (?:funds|balance)|not enough (?:funds|balance)/i.test(
+    error instanceof Error ? error.message : String(error),
+  );
+}
+
 /** Hub's default v3 chat envelope plus the NaCl secretbox authentication tag. */
 export function qortalChatMessageBytes(message: string): number {
   const envelope = {
@@ -81,19 +92,29 @@ async function socialWrite<T>(
     active.delete(action);
   }
 }
+/** Once handed to Hub, a failure is not proof that nothing was sent. */
+function uncertain(error: unknown) {
+  return new SocialActionUncertainError(
+    error instanceof Error ? error.message : 'Hub outcome could not be confirmed.',
+  );
+}
 async function dispatch(
   request: Record<string, unknown>,
   verify: (tx: Record<string, unknown>) => void,
 ) {
+  let result: unknown;
   try {
-    const tx = transaction(await sendBridgeRequest(request));
+    result = await sendBridgeRequest(request);
+  } catch (error) {
+    if (declined(error)) throw error;
+    throw uncertain(error);
+  }
+  try {
+    const tx = transaction(result);
     verify(tx);
     return tx;
   } catch (error) {
-    // Once handed to Hub, transport failure is not proof that nothing was sent.
-    throw new SocialActionUncertainError(
-      error instanceof Error ? error.message : 'Hub outcome could not be confirmed.',
-    );
+    throw uncertain(error);
   }
 }
 export async function sendDirectChatMessage(

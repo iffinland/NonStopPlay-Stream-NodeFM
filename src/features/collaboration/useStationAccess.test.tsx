@@ -20,8 +20,13 @@ beforeEach(() => vi.mocked(getStationRole).mockReset());
 afterEach(cleanup);
 it('preserves the open editor during a transient focus check, but removes a confirmed revoked role', async () => {
   vi.mocked(getStationRole).mockResolvedValueOnce(role(true));
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
   const { result } = renderHook(() => useStationAccess('Q-editor'));
   await waitFor(() => expect(result.current.canManage).toBe(true));
+  // Coming back soon after a good check asks nothing.
+  act(() => window.dispatchEvent(new Event('focus')));
+  expect(getStationRole).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(1_016_000);
   vi.mocked(getStationRole).mockRejectedValueOnce(new Error('Node unavailable'));
   act(() => window.dispatchEvent(new Event('focus')));
   await waitFor(() => expect(result.current.error).toBe('Node unavailable'));
@@ -29,6 +34,7 @@ it('preserves the open editor during a transient focus check, but removes a conf
   vi.mocked(getStationRole).mockResolvedValueOnce(role(false));
   act(() => window.dispatchEvent(new Event('focus')));
   await waitFor(() => expect(result.current.canManage).toBe(false));
+  now.mockRestore();
 });
 it('never carries rights to a different wallet or lets a stale response restore them', async () => {
   let finish!: (value: ReturnType<typeof role>) => void;

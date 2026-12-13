@@ -59,7 +59,36 @@ function invalidateView() {
 }
 const viewKey = (registry: Registry) =>
   `${registry.station}\u0000${registry.owner}\u0000${registry.epoch}`;
-let writing = false;
+/** What the running station update does, for the message to a second one. */
+let writing: string | null = null;
+function beginWrite(operation: string) {
+  if (writing)
+    throw new Error(
+      `Another station update is still running (${writing}). Finish its Hub approval or wait, then try again.`,
+    );
+  writing = operation;
+}
+const KINDS: ReadonlyArray<readonly [string, string]> = [
+  ['nodefm-station-config', 'station settings'],
+  ['nodefm-track-', 'track'],
+  ['nodefm-audio-', 'audio file'],
+  ['nodefm-cover-', 'cover image'],
+  ['nodefm-playlist-', 'playlist'],
+  ['nodefm-schedule-', 'schedule'],
+  ['nodefm-notice-', 'notice'],
+  ['nodefm-program-', 'Request Show'],
+  ['nodefm-submission-mod-', 'track review'],
+  ['nodefm-lp-sub-mod-', 'playlist review'],
+];
+function describeWrite(resources: ReadonlyArray<Record<string, unknown>>, deleting: boolean) {
+  const kinds = new Set(
+    resources.map(
+      ({ identifier }) =>
+        KINDS.find(([prefix]) => String(identifier).startsWith(prefix))?.[1] ?? 'station data',
+    ),
+  );
+  return `${deleting ? 'removing' : 'saving'}: ${[...kinds].join(', ')}`;
+}
 let registryLoad: Promise<Registry> | null = null;
 const confirmedManifests = new Map<string, Manifest>();
 function object(value: unknown): value is Record<string, unknown> {
@@ -238,6 +267,36 @@ export async function loadRegistry(fresh = false): Promise<Registry> {
   }
 }
 
+// Reads may go on with the last known station data this long while the node
+// does not answer. Writes and permission checks never do.
+const STALE_READ_LIMIT_MS = 60 * 60_000;
+let staleReadReported = false;
+function staleRead<T>(entry: { at: number; value: T } | null, error: unknown): T {
+  if (!entry || Date.now() - entry.at > STALE_READ_LIMIT_MS) throw error;
+  if (!staleReadReported) {
+    staleReadReported = true;
+    console.warn('[NodeFM] The node did not answer; showing earlier station data.', error);
+  }
+  return entry.value;
+}
+async function loadRegistryForRead(): Promise<Registry> {
+  try {
+    return await loadRegistry();
+  } catch (error) {
+    const known = cached?.registry.station === name() ? cached : null;
+    return staleRead(known && { at: known.at, value: known.registry }, error);
+  }
+}
+async function materializeForRead(registry: Registry): Promise<Records> {
+  try {
+    const records = await materialize(registry);
+    staleReadReported = false;
+    return records;
+  } catch (error) {
+    const known = viewCache && viewKey(viewCache.registry) === viewKey(registry) ? viewCache : null;
+    return staleRead(known && { at: known.at, value: known.records }, error);
+  }
+}
 function memberFor(registry: Registry, address: string): Member | null {
   return address === registry.owner
     ? { address, name: registry.station, grantId: 'owner' }
@@ -463,6 +522,16 @@ async function buildView(registry: Registry): Promise<Records> {
   }
   return records;
 }
+// Records are never changed in place, so their searchable text is built once.
+const searchTexts = new WeakMap<RecordValue, string>();
+function searchText(record: RecordValue): string {
+  let text = searchTexts.get(record);
+  if (text === undefined) {
+    text = `${record.identifier}\n${JSON.stringify(record.data ?? '')}`.toLowerCase();
+    searchTexts.set(record, text);
+  }
+  return text;
+}
 async function account() {
   const value = await raw<Record<string, unknown>>({ action: 'GET_USER_ACCOUNT' });
   if (typeof value.address !== 'string' || !value.address)
@@ -535,8 +604,7 @@ export async function resolveMember(input: string): Promise<Omit<Member, 'grantI
   };
 }
 export async function updateAdmins(admins: Omit<Member, 'grantId'>[]): Promise<Registry> {
-  if (writing) throw new Error('A station update is already in progress.');
-  writing = true;
+  beginWrite('saving: administrators');
   try {
     const registry = await loadRegistry(true);
     const actor = await account();
@@ -593,8 +661,32 @@ export async function updateAdmins(admins: Omit<Member, 'grantId'>[]): Promise<R
     confirmedManifests.clear();
     return accepted;
   } finally {
-    writing = false;
+    writing = null;
   }
+}
+export type StationDocumentSize = { name: string; bytes: number };
+/**
+ * Every change republishes its author's whole station document, so its size is
+ * the cost of each later change. Saving the administrator list folds all
+ * documents into the owner's access document and starts new, empty ones.
+ */
+export async function getStationDocumentSizes(registry: Registry): Promise<StationDocumentSize[]> {
+  const size = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
+  const members = [
+    { address: registry.owner, name: registry.station, grantId: 'owner' },
+    ...registry.admins,
+  ];
+  const manifests = await Promise.all(
+    members.map((member) => readManifest(registry, member).catch(() => null)),
+  );
+  return [
+    ...(registry.inlineRecords
+      ? [{ name: 'Station access document', bytes: size(registry.inlineRecords) }]
+      : []),
+    ...manifests.flatMap((manifest, index) =>
+      manifest ? [{ name: members[index].name, bytes: size(manifest) }] : [],
+    ),
+  ];
 }
 async function intercept(
   payload: Record<string, unknown>,
@@ -629,10 +721,9 @@ async function intercept(
     if (seeded && action !== 'SEARCH_QDN_RESOURCES' && action !== 'LIST_QDN_RESOURCES')
       return { handled: true, value: await raw({ ...payload, ...seeded }) };
   }
-  const registry = await loadRegistry(writes);
+  const registry = writes ? await loadRegistry(true) : await loadRegistryForRead();
   if (writes) {
-    if (writing) throw new Error('A station update is already in progress.');
-    writing = true;
+    beginWrite(describeWrite(resources, deleting));
     try {
       const actor = await account(),
         member = memberFor(registry, actor);
@@ -762,12 +853,12 @@ async function intercept(
       }));
       return { handled: true, value: action === 'PUBLISH_QDN_RESOURCE' ? logical[0] : logical };
     } finally {
-      writing = false;
+      writing = null;
     }
   }
   if (action === 'SEARCH_QDN_RESOURCES' || action === 'LIST_QDN_RESOURCES') {
     const [records, base] = await Promise.all([
-      materialize(registry),
+      materializeForRead(registry),
       searchLegacyResources(payload),
     ]);
     const map = new Map(
@@ -775,21 +866,17 @@ async function intercept(
         .filter(object)
         .map((r) => [key(String(r.service), String(r.identifier ?? 'default')), r]),
     );
+    const text = String(payload.query ?? '');
+    const query = payload.prefix ? text : text.toLowerCase();
     for (const [id, r] of Object.entries(records)) {
       if (r.deleted) {
         map.delete(id);
         continue;
       }
       if (payload.service && r.service !== payload.service) continue;
-      const query = String(payload.query ?? '');
       if (
         query &&
-        !(payload.prefix
-          ? r.identifier.startsWith(query)
-          : r.identifier.toLowerCase().includes(query.toLowerCase()) ||
-            JSON.stringify(r.data ?? '')
-              .toLowerCase()
-              .includes(query.toLowerCase()))
+        !(payload.prefix ? r.identifier.startsWith(query) : searchText(r).includes(query))
       )
         continue;
       map.set(id, {
@@ -803,7 +890,7 @@ async function intercept(
     }
     return { handled: true, value: [...map.values()] };
   }
-  const records = await materialize(registry);
+  const records = await materializeForRead(registry);
   const record = records[key(String(payload.service), String(payload.identifier ?? 'default'))];
   if (!record) return { handled: false };
   if (record.deleted) {
@@ -834,8 +921,9 @@ export function resetCollaboration() {
   verifiedCheckpoints.clear();
   validatedManifests.clear();
   mediaRefreshAt = 0;
+  staleReadReported = false;
   seededMedia = null;
-  writing = false;
+  writing = null;
   registryLoad = null;
   confirmedManifests.clear();
 }
