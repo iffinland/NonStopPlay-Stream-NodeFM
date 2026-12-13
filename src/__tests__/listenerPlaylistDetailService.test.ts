@@ -10,17 +10,11 @@ vi.mock('../qortium/qdn', () => ({
 }));
 
 vi.mock('../features/radio/player/resolveTrackPlayback', () => ({
-  resolveTrackPlayback: vi.fn(),
   resolveQdnCoverUrl: vi.fn(),
 }));
 
 import { fetchQdnResourceData } from '../qortium/qdn';
-import { resolveTrackPlayback } from '../features/radio/player/resolveTrackPlayback';
-import {
-  loadListenerPlaylistDetail,
-  resolveListenerPlaylistAudio,
-  type ListenerPlaylistDetailTrack,
-} from '../features/listener-playlists/services/listenerPlaylistDetailService';
+import { loadListenerPlaylistDetail } from '../features/listener-playlists/services/listenerPlaylistDetailService';
 import {
   createListenerTrackSubmission,
   getSubmissionAudioQdnIdentifier,
@@ -28,28 +22,10 @@ import {
 } from '../features/listener-submissions/services/submissionService';
 
 const mockedFetch = vi.mocked(fetchQdnResourceData);
-const mockedResolve = vi.mocked(resolveTrackPlayback);
-
-function track(id: string, durationMs = 1000): ListenerPlaylistDetailTrack {
-  return {
-    track: {
-      schemaVersion: 1,
-      trackId: id,
-      ownerAddress: 'Q-owner',
-      title: `Track ${id}`,
-      audio: { service: 'AUDIO', name: 'NodeFM', identifier: `audio-${id}` },
-      durationMs,
-      source: 'qdn-existing',
-      createdAt: '2026-08-29T00:00:00.000Z',
-      updatedAt: '2026-08-29T00:00:00.000Z',
-    },
-  };
-}
 
 describe('listener playlist detail', () => {
   beforeEach(() => {
     mockedFetch.mockReset();
-    mockedResolve.mockReset();
   });
 
   it('reports missing canonical tracks without deleting immutable version entries', async () => {
@@ -99,18 +75,6 @@ describe('listener playlist detail', () => {
       expect(result.version.tracks).toHaveLength(2);
       expect(result.failedTrackIds).toEqual(['t2']);
     }
-  });
-
-  it('skips unavailable audio tracks and returns the remaining queue', async () => {
-    mockedResolve.mockImplementation(async (entry) => {
-      if (entry.trackId === 't2') throw new Error('unavailable');
-      return { audioUrl: `https://audio/${entry.trackId}` };
-    });
-
-    const resolution = await resolveListenerPlaylistAudio([track('t1'), track('t2'), track('t3')]);
-
-    expect(resolution.missing).toEqual([{ index: 1, trackId: 't2', title: 'Track t2' }]);
-    expect(resolution.tracks.map((audio) => audio.trackId)).toEqual(['t1', 't3']);
   });
 
   it('resolves owner-listener tracks from the immutable submission resource', async () => {

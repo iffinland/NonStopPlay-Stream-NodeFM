@@ -10,7 +10,7 @@ import { usePlayerStateSelector } from '../../../audio';
 import { livePreparationLabel, useLiveRadioTimelineState } from '../player';
 
 export function LiveRadioLoadingIndicator() {
-  const { timeline, preparation } = useLiveRadioTimelineState();
+  const { timeline, preparation, filler } = useLiveRadioTimelineState();
   const playbackState = usePlayerStateSelector((state) => state.playbackState);
 
   let label: string | null = null;
@@ -21,6 +21,8 @@ export function LiveRadioLoadingIndicator() {
     label = 'Loading live radio…';
   } else if (preparation) {
     label = livePreparationLabel(preparation);
+  } else if (filler) {
+    label = 'Waiting for the live track…';
   } else if (
     playbackState === 'resolving' ||
     playbackState === 'preparing' ||
@@ -36,7 +38,16 @@ export function LiveRadioLoadingIndicator() {
   return (
     <div className="live-radio-loading" role="status">
       <span className="live-radio-loading__spinner" aria-hidden="true" />
-      <span>{label}</span>
+      <span>
+        {label}
+        {filler ? (
+          <>
+            <br />
+            Meanwhile playing: {filler.title}
+            {filler.artist ? ` — ${filler.artist}` : ''}
+          </>
+        ) : null}
+      </span>
     </div>
   );
 }

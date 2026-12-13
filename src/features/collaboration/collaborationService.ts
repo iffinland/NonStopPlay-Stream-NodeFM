@@ -113,6 +113,21 @@ async function ownerOf(publisher: string) {
   if (typeof value.owner !== 'string') throw new Error('Cannot verify registered name ownership.');
   return value.owner;
 }
+/**
+ * Read a document directly. Core's status call can take many seconds even for
+ * a local file, so it is used only to tell absence from a failed read.
+ * Returns null when the document is not published.
+ */
+async function fetchIfPublished(publisher: string, identifier: string, service = 'DOCUMENT') {
+  let content: unknown;
+  try {
+    content = await raw({ action: 'FETCH_QDN_RESOURCE', service, name: publisher, identifier });
+  } catch (error) {
+    if (await missing(publisher, identifier, service)) return null;
+    throw error;
+  }
+  return decodeWithText(content);
+}
 async function fetchData(publisher: string, identifier: string, service = 'DOCUMENT') {
   return decode(await raw({ action: 'FETCH_QDN_RESOURCE', service, name: publisher, identifier }));
 }
@@ -188,8 +203,9 @@ export async function loadRegistry(fresh = false): Promise<Registry> {
     const station = name(),
       owner = await ownerOf(station);
     let registry: Registry;
-    if (!(await missing(station, ACCESS_DOCUMENT, 'DOCUMENT'))) {
-      const document = await fetchData(station, ACCESS_DOCUMENT);
+    const access = await fetchIfPublished(station, ACCESS_DOCUMENT);
+    if (access) {
+      const document = access.value;
       if (!object(document) || document.schemaVersion !== 2)
         throw new Error('Invalid station access document.');
       registry = {
@@ -282,8 +298,9 @@ async function readManifest(registry: Registry, member: Member): Promise<Manifes
   const local = confirmedManifests.get(member.address);
   const accepted =
     local && local.epoch === registry.epoch && local.grantId === member.grantId ? local : null;
-  if (await missing(member.name, id, 'DOCUMENT')) return accepted;
-  const { value, text } = await fetchDataWithText(member.name, id);
+  const published = await fetchIfPublished(member.name, id);
+  if (!published) return accepted;
+  const { value, text } = published;
   if (
     !object(value) ||
     value.schemaVersion !== 1 ||
@@ -339,6 +356,23 @@ async function materialize(registry: Registry, fresh = false): Promise<Records> 
       .catch(() => undefined);
   }
   return promise;
+}
+// Audio and image references come from a view that was read before, so a track
+// change can use that view at once instead of waiting for station data. The
+// view is refreshed in the background; JSON reads and writes stay fresh.
+const MEDIA_REFRESH_INTERVAL_MS = 15_000;
+let mediaRefreshAt = 0;
+function knownMediaView(): Records | null {
+  if (!cached || !viewCache || cached.registry.station !== name()) return null;
+  if (viewKey(cached.registry) !== viewKey(viewCache.registry)) return null;
+  const now = Date.now();
+  if (now - viewCache.at >= VIEW_READ_TTL_MS && now - mediaRefreshAt >= MEDIA_REFRESH_INTERVAL_MS) {
+    mediaRefreshAt = now;
+    void loadRegistry()
+      .then((registry) => materialize(registry))
+      .catch(() => undefined);
+  }
+  return viewCache.records;
 }
 async function buildView(registry: Registry): Promise<Records> {
   let records: Records = { ...registry.inlineRecords };
@@ -542,6 +576,15 @@ async function intercept(
         action === 'SEARCH_QDN_RESOURCES' ||
         action === 'LIST_QDN_RESOURCES');
   if (!relevant) return { handled: false };
+  if (!writes && (payload.service === 'AUDIO' || payload.service === 'IMAGE')) {
+    const known =
+      action === 'SEARCH_QDN_RESOURCES' || action === 'LIST_QDN_RESOURCES'
+        ? null
+        : knownMediaView();
+    const record = known?.[key(payload.service, String(payload.identifier ?? 'default'))];
+    if (record?.media) return { handled: true, value: await raw({ ...payload, ...record.media }) };
+    if (known && !record) return { handled: false };
+  }
   const registry = await loadRegistry(writes);
   if (writes) {
     if (writing) throw new Error('A station update is already in progress.');
@@ -743,6 +786,7 @@ export function resetCollaboration() {
   invalidateView();
   verifiedCheckpoints.clear();
   validatedManifests.clear();
+  mediaRefreshAt = 0;
   writing = false;
   registryLoad = null;
   confirmedManifests.clear();

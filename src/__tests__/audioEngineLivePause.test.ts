@@ -104,6 +104,30 @@ describe('AudioEngine LIVE play/pause state machine', () => {
     expect(engine.getState().playbackState).toBe('buffering');
   });
 
+  it('continues a playlist after a failed track and stops when all fail', () => {
+    const engine = createAudioEngine();
+    engine.enterPlaylistMode([track('a'), track('b'), track('c')]);
+    const media = FakeAudio.instances[0];
+
+    media.emit('error');
+    expect(engine.getState().currentTrack?.trackId).toBe('b');
+    media.emit('playing');
+    media.emit('error');
+    expect(engine.getState().currentTrack?.trackId).toBe('c');
+    media.emit('error');
+    expect(engine.getState().playbackState).toBe('error');
+  });
+
+  it('stops a looping playlist after every track failed once', () => {
+    const engine = createAudioEngine();
+    engine.enterPlaylistMode([track('a'), track('b')], { loop: true });
+    const media = FakeAudio.instances[0];
+    media.emit('error');
+    media.emit('error');
+    expect(engine.getState().playbackState).toBe('error');
+    expect(media.playCalls).toBe(2);
+  });
+
   it('pauses with the toggle while buffering', () => {
     const engine = createAudioEngine();
     engine.load(track('live-a'), 0);

@@ -27,6 +27,7 @@ export type UpcomingTrackWithMetadata = UpcomingTrack & {
   title?: string;
   artist?: string;
   durationMs: number;
+  track?: Track;
 };
 
 export type UseRadioTimelineResult = {
@@ -43,6 +44,8 @@ export type UseRadioTimelineResult = {
   playbackCandidates: LivePlaybackCandidate[];
   missingTrackIds: string[];
   upcoming: UpcomingTrackWithMetadata[];
+  /** Every loaded station track, for the filler while live audio downloads. */
+  stationTracks: readonly Track[];
   backgroundUpcoming: Array<UpcomingTrackWithMetadata & { track: Track }>;
   upcomingResult: ReturnType<typeof getUpcomingTracks>;
   scheduleEvents: ScheduleEvent[];
@@ -55,6 +58,7 @@ const BACKGROUND_UPCOMING_COUNT = 0;
 // instead of resolving the timeline again on every tick (B-05).
 const EMPTY_UPCOMING: UpcomingResult = { status: 'ready', tracks: [] };
 const EMPTY_IDS: string[] = [];
+const EMPTY_TRACKS: readonly Track[] = [];
 const EMPTY_EVENTS: ScheduleEvent[] = [];
 const EMPTY_CANDIDATES: LivePlaybackCandidate[] = [];
 
@@ -155,6 +159,7 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
         ...item,
         title: track?.title ?? (isUnavailable ? 'Unavailable track' : undefined),
         artist: track?.artist,
+        track,
         durationMs: item.durationMs,
       };
     });
@@ -178,6 +183,10 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
     });
   }, [backgroundUpcomingResult, dataState.data]);
 
+  const stationTracks = useMemo(
+    () => (timelineData ? Object.values(timelineData.tracks) : EMPTY_TRACKS),
+    [timelineData],
+  );
   const missingTrackIds = dataState.data?.unavailableTrackIds ?? EMPTY_IDS;
   const scheduleEvents = dataState.data?.scheduleEvents ?? EMPTY_EVENTS;
 
@@ -198,6 +207,7 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       playbackCandidates,
       missingTrackIds,
       upcoming,
+      stationTracks,
       backgroundUpcoming,
       upcomingResult,
       scheduleEvents,
@@ -218,6 +228,7 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       playbackCandidates,
       missingTrackIds,
       upcoming,
+      stationTracks,
       backgroundUpcoming,
       upcomingResult,
       scheduleEvents,

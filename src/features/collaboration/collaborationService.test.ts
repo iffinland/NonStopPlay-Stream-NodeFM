@@ -1174,6 +1174,65 @@ describe('station view read caching (B-02)', () => {
     expect(checkpointFetches).toHaveLength(1);
   });
 
+  it('reads station documents without a status call and still reports a failed read (P-05)', async () => {
+    await publishResource(input());
+    resetCollaboration();
+    initializeCollaboration();
+    const request = vi.mocked(
+      Reflect.get(window, 'qortalRequest') as (p: Record<string, unknown>) => Promise<unknown>,
+    );
+    request.mockClear();
+    expect(await readTrack()).toMatchObject({ title: 'Shared song' });
+    expect(
+      bridgeCalls().filter(
+        (p) =>
+          p.action === 'GET_QDN_RESOURCE_STATUS' && String(p.identifier).startsWith('nodefm-team-'),
+      ),
+    ).toHaveLength(0);
+
+    // Published but unreadable: an error, never an empty station.
+    resetCollaboration();
+    initializeCollaboration();
+    request.mockImplementation(async (p) => {
+      if (p.action === 'FETCH_QDN_RESOURCE' && String(p.identifier).startsWith('nodefm-team-'))
+        throw new Error('QDN error 1401: Data unavailable. Please try again later.');
+      return fixture(p);
+    });
+    await expect(readTrack()).rejects.toThrow(/Data unavailable/);
+  });
+
+  it('answers a media read from the known view while station data refreshes (P-02)', async () => {
+    const audio = { service: 'AUDIO', name: 'Station', identifier: 'nodefm-audio-song' };
+    await updateAdmins([{ name: 'Editor', address: 'Q-editor' }]);
+    actor = 'Q-editor';
+    await publishResource({ ...audio, bytesBase64: btoa('sound'), fileName: 'song.mp3' });
+    data.set('AUDIO/Station/nodefm-audio-legacy', 'sound');
+    resetCollaboration();
+    initializeCollaboration();
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+    await getQdnResourceStatus(audio);
+
+    // The station documents now hang; the media read must not wait for them.
+    now.mockReturnValue(start + 10 * 60_000);
+    const request = vi.mocked(
+      Reflect.get(window, 'qortalRequest') as (p: Record<string, unknown>) => Promise<unknown>,
+    );
+    request.mockClear();
+    request.mockImplementation((p) =>
+      p.service === 'AUDIO' ? Promise.resolve(fixture(p)) : new Promise(() => {}),
+    );
+    await expect(getQdnResourceStatus(audio)).resolves.toEqual({ status: 'READY' });
+    await expect(
+      getQdnResourceStatus({ ...audio, identifier: 'nodefm-audio-legacy' }),
+    ).resolves.toEqual({ status: 'READY' });
+
+    const media = bridgeCalls().filter((p) => p.service === 'AUDIO');
+    expect(media.map((p) => p.name)).toEqual(['Editor', 'Station']);
+    // One background refresh, not one per read.
+    expect(bridgeCalls().filter((p) => p.action === 'GET_NAME_DATA')).toHaveLength(1);
+  });
+
   it('keeps the view for reads within the TTL and re-validates a changed manifest after it', async () => {
     await publishResource(input('nodefm-track-a', { title: 'First' }));
     resetCollaboration();

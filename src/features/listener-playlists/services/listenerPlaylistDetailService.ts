@@ -9,13 +9,12 @@
 
 import { fetchQdnResourceData } from '../../../qortium/qdn';
 import type { Playlist, PlaylistVersion, PlaylistVersionTrack, Track } from '../../../types/domain';
-import type { AudioTrack } from '../../../audio/playbackTypes';
 import {
   deserializePlaylistFromQdn,
   deserializePlaylistVersionFromQdn,
 } from '../../playlists/services/playlistService';
 import { deserializeTrackFromQdn, getTrackQdnIdentifier } from '../../tracks/services/trackService';
-import { resolveTrackPlayback, resolveQdnCoverUrl } from '../../radio/player/resolveTrackPlayback';
+import { resolveQdnCoverUrl } from '../../radio/player/resolveTrackPlayback';
 import {
   deserializeSubmissionFromQdn,
   getSubmissionQdnIdentifier,
@@ -49,11 +48,6 @@ export type ListenerPlaylistDetailResult =
       version: PlaylistVersion;
       failedTrackIds: string[];
     };
-
-export type ResolvedListenerPlaylistAudio = {
-  tracks: AudioTrack[];
-  missing: Array<{ index: number; trackId: string; title: string }>;
-};
 
 async function loadListenerVersionTrack(
   versionTrack: PlaylistVersionTrack,
@@ -297,50 +291,5 @@ export async function loadListenerPlaylistDetail(
       version,
       tracks: tracksWithCovers,
     },
-  };
-}
-
-export async function resolveListenerPlaylistAudio(
-  tracks: readonly ListenerPlaylistDetailTrack[],
-): Promise<ResolvedListenerPlaylistAudio> {
-  const resolved = await Promise.all(
-    tracks.map(async (entry, index) => {
-      try {
-        const playback = await resolveTrackPlayback(entry.track);
-        return {
-          index,
-          trackId: entry.track.trackId,
-          title: entry.track.title,
-          audio: {
-            url: playback.audioUrl,
-            trackId: entry.track.trackId,
-            title: entry.track.title,
-            artist: entry.track.artist,
-            coverUrl: entry.coverUrl,
-            durationMs: entry.track.durationMs,
-          } satisfies AudioTrack,
-        };
-      } catch {
-        return {
-          index,
-          trackId: entry.track.trackId,
-          title: entry.track.title,
-          audio: null,
-        };
-      }
-    }),
-  );
-
-  return {
-    tracks: resolved
-      .filter((entry): entry is typeof entry & { audio: AudioTrack } => entry.audio !== null)
-      .map((entry) => entry.audio),
-    missing: resolved
-      .filter((entry) => entry.audio === null)
-      .map((entry) => ({
-        index: entry.index,
-        trackId: entry.trackId,
-        title: entry.title,
-      })),
   };
 }

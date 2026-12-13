@@ -15,6 +15,7 @@ import type { Track } from '../types/domain';
 import type { UseRadioTimelineResult } from '../features/radio/hooks/useRadioTimeline';
 import { RETRY_BACKOFF_MS, retryBackoffMs, useBackoffRetry } from '../hooks/useBackoffRetry';
 import { shouldResyncLive } from '../features/radio/player/liveResync';
+import { findFillerTrack } from '../features/radio/player/fillerTrack';
 import { livePreparationLabel } from '../features/radio/player/livePreparationLabel';
 
 let timeline: UseRadioTimelineResult;
@@ -42,6 +43,16 @@ vi.mock('../features/radio/player/backgroundAudio', () => ({
   startLiveBackgroundAudio: async () => undefined,
   controlQdnBackgroundAudio: async () => undefined,
   getQdnBackgroundAudioStatus: async () => null,
+}));
+
+const isReady = vi.fn<(id?: string) => boolean>();
+const warmed: string[] = [];
+vi.mock('../qortium/qdn', () => ({
+  isQdnResourceReady: async (ref: { identifier?: string }) => isReady(ref.identifier),
+  getQdnResourceStreamUrl: async (ref: { identifier?: string }) => `http://node/${ref.identifier}`,
+  ensureQdnResourceReady: async (ref: { identifier?: string }) => {
+    warmed.push(String(ref.identifier));
+  },
 }));
 
 import {
@@ -75,6 +86,15 @@ const candidates = [
   },
 ];
 
+const otherTrack = (id: string) =>
+  ({
+    ...track,
+    trackId: id,
+    title: `Title ${id}`,
+    audio: { service: 'AUDIO', name: 'Station', identifier: `${id}-audio` },
+  }) as Track;
+const others = ['next-1', 'next-2', 'next-3', 'next-4', 'old-1'].map(otherTrack);
+
 function timelineNow(): UseRadioTimelineResult {
   const nowUtcMs = Date.now();
   return {
@@ -91,6 +111,10 @@ function timelineNow(): UseRadioTimelineResult {
       nextTransitionUtcMs: TRACK_END,
     },
     playbackCandidates: candidates,
+    stationTracks: [track, ...others],
+    upcoming: others
+      .slice(0, 4)
+      .map((item) => ({ trackId: item.trackId, durationMs: item.durationMs, track: item })),
     backgroundUpcoming: [],
   } as unknown as UseRadioTimelineResult;
 }
@@ -172,6 +196,8 @@ describe('live radio reliability', () => {
     createAudioEngine();
     resolveTrackPlayback.mockReset();
     resolveTrackPlayback.mockResolvedValue({ audioUrl: 'http://node/track-1' });
+    isReady.mockReset().mockReturnValue(false);
+    warmed.length = 0;
     timeline = timelineNow();
   });
 
@@ -253,6 +279,145 @@ describe('live radio reliability', () => {
     finish({ audioUrl: 'http://node/track-1' });
     await flush();
     expect(player.preparation).toBeNull();
+  });
+});
+
+describe('filler and preparation of the next tracks (stage 2)', () => {
+  let finishLive!: (value: { audioUrl: string }) => void;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: START });
+    vi.stubGlobal('Audio', FakeAudio);
+    createAudioEngine();
+    isReady.mockReset().mockReturnValue(false);
+    warmed.length = 0;
+    resolveTrackPlayback.mockReset().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishLive = resolve;
+        }),
+    );
+    timeline = timelineNow();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('plays a ready track while live downloads, then joins live at the right position', async () => {
+    isReady.mockImplementation((id) => id === 'old-1-audio');
+    const view = render(app());
+    await flush();
+    await advance(view, 3);
+    expect(player.filler).toBeNull();
+
+    await advance(view, 2);
+    const media = FakeAudio.last;
+    expect(player.filler?.trackId).toBe('old-1');
+    expect(media.src).toBe('http://node/old-1-audio');
+    expect(media.paused).toBe(false);
+    act(() => media.emit('playing'));
+    // The live download has the connection for itself.
+    expect(warmed).toEqual([]);
+
+    await advance(view, 15);
+    finishLive({ audioUrl: 'http://node/track-1' });
+    await flush();
+    expect(player.filler).toBeNull();
+    expect(media.src).toBe('http://node/track-1');
+    act(() => media.emit('loadedmetadata'));
+    expect(media.seeks[media.seeks.length - 1]).toBe(80);
+  });
+
+  it('plays no filler for a paused listener and keeps live paused', async () => {
+    isReady.mockReturnValue(true);
+    const view = render(app());
+    await flush();
+    await advance(view, 5);
+    expect(player.filler).not.toBeNull();
+
+    act(() => player.togglePlayPause());
+    const { src } = FakeAudio.last;
+    await advance(view, 30);
+    expect(FakeAudio.last.src).toBe(src);
+
+    finishLive({ audioUrl: 'http://node/track-1' });
+    await flush();
+    expect(player.filler).toBeNull();
+    expect(FakeAudio.last.paused).toBe(true);
+  });
+
+  it('plays the next filler when one ends, without repeating it', async () => {
+    isReady.mockReturnValue(true);
+    const view = render(app());
+    await flush();
+    await advance(view, 5);
+    const first = player.filler?.trackId;
+    act(() => FakeAudio.last.emit('ended'));
+    await advance(view, 2);
+    expect(player.filler?.trackId).toBeTruthy();
+    expect(player.filler?.trackId).not.toBe(first);
+  });
+
+  it('drops the filler when a playlist starts', async () => {
+    isReady.mockReturnValue(true);
+    const view = render(app());
+    await flush();
+    await advance(view, 5);
+    act(() =>
+      player.playPlaylist([{ trackId: 'p', title: 'P', url: 'http://node/p', durationMs: 1 }]),
+    );
+    await advance(view, 20);
+    expect(player.filler).toBeNull();
+    expect(FakeAudio.last.src).toBe('http://node/p');
+  });
+
+  it('prepares exactly the next three tracks, once, after live sound started', async () => {
+    const view = render(app());
+    await flush();
+    finishLive({ audioUrl: 'http://node/track-1' });
+    await flush();
+    expect(warmed).toEqual([]);
+
+    act(() => FakeAudio.last.emit('playing'));
+    await flush();
+    await advance(view, 30);
+    expect(warmed).toEqual(['next-1-audio', 'next-2-audio', 'next-3-audio']);
+  });
+
+  it('prepares the following tracks of a playlist', async () => {
+    render(app());
+    await flush();
+    act(() =>
+      player.playPlaylist(
+        ['a', 'b', 'c'].map((id) => ({
+          trackId: id,
+          title: id,
+          url: `http://node/${id}`,
+          durationMs: 1,
+          resource: { service: 'AUDIO', name: 'Station', identifier: id },
+        })),
+      ),
+    );
+    act(() => FakeAudio.last.emit('playing'));
+    await flush();
+    expect(warmed).toEqual(['b', 'c']);
+  });
+});
+
+describe('choosing a filler', () => {
+  it('prefers tracks that are not coming up next and skips excluded ones', async () => {
+    const pick = (ready: (id: string) => boolean) =>
+      findFillerTrack(others, {
+        exclude: new Set(['next-1']),
+        avoid: new Set(['next-2', 'next-3', 'next-4']),
+        isReady: async (item) => ready(item.trackId),
+        isCancelled: () => false,
+      });
+    expect((await pick(() => true))?.trackId).toBe('old-1');
+    expect((await pick((id) => id === 'next-3'))?.trackId).toBe('next-3');
+    expect(await pick((id) => id === 'next-1')).toBeNull();
   });
 });
 

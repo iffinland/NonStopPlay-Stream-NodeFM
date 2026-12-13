@@ -34,6 +34,7 @@ function makeController(overrides: Partial<LiveRadioPlayer> = {}): LiveRadioPlay
     playbackError: null,
     playbackWarning: null,
     preparation: null,
+    filler: null,
     togglePlayPause: noop,
     playPlaylist: noop,
     playNext: noop,

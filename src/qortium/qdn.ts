@@ -278,6 +278,17 @@ export async function ensureQdnResourceReady(
   throw new QdnResourceReadError('UNAVAILABLE', `QDN resource is not ready: ${label}`);
 }
 
+/** One quick check: can this resource be played now without a download? */
+export async function isQdnResourceReady(ref: QdnResourceRef): Promise<boolean> {
+  try {
+    const status = normalizeQdnStatus(await getQdnResourceStatus(ref));
+    if (status !== 'DOWNLOADED') return status === QDN_READY_STATUS;
+    return normalizeQdnStatus(await getQdnResourceStatus(ref, true)) === QDN_READY_STATUS;
+  } catch {
+    return false;
+  }
+}
+
 // ── Resource URL ────────────────────────────────────────────────────
 
 /**

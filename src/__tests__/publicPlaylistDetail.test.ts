@@ -2,8 +2,7 @@
  * NodeFM Station — Public Playlist Detail Tests
  *
  * Covers immutable version reconstruction, private exclusion,
- * missing/malformed version isolation, exact track order, and
- * audio resolution failures.
+ * missing/malformed version isolation and exact track order.
  * ============================================================ */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -12,24 +11,13 @@ vi.mock('../qortium/qdn', () => ({
   qdnJsonPublishFileName: (identifier: string) => `${identifier}.json`,
   fetchQdnResourceData: vi.fn(),
   searchQdnResources: vi.fn(),
-  ensureQdnResourceReady: vi.fn(),
-  getQdnResourceStreamUrl: vi.fn(),
 }));
 
-import {
-  fetchQdnResourceData,
-  ensureQdnResourceReady,
-  getQdnResourceStreamUrl,
-} from '../qortium/qdn';
-import {
-  loadPublicPlaylistDetail,
-  resolvePublicPlaylistAudioTracks,
-} from '../features/playlists/services/publicPlaylistService';
+import { fetchQdnResourceData } from '../qortium/qdn';
+import { loadPublicPlaylistDetail } from '../features/playlists/services/publicPlaylistService';
 import type { Playlist, PlaylistVersion, Track } from '../types/domain';
 
 const mockedFetch = vi.mocked(fetchQdnResourceData);
-const mockedEnsureReady = vi.mocked(ensureQdnResourceReady);
-const mockedGetStreamUrl = vi.mocked(getQdnResourceStreamUrl);
 
 function playlist(overrides: Partial<Playlist> = {}): Playlist {
   return {
@@ -80,10 +68,6 @@ function track(trackId: string, title: string): Track {
 describe('loadPublicPlaylistDetail', () => {
   beforeEach(() => {
     mockedFetch.mockReset();
-    mockedEnsureReady.mockReset();
-    mockedGetStreamUrl.mockReset();
-    mockedEnsureReady.mockResolvedValue(undefined);
-    mockedGetStreamUrl.mockResolvedValue('/stream/audio');
   });
 
   it('reconstructs an immutable version and preserves exact track order', async () => {
@@ -170,48 +154,5 @@ describe('loadPublicPlaylistDetail', () => {
     expect(result.status).toBe('tracks-unavailable');
     if (result.status !== 'tracks-unavailable') return;
     expect(result.failedTrackIds).toEqual(['t2']);
-  });
-});
-
-describe('resolvePublicPlaylistAudioTracks', () => {
-  beforeEach(() => {
-    mockedEnsureReady.mockReset();
-    mockedGetStreamUrl.mockReset();
-  });
-
-  it('resolves every track in order when audio is ready', async () => {
-    mockedEnsureReady.mockResolvedValue(undefined);
-    mockedGetStreamUrl.mockImplementation(async (ref) => {
-      return `/stream/AUDIO/Owner/${String(ref.identifier)}`;
-    });
-
-    const result = await resolvePublicPlaylistAudioTracks([
-      { track: track('t1', 'First') },
-      { track: track('t2', 'Second') },
-    ]);
-
-    expect(result.status).toBe('ready');
-    if (result.status !== 'ready') return;
-    expect(result.tracks.map((item) => item.trackId)).toEqual(['t1', 't2']);
-    expect(result.tracks[0].url).toContain('t1-audio');
-    expect(result.tracks[1].url).toContain('t2-audio');
-  });
-
-  it('returns audio-unavailable with exact failed track metadata', async () => {
-    mockedEnsureReady.mockImplementation(async (ref) => {
-      if (ref.identifier === 't1-audio') {
-        throw new Error('missing audio');
-      }
-    });
-    mockedGetStreamUrl.mockResolvedValue('/stream/audio');
-
-    const result = await resolvePublicPlaylistAudioTracks([
-      { track: track('t1', 'First') },
-      { track: track('t2', 'Second') },
-    ]);
-
-    expect(result.status).toBe('audio-unavailable');
-    if (result.status !== 'audio-unavailable') return;
-    expect(result.failed).toEqual([{ index: 0, trackId: 't1', title: 'First' }]);
   });
 });

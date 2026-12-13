@@ -57,9 +57,7 @@ export {
 export {
   loadListenerPlaylistDetail,
   loadListenerPlaylistVersionDetail,
-  resolveListenerPlaylistAudio,
   type ListenerPlaylistDetail,
   type ListenerPlaylistDetailTrack,
   type ListenerPlaylistDetailResult,
-  type ResolvedListenerPlaylistAudio,
 } from './services/listenerPlaylistDetailService';

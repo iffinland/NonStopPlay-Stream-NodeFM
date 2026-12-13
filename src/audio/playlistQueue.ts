@@ -106,6 +106,17 @@ export function getCurrentOriginalIndex(queue: PlaylistQueueState | null): numbe
   return queue.order[queue.position];
 }
 
+/** The next `count` tracks after the current one, in playing order. */
+export function getUpcomingPlaylistTracks(
+  queue: PlaylistQueueState | null,
+  count: number,
+): AudioTrack[] {
+  if (!queue) return [];
+  return queue.order
+    .slice(queue.position + 1, queue.position + 1 + count)
+    .flatMap((index) => queue.tracks[index] ?? []);
+}
+
 export function advancePlaylistQueue(queue: PlaylistQueueState): PlaylistTransition {
   if (queue.order.length === 0) {
     return { queue, wrapped: false, ended: true, restarted: false };

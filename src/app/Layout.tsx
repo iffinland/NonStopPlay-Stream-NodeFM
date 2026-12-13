@@ -47,7 +47,7 @@ export function Layout() {
   // The player bar shows progress, so the shell follows every player tick;
   // pages rendered through <Outlet> are not re-rendered by this (B-06).
   const playerState = usePlayerState();
-  const { timeline, playbackError, preparation } = useLiveRadioTimelineState();
+  const { timeline, playbackError, preparation, filler } = useLiveRadioTimelineState();
   const {
     togglePlayPause,
     playNext,
@@ -166,10 +166,14 @@ export function Layout() {
                 playerState.mode === 'PLAYLIST' ? ' player-bar__status--playlist' : ''
               }`}
             >
-              {playerState.mode === 'PLAYLIST' ? 'PLAYLIST' : 'AutoDJ-LIVE'}
+              {playerState.mode === 'PLAYLIST'
+                ? 'PLAYLIST'
+                : filler
+                  ? 'LIVE IS LOADING'
+                  : 'AutoDJ-LIVE'}
             </span>
             <span className="player-bar__track">
-              {playerState.mode === 'LIVE' && preparation ? (
+              {playerState.mode === 'LIVE' && preparation && !filler ? (
                 <>
                   <Spinner /> {livePreparationLabel(preparation)}
                 </>
@@ -261,7 +265,7 @@ export function Layout() {
             type="button"
             aria-label={isPlaying ? 'Pause' : 'Play'}
             onClick={togglePlayPause}
-            disabled={!currentTrack || playbackError !== null}
+            disabled={!currentTrack || (playbackError !== null && !filler)}
             title={playbackError ?? undefined}
           >
             {isPlaying ? '❚❚' : '▶'}

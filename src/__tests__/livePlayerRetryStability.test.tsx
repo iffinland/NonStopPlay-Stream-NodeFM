@@ -86,6 +86,7 @@ function timelineAt(nowUtcMs: number): UseRadioTimelineResult {
     playbackCandidates: candidates,
     missingTrackIds: [],
     upcoming: [],
+    stationTracks: [],
     backgroundUpcoming: [],
     upcomingResult: { status: 'ready', tracks: [] },
     scheduleEvents: [],

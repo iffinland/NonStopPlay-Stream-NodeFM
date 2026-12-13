@@ -7,7 +7,8 @@ import { Spinner } from '../components/Spinner';
  * global AudioEngine's PLAYLIST controls.
  * ============================================================ */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { resolvePlaylistAudio } from '../features/playlists/services/playlistAudio';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
 import { LoadingState } from '../components/LoadingState';
@@ -20,7 +21,6 @@ import { TrackDetailModal } from '../features/tracks';
 import type { Track } from '../types/domain';
 import {
   loadPublicPlaylistDetail,
-  resolvePublicPlaylistAudioTracks,
   type PublicPlaylistDetail,
   type PublicPlaylistDetailResult,
 } from '../features/playlists/services/publicPlaylistService';
@@ -99,26 +99,38 @@ export default function PlaylistDetailPage() {
     : [];
   const trackOffset = pagination.pageIndex * pagination.pageSize;
 
+  // A newer request, or leaving the page, cancels the one that is waiting.
+  const startRequestRef = useRef(0);
+  useEffect(
+    () => () => {
+      startRequestRef.current += 1;
+    },
+    [],
+  );
+
   const startPlayback = useCallback(
     async (startIndex = 0) => {
       if (!detail) {
         return;
       }
 
+      const request = ++startRequestRef.current;
+      const isCancelled = () => request !== startRequestRef.current;
       setResolvingAudio(true);
       setStartError(null);
 
-      const resolution = await resolvePublicPlaylistAudioTracks(detail.tracks);
+      const resolution = await resolvePlaylistAudio(detail.tracks, { startIndex, isCancelled });
+      if (isCancelled()) return;
 
       setResolvingAudio(false);
 
-      if (resolution.status === 'audio-unavailable') {
-        setStartError(resolution.message);
+      if (resolution.tracks.length === 0) {
+        setStartError('No track in this playlist is ready for playback yet. Try again shortly.');
         return;
       }
 
       playPlaylist(resolution.tracks, {
-        startIndex,
+        startIndex: resolution.startIndex,
         autoplay: true,
         shuffle: false,
         loop: false,

@@ -8,7 +8,8 @@ import { Spinner } from '../components/Spinner';
  * immutable.
  * ============================================================ */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { resolvePlaylistAudio } from '../features/playlists/services/playlistAudio';
 import { useParams } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
 import { LoadingState } from '../components/LoadingState';
@@ -22,7 +23,6 @@ import { TrackDetailModal } from '../features/tracks';
 import type { Track } from '../types/domain';
 import {
   loadListenerPlaylistDetail,
-  resolveListenerPlaylistAudio,
   type ListenerPlaylistDetailResult,
 } from '../features/listener-playlists/services/listenerPlaylistDetailService';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
@@ -81,14 +81,26 @@ export default function ListenerPlaylistDetailPage() {
     load(ownerName, stationPublisherName, playlistId);
   }, [load, ownerName, playlistId, stationLoading, stationPublisherName]);
 
+  // A newer request, or leaving the page, cancels the one that is waiting.
+  const startRequestRef = useRef(0);
+  useEffect(
+    () => () => {
+      startRequestRef.current += 1;
+    },
+    [],
+  );
+
   const startPlayback = useCallback(
     async (shuffle: boolean) => {
       if (result?.status !== 'ready') return;
 
+      const request = ++startRequestRef.current;
+      const isCancelled = () => request !== startRequestRef.current;
       setResolvingAudio(true);
       setStartError(null);
 
-      const resolution = await resolveListenerPlaylistAudio(result.detail.tracks);
+      const resolution = await resolvePlaylistAudio(result.detail.tracks, { isCancelled });
+      if (isCancelled()) return;
       setResolvingAudio(false);
 
       if (resolution.tracks.length === 0) {
@@ -97,7 +109,7 @@ export default function ListenerPlaylistDetailPage() {
       }
 
       playPlaylist(resolution.tracks, {
-        startIndex: 0,
+        startIndex: resolution.startIndex,
         autoplay: true,
         shuffle,
         loop: false,

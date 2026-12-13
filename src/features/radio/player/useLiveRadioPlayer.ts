@@ -25,6 +25,9 @@ import {
 } from './livePlaybackFallback';
 import { resolveTrackCoverUrl, resolveTrackPlayback } from './resolveTrackPlayback';
 import { shouldResyncLive } from './liveResync';
+import { useFillerTrack } from './useFillerTrack';
+import { useWarmUpcoming, WARM_TRACK_COUNT } from './useWarmUpcoming';
+import { getUpcomingPlaylistTracks } from '../../../audio/playlistQueue';
 import { retryBackoffMs } from '../../../hooks/useBackoffRetry';
 import type { QdnReadinessProgress } from '../../../qortium/qdn';
 import { recordStartupEvent } from '../../../services/perf/startupDiagnostics';
@@ -109,6 +112,8 @@ export type LiveRadioPlayer = {
   playbackWarning: string | null;
   /** Set while the live audio is being located or downloaded. */
   preparation: LivePreparation | null;
+  /** Another station track that plays until the live track is downloaded. */
+  filler: AudioTrack | null;
   togglePlayPause: () => void;
   playPlaylist: (
     tracks: readonly AudioTrack[],
@@ -147,6 +152,8 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   timelineLiveRef.current = timeline.liveState;
   const timelineCurrentTrackRef = useRef(timeline.currentTrack);
   timelineCurrentTrackRef.current = timeline.currentTrack;
+  const timelineRef = useRef(timeline);
+  timelineRef.current = timeline;
   const backgroundUpcomingRef = useRef(timeline.backgroundUpcoming);
   backgroundUpcomingRef.current = timeline.backgroundUpcoming;
 
@@ -170,6 +177,30 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       engine.play();
     }
   }, [engine]);
+
+  const { filler, clearFiller } = useFillerTrack({
+    engine,
+    getPlayerState: () => playerStateRef.current,
+    isWaitingForLive: () => {
+      const { liveState, playbackCandidates } = timelineRef.current;
+      return (
+        playerStateRef.current.mode === 'LIVE' &&
+        liveState !== null &&
+        !userPausedRef.current &&
+        loadedContextKeyRef.current !== liveContextKey(liveState, playbackCandidates)
+      );
+    },
+    getTracks: () => ({
+      all: timelineRef.current.stationTracks,
+      liveTrackId: timelineRef.current.liveState?.trackId ?? null,
+      upcoming: timelineRef.current.upcoming.map((item) => item.trackId),
+    }),
+    onStart: () => {
+      loadedTrackIdRef.current = null;
+      loadedSignatureRef.current = null;
+      loadedContextKeyRef.current = null;
+    },
+  });
 
   const resolveLiveContext = useCallback(
     async (
@@ -246,6 +277,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         }
 
         unbufferedResyncAtRef.current = Date.now();
+        clearFiller();
         engine.load(
           {
             url: resolution.playback.audioUrl,
@@ -273,7 +305,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         }
       }
     },
-    [engine, playIfAllowed],
+    [clearFiller, engine, playIfAllowed],
   );
 
   const startResolution = useCallback(
@@ -429,7 +461,8 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     if (playerState.mode !== 'LIVE') return;
 
     if (playerState.playbackState === 'playing') {
-      mediaFailuresRef.current = 0;
+      // A playing filler says nothing about the live audio.
+      if (loadedContextKeyRef.current) mediaFailuresRef.current = 0;
       return;
     }
 
@@ -445,6 +478,27 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     setPlaybackWarning(null);
     setPlaybackError('Live audio was interrupted. Retrying automatically.');
   }, [playerState.mode, playerState.playbackState]);
+
+  // Prepare the next tracks once the current one is audible. Never while the
+  // live track itself is downloading, and not for a paused listener.
+  const [soundStarted, setSoundStarted] = useState(false);
+  const isDownloadingLive = filler !== null || preparation !== null;
+  useEffect(() => {
+    if (playerState.playbackState === 'playing' && !isDownloadingLive) setSoundStarted(true);
+  }, [playerState.playbackState, isDownloadingLive]);
+  const nextResources =
+    playerState.mode === 'PLAYLIST'
+      ? getUpcomingPlaylistTracks(playerState.playlistQueue, WARM_TRACK_COUNT).flatMap(
+          (item) => item.resource ?? [],
+        )
+      : timeline.upcoming.slice(0, WARM_TRACK_COUNT).flatMap((item) => item.track?.audio ?? []);
+  useWarmUpcoming(
+    nextResources,
+    soundStarted &&
+      !isDownloadingLive &&
+      playerState.playbackState !== 'paused' &&
+      playerState.playbackState !== 'error',
+  );
 
   useEffect(() => {
     // Warm the capability check while the WebView is foregrounded so the
@@ -569,9 +623,10 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       setPlaybackError(null);
       setPlaybackWarning(null);
       setPreparation(null);
+      clearFiller();
       engine.enterPlaylistMode(tracks, options);
     },
-    [engine],
+    [clearFiller, engine],
   );
 
   const playNext = useCallback(() => {
@@ -604,9 +659,10 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     retryAfterUtcMsRef.current = 0;
     setPlaybackError(null);
     setPlaybackWarning(null);
+    clearFiller();
     engine.returnToLive();
     setRetryNonce((value) => value + 1);
-  }, [engine]);
+  }, [clearFiller, engine]);
 
   const retry = useCallback(() => {
     loadedTrackIdRef.current = null;
@@ -632,6 +688,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       playbackError,
       playbackWarning,
       preparation,
+      filler,
       togglePlayPause,
       playPlaylist,
       playNext,
@@ -650,6 +707,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       playbackError,
       playbackWarning,
       preparation,
+      filler,
       togglePlayPause,
       playPlaylist,
       playNext,

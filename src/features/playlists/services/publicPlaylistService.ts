@@ -16,8 +16,7 @@ import {
   getPlaylistVersionQdnIdentifier,
 } from './playlistService';
 import { deserializeTrackFromQdn, getTrackQdnIdentifier } from '../../tracks/services/trackService';
-import { resolveQdnCoverUrl, resolveTrackPlayback } from '../../radio/player/resolveTrackPlayback';
-import type { AudioTrack } from '../../../audio/playbackTypes';
+import { resolveQdnCoverUrl } from '../../radio/player/resolveTrackPlayback';
 import {
   getQdnResourceReadErrorCode,
   isBlockedQdnNameError,
@@ -112,17 +111,6 @@ export type PublicPlaylistDetailResult =
       version?: PlaylistVersion;
       failedTrackIds: string[];
       publisherName: string;
-    };
-
-export type ResolvedPublicPlaylistAudio =
-  | {
-      status: 'ready';
-      tracks: AudioTrack[];
-    }
-  | {
-      status: 'audio-unavailable';
-      message: string;
-      failed: Array<{ index: number; trackId: string; title: string }>;
     };
 
 function isPublicPlaylist(value: Playlist): boolean {
@@ -561,58 +549,5 @@ export async function loadPublicPlaylistDetail(
       version,
       tracks: tracksWithCovers,
     },
-  };
-}
-
-export async function resolvePublicPlaylistAudioTracks(
-  tracks: readonly PublicPlaylistTrack[],
-): Promise<ResolvedPublicPlaylistAudio> {
-  const results = await Promise.all(
-    tracks.map(async (entry, index) => {
-      try {
-        const playback = await resolveTrackPlayback(entry.track);
-        return {
-          index,
-          trackId: entry.track.trackId,
-          title: entry.track.title,
-          audio: {
-            url: playback.audioUrl,
-            trackId: entry.track.trackId,
-            title: entry.track.title,
-            artist: entry.track.artist,
-            coverUrl: entry.coverUrl,
-            durationMs: entry.track.durationMs,
-          } satisfies AudioTrack,
-        };
-      } catch {
-        return {
-          index,
-          trackId: entry.track.trackId,
-          title: entry.track.title,
-          audio: null,
-        };
-      }
-    }),
-  );
-
-  const failed = results
-    .filter((result): result is typeof result & { audio: null } => result.audio === null)
-    .map((result) => ({
-      index: result.index,
-      trackId: result.trackId,
-      title: result.title,
-    }));
-
-  if (failed.length > 0) {
-    return {
-      status: 'audio-unavailable',
-      message: `${failed.length} track(s) are not ready for playback.`,
-      failed,
-    };
-  }
-
-  return {
-    status: 'ready',
-    tracks: results.map((result) => result.audio as AudioTrack),
   };
 }

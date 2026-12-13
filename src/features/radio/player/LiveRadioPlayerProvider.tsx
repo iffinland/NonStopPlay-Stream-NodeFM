@@ -22,6 +22,7 @@ export function LiveRadioPlayerProvider({ children }: { children: ReactNode }) {
     playbackError,
     playbackWarning,
     preparation,
+    filler,
     togglePlayPause,
     playPlaylist,
     playNext,
@@ -65,8 +66,8 @@ export function LiveRadioPlayerProvider({ children }: { children: ReactNode }) {
   );
 
   const timelineState = useMemo<LiveRadioTimelineState>(
-    () => ({ timeline, playbackError, playbackWarning, preparation }),
-    [timeline, playbackError, playbackWarning, preparation],
+    () => ({ timeline, playbackError, playbackWarning, preparation, filler }),
+    [timeline, playbackError, playbackWarning, preparation, filler],
   );
 
   return (

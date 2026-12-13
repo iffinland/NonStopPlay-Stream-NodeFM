@@ -30,8 +30,12 @@ type PlayerListener = (state: PlayerState) => void;
 
 const DEFAULT_VOLUME = 0.8;
 
+/** Failed playlist tracks in a row before playback stops with an error. */
+const MAX_PLAYLIST_FAILURES = 5;
+
 export class AudioEngine {
   private audio: HTMLAudioElement | null = null;
+  private playlistFailures = 0;
   private pendingSeekSec: number | null = null;
   // For live tracks: when the pending offset was correct, so the seek can
   // include the time spent loading.
@@ -71,7 +75,10 @@ export class AudioEngine {
           this.updatePlaybackState('buffering');
         }
       });
-      this.audio.addEventListener('playing', () => this.updatePlaybackState('playing'));
+      this.audio.addEventListener('playing', () => {
+        this.playlistFailures = 0;
+        this.updatePlaybackState('playing');
+      });
       this.audio.addEventListener('pause', () => {
         // Only set paused if not caused by a load/error
         if (this.state.playbackState !== 'error' && this.state.playbackState !== 'idle') {
@@ -110,6 +117,7 @@ export class AudioEngine {
       this.audio.addEventListener('error', () => {
         // Clearing the source in returnToLive() can also emit `error`.
         if (!this.state.currentTrack) return;
+        if (this.skipFailedPlaylistTrack()) return;
         this.notifyError('Audio playback error.');
       });
       this.audio.addEventListener('ended', () => {
@@ -130,6 +138,26 @@ export class AudioEngine {
   private notifyError(message: string): void {
     this.state = { ...this.state, playbackState: 'error', error: message };
     this.notify();
+  }
+
+  /**
+   * Continue with the next playlist track after a failed one. Stops after a
+   * few failures in a row (the node is probably offline) or at the end.
+   */
+  private skipFailedPlaylistTrack(): boolean {
+    const queue = this.state.playlistQueue;
+    if (this.state.mode !== 'PLAYLIST' || !queue) return false;
+
+    this.playlistFailures += 1;
+    if (this.playlistFailures >= Math.min(queue.order.length, MAX_PLAYLIST_FAILURES)) return false;
+
+    const transition = advancePlaylistQueue(queue);
+    if (transition.ended) return false;
+
+    this.state = { ...this.state, playlistQueue: transition.queue };
+    this.loadPlaylistTrack();
+    this.play();
+    return true;
   }
 
   private handleTrackEnded(): void {
@@ -377,6 +405,7 @@ export class AudioEngine {
       return;
     }
 
+    this.playlistFailures = 0;
     const queue = createPlaylistQueueState(tracks, {
       startIndex: options.startIndex ?? 0,
       shuffle: options.shuffle ?? false,

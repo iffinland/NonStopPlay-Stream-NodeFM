@@ -38,7 +38,11 @@ export type UseLikesResult = {
   refresh: () => Promise<void>;
 };
 
-export function useLikes(trackIds: readonly string[]): UseLikesResult {
+/** With `enabled: false` the records are not requested yet. */
+export function useLikes(
+  trackIds: readonly string[],
+  { enabled = true }: { enabled?: boolean } = {},
+): UseLikesResult {
   const { auth, ownerName } = useAuth();
   const userAddress = auth.status === 'authenticated' ? auth.address : null;
 
@@ -63,8 +67,8 @@ export function useLikes(trackIds: readonly string[]): UseLikesResult {
   }, []);
 
   useEffect(() => {
-    void loadLikeRecords();
-  }, []);
+    if (enabled) void loadLikeRecords();
+  }, [enabled]);
 
   const uniqueTrackIds = useMemo(
     () => [...new Set(trackIds.filter((trackId) => trackId.trim()))],

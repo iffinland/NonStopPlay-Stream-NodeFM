@@ -34,7 +34,8 @@ import {
 } from './likeService';
 
 /** Concurrent Like record reads; Likes come from many listener publishers. */
-const LIKE_FETCH_CONCURRENCY = 6;
+// Browsers allow about six connections per host; leave room for the radio.
+const LIKE_FETCH_CONCURRENCY = 3;
 
 type LikeListener = () => void;
 

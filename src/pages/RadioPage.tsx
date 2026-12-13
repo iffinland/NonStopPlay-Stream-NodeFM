@@ -6,7 +6,11 @@
  * ============================================================ */
 
 import { PageShell } from '../components/PageShell';
-import { useLiveRadioControls, useLiveRadioTimelineState } from '../features/radio/player';
+import {
+  useLiveRadioControls,
+  useLiveRadioTimelineState,
+  useStartupSettled,
+} from '../features/radio/player';
 import { usePlayerStateSelector, type PlayerState } from '../audio';
 import { StationMusicScopeBadge, useStation } from '../features/station';
 import { useAuth } from '../app/providers/authContext';
@@ -50,10 +54,13 @@ export default function RadioPage() {
     isLiked,
     getLikeCount,
     toggleLike,
+    loaded: likesLoaded,
     loading: likesLoading,
     error: likesLoadError,
     incomplete: likesIncomplete,
-  } = useLikes(currentTrackId ? [currentTrackId] : []);
+  } = useLikes(currentTrackId ? [currentTrackId] : [], { enabled: useStartupSettled() });
+  // Before the records are known, a click could publish a Like that exists.
+  const likesPending = likesLoading || (!likesLoaded && !likesLoadError);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [messageOpen, setMessageOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -130,6 +137,8 @@ export default function RadioPage() {
               </div>
               <h2 className="now-playing__title">{displayTitle}</h2>
               <p className="now-playing__artist">{displayArtist}</p>
+              {/* Next to the title: a filler may be audible instead of this track. */}
+              <LiveRadioLoadingIndicator />
               {liveState?.programTitle && (
                 <p className="now-playing__program">{liveState.programTitle}</p>
               )}
@@ -158,14 +167,14 @@ export default function RadioPage() {
                       type="button"
                       onClick={handleLike}
                       aria-pressed={isLiked(currentTrack.trackId)}
-                      disabled={likesLoading}
+                      disabled={likesPending}
                     >
                       <span className="now-playing__like-icon" aria-hidden="true">
                         {isLiked(currentTrack.trackId) ? '♥' : '♡'}
                       </span>
                       <span>{isLiked(currentTrack.trackId) ? 'Liked' : 'Like'}</span>
                       <span className="now-playing__like-count">
-                        {getLikeCount(currentTrack.trackId)}
+                        {likesPending ? '…' : getLikeCount(currentTrack.trackId)}
                       </span>
                     </button>
                   )}
@@ -261,7 +270,6 @@ export default function RadioPage() {
           <div className="radio-page__notices">
             <StationNotices nowUtcMs={timeline.nowUtcMs} />
           </div>
-          <LiveRadioLoadingIndicator />
         </section>
 
         {/* Upcoming Section */}

@@ -4,6 +4,8 @@
  * Player mode and state types for the global audio engine.
  * ============================================================ */
 
+import type { QdnResourceRef } from '../types/domain';
+
 export type PlayerMode = 'LIVE' | 'PLAYLIST';
 
 export type PlaybackState =
@@ -21,6 +23,8 @@ export type AudioTrack = {
   artist?: string;
   coverUrl?: string;
   durationMs: number;
+  /** The QDN resource behind `url`; lets the next queue tracks be prepared. */
+  resource?: QdnResourceRef;
 };
 
 export type PlaylistQueueState = {

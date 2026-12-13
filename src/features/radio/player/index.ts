@@ -5,6 +5,7 @@ export {
   useLiveRadioPlayerContext,
   useLiveRadioTimelineState,
 } from './radioPlayerContext';
+export { useStartupSettled } from './useStartupSettled';
 export { livePreparationLabel } from './livePreparationLabel';
 export type { LiveRadioControls, LiveRadioTimelineState } from './radioPlayerContext';
 export type { LiveRadioPlayer } from './useLiveRadioPlayer';
