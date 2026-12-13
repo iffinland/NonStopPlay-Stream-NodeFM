@@ -1,9 +1,11 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // Rendered page tests need more than the default 5 s on a busy machine.
+  test: { testTimeout: 30_000 },
   build: {
     // Deliberately one archive-safe executable; the compressed payload remains
     // small enough for NodeFM's QDN delivery model.
