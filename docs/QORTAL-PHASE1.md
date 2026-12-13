@@ -40,11 +40,13 @@ the remaining Home publishing implementation for completed Qortal support.
 
 ## Account behavior
 
-Opening the app calls `GET_USER_ACCOUNT` automatically. Hub owns the permission
-and its **always authenticate** checkbox: an existing permission is reused without
-requiring a Connect click. Without permission Hub may show its normal approval
-dialog. Declining leaves public listening available and does not trigger a
-prompt loop; **Connect Qortal account** remains available for manual retry.
+Opening the app does not ask for an account; listening needs none. The app calls
+`GET_USER_ACCOUNT` when the listener uses Like, My Playlists, Submit Music, a message,
+a tip, an admin address or **Connect Qortal account**. Hub owns the permission and its
+**always authenticate** checkbox: an existing permission is reused without a dialog,
+otherwise Hub may show its normal approval dialog. Declining leaves public listening
+available and is not followed by another automatic request; **Connect Qortal account**
+remains available.
 
 The session stays in memory; account addresses are never restored from local
 storage as authentication evidence. Returning to an established app session
