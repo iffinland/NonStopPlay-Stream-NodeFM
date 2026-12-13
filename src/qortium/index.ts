@@ -58,7 +58,7 @@ export {
   requireQdnResourceUrl,
   decodeQdnResourcePayload,
   fetchQdnResourceData,
-  deleteQdnResource,
+  removeStationResource,
 } from './qdn';
 export type {
   PublishInput,

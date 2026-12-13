@@ -8,6 +8,9 @@
  * timezone database rather than hard-coded fixed offsets.
  * ============================================================ */
 
+import { dateTimeFormat } from '../../../utils/dateTimeFormat';
+import { isValidTimeZone as isValidIanaTimeZone } from '../../../utils/stationTime';
+
 export type ZonedWallTime = {
   year: number;
   month: number;
@@ -55,25 +58,14 @@ export class NonexistentZonedTimeError extends Error {
   }
 }
 
-export function isValidIanaTimeZone(timeZone: string): boolean {
-  if (typeof timeZone !== 'string' || timeZone.trim() === '') {
-    return false;
-  }
-
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { isValidIanaTimeZone };
 
 function timeZoneFormatter(timeZone: string): Intl.DateTimeFormat {
   if (!isValidIanaTimeZone(timeZone)) {
     throw new InvalidTimeZoneError(timeZone);
   }
 
-  return new Intl.DateTimeFormat('en-US', {
+  return dateTimeFormat('en-US', {
     timeZone: timeZone.trim(),
     year: 'numeric',
     month: '2-digit',
@@ -90,7 +82,7 @@ function dateOnlyFormatter(timeZone: string): Intl.DateTimeFormat {
     throw new InvalidTimeZoneError(timeZone);
   }
 
-  return new Intl.DateTimeFormat('en-US', {
+  return dateTimeFormat('en-US', {
     timeZone: timeZone.trim(),
     year: 'numeric',
     month: '2-digit',

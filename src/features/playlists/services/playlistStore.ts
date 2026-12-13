@@ -12,7 +12,7 @@ import {
   publishMultipleResources,
   fetchQdnResourceData,
   searchQdnResources,
-  deleteQdnResource,
+  removeStationResource,
 } from '../../../qortium/qdn';
 import { readAhead } from '../../../utils/mapConcurrent';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
@@ -39,6 +39,7 @@ import {
   getQdnResourceReadErrorCode,
   isConfirmedQdnNotFoundError,
 } from '../../../qortium/qdnReadError';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 // ── In-Memory Store ─────────────────────────────────────────────────
 
@@ -95,7 +96,7 @@ export function playlistPublishResource(
     service: PLAYLIST_SERVICE,
     name: ownerName,
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(json))),
+    bytesBase64: utf8ToBase64(json),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: playlist.title,
@@ -118,7 +119,7 @@ export function playlistVersionPublishResource(
     service: VERSION_SERVICE,
     name: ownerName,
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(json))),
+    bytesBase64: utf8ToBase64(json),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: `Version ${version.versionNumber}`,
@@ -649,7 +650,7 @@ export async function deletePlaylistVersion(
   }
 
   try {
-    const result = (await deleteQdnResource({
+    const result = (await removeStationResource({
       service: VERSION_SERVICE,
       name: ownerName,
       identifier: getPlaylistVersionQdnIdentifier(versionId),

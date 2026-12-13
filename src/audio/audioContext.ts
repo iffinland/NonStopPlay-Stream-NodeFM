@@ -36,11 +36,8 @@ export function usePlayerStateSelector<T>(selector: (state: PlayerState) => T): 
   return useSyncExternalStore(subscribe, () => selector(engine.getState()));
 }
 
-export function usePlayerState(): PlayerState {
-  const engine = useAudioEngine();
+const selectWholeState = (state: PlayerState) => state;
 
-  return useSyncExternalStore<PlayerState>(
-    (callback) => engine.subscribe(callback),
-    () => engine.getState(),
-  );
+export function usePlayerState(): PlayerState {
+  return usePlayerStateSelector(selectWholeState);
 }

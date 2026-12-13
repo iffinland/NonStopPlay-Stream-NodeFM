@@ -15,7 +15,7 @@ import {
   qdnJsonPublishFileName,
   fetchQdnResourceData,
   searchQdnResources,
-  deleteQdnResource,
+  removeStationResource,
 } from '../../../qortium/qdn';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
 import {
@@ -33,6 +33,7 @@ import {
 } from '../../../qortium/qdnReadError';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
 import { SUBMISSION_IDENTIFIER_PREFIX } from '../../listener-submissions/services/submissionService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 // ── In-Memory Store ─────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ export function trackPublishResource(track: Track, ownerName: string): PublishMu
     service: TRACK_SERVICE,
     name: ownerName,
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(json))),
+    bytesBase64: utf8ToBase64(json),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: track.title,
@@ -364,7 +365,7 @@ export async function removeTrackFromLibrary(trackId: string, ownerName: string)
   }
 
   try {
-    const result = (await deleteQdnResource({
+    const result = (await removeStationResource({
       service: TRACK_SERVICE,
       name: ownerName,
       identifier: getTrackQdnIdentifier(trackId),

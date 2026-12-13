@@ -22,6 +22,7 @@ import type {
   BulkPublicationStepResult,
   BulkPublicationResourceStepKind,
 } from './publicationAdapter';
+import { utf8ToBase64 } from '../../utils/base64';
 
 export type BulkSelectionOptions = {
   getBatch: () => BulkImportBatch;
@@ -259,7 +260,7 @@ export async function publishBulkSelection(options: BulkSelectionOptions): Promi
       artifact,
       input: {
         ...ref,
-        bytesBase64: btoa(unescape(encodeURIComponent(artifact.json))),
+        bytesBase64: utf8ToBase64(artifact.json),
         fileName: artifact.fileName,
         title: row.metadata.title,
       },

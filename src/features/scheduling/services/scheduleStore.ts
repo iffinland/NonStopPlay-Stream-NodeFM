@@ -10,20 +10,12 @@
  * ============================================================ */
 
 import type { ScheduleEvent, ScheduleRecurrence } from '../../../types/domain';
-import {
-  deleteQdnResource,
-  fetchQdnResourceData,
-  publishMultipleResources,
-  qdnJsonPublishFileName,
-  publishResource,
-  searchQdnResources,
-} from '../../../qortium/qdn';
+import { fetchQdnResourceData, searchQdnResources } from '../../../qortium/qdn';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
 import {
   SCHEDULE_EVENT_IDENTIFIER_PREFIX,
   SCHEDULE_QDN_SERVICE,
   SCHEDULE_RECURRENCE_IDENTIFIER_PREFIX,
-  assertValidScheduleEvent,
   createScheduleEvent,
   createScheduleRecurrence,
   deserializeScheduleEventFromQdn,
@@ -33,9 +25,6 @@ import {
   findScheduleConflicts,
   getScheduleEventQdnIdentifier,
   getScheduleRecurrenceQdnIdentifier,
-  serializeScheduleEventForQdn,
-  serializeScheduleRecurrenceForQdn,
-  validateScheduleRecurrence,
   validateScheduleSet,
   type CreateScheduleEventInput,
   type CreateScheduleRecurrenceInput,
@@ -49,11 +38,24 @@ import { parseUtcTimestampMs } from './scheduleService';
 import { hasStationAccess } from '../../../qortium/stationAccess';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import { mapWithConcurrency, readAhead } from '../../../utils/mapConcurrent';
-import {
-  generateRequestShowOccurrence,
-  getRequestShowOccurrenceQdnIdentifier,
-} from '../../dynamic-programs/request-show/requestShowService';
 import { acceptPublishedRequestShowOccurrences } from '../../dynamic-programs/request-show/requestShowStore';
+import {
+  ScheduleBatchPartialError,
+  ScheduleEventMaterializationError,
+  ScheduleRecurrenceDeletePartialError,
+  persistScheduleDelete,
+  persistScheduleEvent,
+  persistScheduleRecurrence,
+  plannedLineups,
+  publishCompleteProgram,
+  publishScheduleEventBatch,
+  scheduleEventPublishResource,
+  scheduleRecurrencePublishResource,
+  type RequestShowPublication,
+  type ScheduleDeleteFailure,
+  type ScheduleRecurrenceApplyResult,
+  type ScheduleRecurrenceDeleteResult,
+} from './schedulePublication';
 
 type ScheduleListener = () => void;
 
@@ -98,299 +100,6 @@ function assertScheduleWritable(): void {
   if (scheduleIncomplete) {
     throw new ScheduleIncompleteError(scheduleUnavailableIdentifiers);
   }
-}
-
-function scheduleEventPublishResource(
-  event: ScheduleEvent,
-  ownerName: string,
-): PublishMultipleResource {
-  assertValidScheduleEvent(event);
-  const json = serializeScheduleEventForQdn(event);
-  const identifier = getScheduleEventQdnIdentifier(event.eventId);
-
-  return {
-    service: SCHEDULE_QDN_SERVICE,
-    name: ownerName,
-    identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(json))),
-    fileName: qdnJsonPublishFileName(identifier),
-    mimeType: 'application/json',
-    title: event.title,
-  };
-}
-
-async function persistScheduleEvent(event: ScheduleEvent, ownerName: string): Promise<void> {
-  await publishResource(scheduleEventPublishResource(event, ownerName));
-}
-
-function scheduleRecurrencePublishResource(
-  recurrence: ScheduleRecurrence,
-  ownerName: string,
-): PublishMultipleResource {
-  const validation = validateScheduleRecurrence(recurrence);
-  if (!validation.ok) {
-    throw new Error(validation.errors[0]);
-  }
-
-  const json = serializeScheduleRecurrenceForQdn(recurrence);
-  const identifier = getScheduleRecurrenceQdnIdentifier(recurrence.recurrenceId);
-
-  return {
-    service: SCHEDULE_QDN_SERVICE,
-    name: ownerName,
-    identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(json))),
-    fileName: qdnJsonPublishFileName(identifier),
-    mimeType: 'application/json',
-    title: recurrence.title,
-  };
-}
-
-async function persistScheduleRecurrence(
-  recurrence: ScheduleRecurrence,
-  ownerName: string,
-): Promise<void> {
-  await publishResource(scheduleRecurrencePublishResource(recurrence, ownerName));
-}
-
-async function persistScheduleDelete(identifier: string, ownerName: string): Promise<void> {
-  const result = (await deleteQdnResource({
-    service: SCHEDULE_QDN_SERVICE,
-    name: ownerName,
-    identifier,
-  })) as { accepted?: boolean };
-
-  if (result?.accepted !== true) {
-    throw new Error('QDN delete was not accepted.');
-  }
-}
-
-// ── Coordinated multi-resource event publication ─────────────────
-
-export type ScheduleBatchFailure = {
-  eventId: string;
-  identifier: string;
-  error: string;
-};
-
-export type ScheduleEventBatchResult = {
-  status: 'all-published' | 'partial' | 'failed';
-  publishedEvents: ScheduleEvent[];
-  failedEvents: ScheduleEvent[];
-  failures: ScheduleBatchFailure[];
-};
-
-export type ScheduleRecurrenceApplyResult = {
-  recurrence: ScheduleRecurrence;
-  created: number;
-  updated: number;
-  deleted: number;
-  deleteFailures: Array<{
-    eventId: string;
-    identifier: string;
-    error: string;
-  }>;
-  batch: ScheduleEventBatchResult;
-  reconciledEvents: ScheduleEvent[];
-};
-
-export class ScheduleBatchPartialError extends Error {
-  readonly result: ScheduleRecurrenceApplyResult;
-
-  constructor(result: ScheduleRecurrenceApplyResult) {
-    const failedCount = result.batch.failedEvents.length;
-    const deleteFailureCount = result.deleteFailures.length;
-    super(
-      failedCount > 0
-        ? result.batch.status === 'failed'
-          ? `Recurring program event publication failed: ${failedCount} event(s) failed. Retry to publish the missing events.`
-          : `Recurring program was partially published: ${failedCount} event(s) failed. Review and retry only the missing events.`
-        : deleteFailureCount > 0
-          ? `Recurring program event publication succeeded, but ${deleteFailureCount} obsolete event deletion(s) failed. Retry to complete reconciliation.`
-          : 'Recurring program event publication failed.',
-    );
-    this.name = 'ScheduleBatchPartialError';
-    this.result = result;
-  }
-}
-
-export type ScheduleDeleteFailure = {
-  eventId: string;
-  identifier: string;
-  error: string;
-};
-
-export type ScheduleRecurrenceDeleteResult = {
-  recurrenceId: string;
-  status: 'deleted' | 'partial';
-  deletedEventIds: string[];
-  remainingEventIds: string[];
-  failures: ScheduleDeleteFailure[];
-  recurrenceDeleteError?: string;
-};
-
-export class ScheduleRecurrenceDeletePartialError extends Error {
-  readonly result: ScheduleRecurrenceDeleteResult;
-
-  constructor(result: ScheduleRecurrenceDeleteResult) {
-    const remaining = result.remainingEventIds;
-    const failed = result.failures.length;
-    const detail = result.recurrenceDeleteError
-      ? `Recurring program cleanup partially completed, but the recurrence intent could not be deleted${
-          remaining.length > 0 ? `; remaining events: ${remaining.join(', ')}` : ''
-        }.`
-      : `Recurring program cleanup is incomplete: ${failed} event deletion(s) failed${
-          remaining.length > 0 ? `; remaining events: ${remaining.join(', ')}` : ''
-        }. Retry to continue cleanup.`;
-
-    super(detail);
-    this.name = 'ScheduleRecurrenceDeletePartialError';
-    this.result = result;
-  }
-}
-
-export class ScheduleEventMaterializationError extends Error {
-  readonly event: ScheduleEvent;
-  readonly cause: unknown;
-
-  constructor(event: ScheduleEvent, cause: unknown) {
-    super(
-      `Schedule event was published, but Request Show occurrence publication failed: ${
-        cause instanceof Error ? cause.message : 'Unknown error'
-      }. The event remains visible as ${event.eventId} and can be retried without creating a duplicate.`,
-    );
-    this.name = 'ScheduleEventMaterializationError';
-    this.event = event;
-    this.cause = cause;
-  }
-}
-
-async function publishScheduleEventBatch(
-  events: readonly ScheduleEvent[],
-  ownerName: string,
-  extraResources: readonly PublishMultipleResource[] = [],
-): Promise<
-  ScheduleEventBatchResult & {
-    extraPublishedIdentifiers: string[];
-    extraFailures: Array<{
-      error: string;
-      resource: {
-        identifier: string | null;
-        name: string;
-        service: string;
-      };
-    }>;
-  }
-> {
-  if (events.length === 0) {
-    return {
-      status: 'all-published',
-      publishedEvents: [],
-      failedEvents: [],
-      failures: [],
-      extraPublishedIdentifiers: [],
-      extraFailures: [],
-    };
-  }
-
-  const resources = events.map((event) => scheduleEventPublishResource(event, ownerName));
-  const allResources = [...extraResources, ...resources];
-  let response: Awaited<ReturnType<typeof publishMultipleResources>>;
-  try {
-    response = await publishMultipleResources(allResources);
-  } catch (error) {
-    return {
-      status: 'failed',
-      publishedEvents: [],
-      failedEvents: [...events],
-      failures: events.map((event) => ({
-        eventId: event.eventId,
-        identifier: getScheduleEventQdnIdentifier(event.eventId),
-        error: error instanceof Error ? error.message : 'QDN batch publication failed.',
-      })),
-      extraPublishedIdentifiers: [],
-      extraFailures: [],
-    };
-  }
-
-  if (!response.accepted) {
-    return {
-      status: 'failed',
-      publishedEvents: [],
-      failedEvents: [...events],
-      failures: events.map((event) => ({
-        eventId: event.eventId,
-        identifier: getScheduleEventQdnIdentifier(event.eventId),
-        error: 'QDN batch publication was not accepted.',
-      })),
-      extraPublishedIdentifiers: [],
-      extraFailures: [],
-    };
-  }
-
-  const publishedByIdentifier = new Set(
-    response.published.map((entry) => entry.resource.identifier ?? ''),
-  );
-  const failureByIdentifier = new Map(
-    response.failures.map((entry) => [entry.resource.identifier ?? '', entry.error]),
-  );
-  const publishedEvents: ScheduleEvent[] = [];
-  const failedEvents: ScheduleEvent[] = [];
-  const failures: ScheduleBatchFailure[] = [];
-  const extraPublishedIdentifiers = extraResources
-    .filter((resource) => publishedByIdentifier.has(resource.identifier ?? ''))
-    .map((resource) => resource.identifier ?? '');
-  const extraFailures = response.failures.filter((entry) =>
-    extraResources.some((resource) => resource.identifier === entry.resource.identifier),
-  );
-
-  for (const event of events) {
-    const identifier = getScheduleEventQdnIdentifier(event.eventId);
-    const published = publishedByIdentifier.has(identifier);
-    const failure = failureByIdentifier.get(identifier);
-
-    if (published && !failure) {
-      publishedEvents.push(event);
-    } else {
-      failedEvents.push(event);
-      failures.push({
-        eventId: event.eventId,
-        identifier,
-        error: failure ?? 'QDN batch publication returned no result for this resource.',
-      });
-    }
-  }
-
-  if (publishedEvents.length === events.length) {
-    return {
-      status: 'all-published',
-      publishedEvents,
-      failedEvents,
-      failures,
-      extraPublishedIdentifiers,
-      extraFailures,
-    };
-  }
-
-  if (publishedEvents.length === 0) {
-    return {
-      status: 'failed',
-      publishedEvents,
-      failedEvents,
-      failures,
-      extraPublishedIdentifiers,
-      extraFailures,
-    };
-  }
-
-  return {
-    status: 'partial',
-    publishedEvents,
-    failedEvents,
-    failures,
-    extraPublishedIdentifiers,
-    extraFailures,
-  };
 }
 
 // ── Subscriptions and getters ──────────────────────────────────────
@@ -1167,71 +876,6 @@ export async function deleteScheduleRecurrenceAction(
     remainingEventIds: [],
     failures: [],
   };
-}
-
-/** All data for one program action is prepared before its single Hub approval. */
-export type RequestShowPublication = {
-  definition: import('../../../types/domain').DynamicProgramDefinition;
-  tracks: readonly import('../../../types/domain').Track[];
-  ranking: readonly import('../../likes/services/likeService').RankedLikedTrack[];
-};
-
-function plannedLineups(
-  events: readonly ScheduleEvent[],
-  ownerName: string,
-  requestShow?: RequestShowPublication,
-) {
-  if (!requestShow) {
-    if (events.some((event) => event.source.type === 'dynamic-program'))
-      throw new Error('Request Show data must be ready before publishing the program.');
-    return {
-      occurrences: [] as import('../../../types/domain').DynamicProgramOccurrence[],
-      resources: [] as PublishMultipleResource[],
-    };
-  }
-  const occurrences = events.map((event) => {
-    if (
-      event.source.type !== 'dynamic-program' ||
-      event.source.programDefinitionId !== requestShow.definition.programDefinitionId
-    )
-      throw new Error('Request Show definition does not match the program.');
-    const result = generateRequestShowOccurrence(
-      event,
-      requestShow.definition,
-      requestShow.tracks,
-      requestShow.ranking,
-      new Date().toISOString(),
-    );
-    if (!result.ok) throw new Error(result.message);
-    return result.occurrence;
-  });
-  const resources = occurrences.map((occurrence) => ({
-    service: 'JSON',
-    name: ownerName,
-    identifier: getRequestShowOccurrenceQdnIdentifier(occurrence.scheduleEventId),
-    bytesBase64: btoa(unescape(encodeURIComponent(JSON.stringify(occurrence)))),
-    fileName: 'request-show-lineup.json',
-    title: 'Request Show lineup',
-  }));
-  return { occurrences, resources };
-}
-
-async function publishCompleteProgram(resources: PublishMultipleResource[]) {
-  const result = await publishMultipleResources(resources);
-  const failures = resources.filter(
-    (r) =>
-      !result.published.some(
-        (entry) =>
-          entry.resource.name === r.name &&
-          entry.resource.service === r.service &&
-          entry.resource.identifier === r.identifier &&
-          !!entry.transactionSignature,
-      ),
-  );
-  if (failures.length)
-    throw new Error(
-      `Program publication was not fully confirmed (${failures.length} of ${resources.length} records). ${result.failures[0]?.error ?? 'Check the saved schedule before publishing again.'}`,
-    );
 }
 
 export async function saveRecurringProgramAction(

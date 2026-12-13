@@ -39,6 +39,7 @@ import {
 } from './requestShowService';
 import { mapWithConcurrency, readAhead } from '../../../utils/mapConcurrent';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 type RequestShowListener = () => void;
 
@@ -74,9 +75,7 @@ async function persistDefinition(
     service: REQUEST_SHOW_QDN_SERVICE,
     name: ownerName,
     identifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeDynamicProgramDefinitionForQdn(definition))),
-    ),
+    bytesBase64: utf8ToBase64(serializeDynamicProgramDefinitionForQdn(definition)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: definition.title,
@@ -97,9 +96,7 @@ export async function persistRequestShowOccurrence(
     service: REQUEST_SHOW_QDN_SERVICE,
     name: ownerName,
     identifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeDynamicProgramOccurrenceForQdn(occurrence))),
-    ),
+    bytesBase64: utf8ToBase64(serializeDynamicProgramOccurrenceForQdn(occurrence)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: `Request Show ${occurrence.scheduleEventId}`,
@@ -141,9 +138,7 @@ async function publishRequestShowOccurrencesBatch(
       service: REQUEST_SHOW_QDN_SERVICE,
       name: ownerName,
       identifier,
-      bytesBase64: btoa(
-        unescape(encodeURIComponent(serializeDynamicProgramOccurrenceForQdn(occurrence))),
-      ),
+      bytesBase64: utf8ToBase64(serializeDynamicProgramOccurrenceForQdn(occurrence)),
       fileName: qdnJsonPublishFileName(identifier),
       mimeType: 'application/json',
       title: `Request Show ${occurrence.scheduleEventId}`,

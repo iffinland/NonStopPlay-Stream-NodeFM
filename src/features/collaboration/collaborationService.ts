@@ -5,6 +5,7 @@ import { installStationAccess, hasStationAccess } from '../../qortium/stationAcc
 import { getCanonicalNodeFmAppIdentity } from '../../qortium/navigation';
 import { generateId } from '../../utils/id';
 import { QdnResourceReadError } from '../../qortium/qdnReadError';
+import { utf8ToBase64 } from '../../utils/base64';
 
 const ACL = 'nodefm-station-admins-v1';
 const ACCESS_DOCUMENT = 'nodefm-station-access-v2';
@@ -123,7 +124,7 @@ function documentBase64(value: unknown) {
     throw new Error(
       'Station document exceeds the 16 MiB application limit. No publication was sent.',
     );
-  return btoa(unescape(encodeURIComponent(text)));
+  return utf8ToBase64(text);
 }
 function managed(service: unknown, identifier: unknown) {
   return (
@@ -723,6 +724,15 @@ async function intercept(
   }
   const registry = writes ? await loadRegistry(true) : await loadRegistryForRead();
   if (writes) {
+    if (staleReadReported) {
+      // The person decided from earlier data, for example that a playlist
+      // version is unused. They must see the current data first.
+      staleReadReported = false;
+      invalidateView();
+      throw new Error(
+        'The node did not answer for a while, so this page may show old station data. Reload the station, check it, and try again. Nothing was published.',
+      );
+    }
     beginWrite(describeWrite(resources, deleting));
     try {
       const actor = await account(),

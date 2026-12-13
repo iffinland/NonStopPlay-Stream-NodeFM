@@ -2,6 +2,7 @@
 import { sendBridgeRequest } from './bridge';
 import type { QdnResourceRef } from '../types/domain';
 import { requireAccountWrite } from './accountWriteGate';
+import { hasStationAccess, usesStationDocumentManifest } from './stationAccess';
 import {
   QdnResourceReadError,
   isBlockedQdnNameError,
@@ -403,9 +404,19 @@ export async function getQdnBackgroundAudioStatus(): Promise<QdnBackgroundAudioS
   return sendBridgeRequest({ action: 'GET_QDN_BACKGROUND_AUDIO_STATUS' });
 }
 
-// ── Delete Resource ─────────────────────────────────────────────────
+// ── Remove Station Resource ─────────────────────────────────────────
 
-export async function deleteQdnResource(ref: QdnResourceRef): Promise<unknown> {
+/**
+ * Remove a station record. Qortal has no delete transaction: the station
+ * access layer turns this into a signed removal marker in the station
+ * document, so only records that layer manages can be removed.
+ */
+export async function removeStationResource(ref: QdnResourceRef): Promise<unknown> {
+  if (hasStationAccess() && !usesStationDocumentManifest(ref.service, ref.name, ref.identifier)) {
+    throw new Error(
+      `Only station records can be removed: ${ref.service}/${ref.name}/${ref.identifier ?? 'default'}. Nothing was published.`,
+    );
+  }
   await requireAccountWrite('DELETE_QDN_RESOURCE');
 
   return sendBridgeRequest({

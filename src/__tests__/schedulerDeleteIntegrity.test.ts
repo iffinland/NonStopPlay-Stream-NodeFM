@@ -14,11 +14,11 @@ vi.mock('../qortium/qdn', () => ({
   publishMultipleResources: vi.fn(),
   searchQdnResources: vi.fn(),
   fetchQdnResourceData: vi.fn(),
-  deleteQdnResource: vi.fn(),
+  removeStationResource: vi.fn(),
 }));
 
 import {
-  deleteQdnResource,
+  removeStationResource,
   fetchQdnResourceData,
   publishMultipleResources,
   publishResource,
@@ -26,8 +26,6 @@ import {
 } from '../qortium/qdn';
 import type { MultiplePublishResult, PublishMultipleResource } from '../qortium/qdn';
 import {
-  ScheduleEventMaterializationError,
-  ScheduleRecurrenceDeletePartialError,
   createDynamicScheduleEventAction,
   createScheduleRecurrenceAction,
   deleteScheduleRecurrenceAction,
@@ -36,6 +34,10 @@ import {
   loadScheduleStore,
   resetScheduleStore,
 } from '../features/scheduling/services/scheduleStore';
+import {
+  ScheduleEventMaterializationError,
+  ScheduleRecurrenceDeletePartialError,
+} from '../features/scheduling/services/schedulePublication';
 import {
   getScheduleEventQdnIdentifier,
   getScheduleRecurrenceQdnIdentifier,
@@ -48,7 +50,7 @@ const mockedPublish = vi.mocked(publishResource);
 const mockedBatchPublish = vi.mocked(publishMultipleResources);
 const mockedSearch = vi.mocked(searchQdnResources);
 const mockedFetch = vi.mocked(fetchQdnResourceData);
-const mockedDelete = vi.mocked(deleteQdnResource);
+const mockedDelete = vi.mocked(removeStationResource);
 
 function batchPublishedResponse(
   resources: readonly PublishMultipleResource[],

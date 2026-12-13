@@ -35,8 +35,10 @@ import type {
   EditScheduleEventInput,
   EditScheduleRecurrenceInput,
 } from '../services/scheduleService';
-import type { ScheduleRecurrenceApplyResult } from '../services/scheduleStore';
-import type { ScheduleRecurrenceDeleteResult } from '../services/scheduleStore';
+import type {
+  ScheduleRecurrenceApplyResult,
+  ScheduleRecurrenceDeleteResult,
+} from '../services/schedulePublication';
 
 export type UseSchedulerResult = {
   events: ScheduleEvent[];

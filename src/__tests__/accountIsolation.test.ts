@@ -12,7 +12,7 @@ vi.mock('../qortium/qdn', () => ({
   searchQdnResources: vi.fn(),
   fetchQdnResourceData: vi.fn(),
   publishResource: vi.fn(),
-  deleteQdnResource: vi.fn(),
+  removeStationResource: vi.fn(),
 }));
 
 import { searchQdnResources, fetchQdnResourceData } from '../qortium/qdn';

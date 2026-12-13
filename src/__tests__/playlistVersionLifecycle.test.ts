@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../qortium/qdn', () => ({
   qdnJsonPublishFileName: (identifier: string) => `${identifier}.json`,
-  deleteQdnResource: vi.fn(),
+  removeStationResource: vi.fn(),
   fetchQdnResourceData: vi.fn(),
   publishMultipleResources: vi.fn(),
   publishResource: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock('../features/playlists/services/playlistVersionReferenceService', () => 
   };
 });
 
-import { deleteQdnResource, publishMultipleResources, publishResource } from '../qortium/qdn';
+import { removeStationResource, publishMultipleResources, publishResource } from '../qortium/qdn';
 import { collectPlaylistVersionReferences } from '../features/playlists/services/playlistVersionReferenceService';
 import {
   addPlaylist,
@@ -42,7 +42,7 @@ import {
   restorePlaylistVersionAsLatest,
 } from '../features/playlists/services/playlistStore';
 
-const mockedDelete = vi.mocked(deleteQdnResource);
+const mockedDelete = vi.mocked(removeStationResource);
 const mockedPublish = vi.mocked(publishResource);
 const mockedBatchPublish = vi.mocked(publishMultipleResources);
 const mockedCollect = vi.mocked(collectPlaylistVersionReferences);

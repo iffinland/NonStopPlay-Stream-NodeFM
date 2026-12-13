@@ -9,6 +9,7 @@
  * user's/browser timezone as station truth.
  * ============================================================ */
 
+import { dateTimeFormat } from './dateTimeFormat';
 import { formatUtcTimeRange } from './utcTime';
 
 const INVALID_TIME = '--:--';
@@ -25,7 +26,7 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() });
+    dateTimeFormat('en-US', { timeZone: timeZone.trim() });
     return true;
   } catch {
     return false;
@@ -37,7 +38,7 @@ function normalizeTimeZone(timeZone: string): string {
 }
 
 function stationTimeFormatter(timeZone: string): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat('en-GB', {
+  return dateTimeFormat('en-GB', {
     timeZone: normalizeTimeZone(timeZone),
     hour: '2-digit',
     minute: '2-digit',
@@ -46,7 +47,7 @@ function stationTimeFormatter(timeZone: string): Intl.DateTimeFormat {
 }
 
 function stationDateFormatter(timeZone: string): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat('en-CA', {
+  return dateTimeFormat('en-CA', {
     timeZone: normalizeTimeZone(timeZone),
     year: 'numeric',
     month: '2-digit',

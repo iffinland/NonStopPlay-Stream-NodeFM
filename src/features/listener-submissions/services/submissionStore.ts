@@ -62,6 +62,7 @@ import {
   type SubmissionDiagnostic,
   type SubmissionDiagnosticCode,
 } from './submissionService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 type SubmissionListener = () => void;
 
@@ -401,7 +402,7 @@ export async function publishListenerSubmission(
         service: SUBMISSION_QDN_SERVICE,
         name: input.submitterName.trim(),
         identifier: submissionIdentifier,
-        bytesBase64: btoa(unescape(encodeURIComponent(serializeSubmissionForQdn(submissionDraft)))),
+        bytesBase64: utf8ToBase64(serializeSubmissionForQdn(submissionDraft)),
         fileName: qdnJsonPublishFileName(submissionIdentifier),
         mimeType: 'application/json',
         title: submissionDraft.title,
@@ -467,7 +468,7 @@ export async function publishSubmissionMetadata(
     service: SUBMISSION_QDN_SERVICE,
     name: submission.submitterName,
     identifier: submissionIdentifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(serializeSubmissionForQdn(submission)))),
+    bytesBase64: utf8ToBase64(serializeSubmissionForQdn(submission)),
     fileName: qdnJsonPublishFileName(submissionIdentifier),
     mimeType: 'application/json',
     title: submission.title,
@@ -845,9 +846,7 @@ function publishModeration(
     service: SUBMISSION_QDN_SERVICE,
     name: stationPublisherName.trim(),
     identifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeSubmissionModerationForQdn(moderation))),
-    ),
+    bytesBase64: utf8ToBase64(serializeSubmissionModerationForQdn(moderation)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: `Listener submission ${moderation.decision}`,
@@ -864,9 +863,7 @@ function submissionModerationPublishResource(
     service: SUBMISSION_QDN_SERVICE,
     name: stationPublisherName.trim(),
     identifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeSubmissionModerationForQdn(moderation))),
-    ),
+    bytesBase64: utf8ToBase64(serializeSubmissionModerationForQdn(moderation)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: `Listener submission ${moderation.decision}`,

@@ -32,6 +32,7 @@ import {
   type LikeIdentityValidator,
   type LikeState,
 } from './likeService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 /** Concurrent Like record reads; Likes come from many listener publishers. */
 // Browsers allow about six connections per host; leave room for the radio.
@@ -397,7 +398,7 @@ export async function setTrackLike(
     service: LIKE_QDN_SERVICE,
     name: publisherName.trim(),
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(serializeTrackLikeEnvelopeForQdn(envelope)))),
+    bytesBase64: utf8ToBase64(serializeTrackLikeEnvelopeForQdn(envelope)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: state === 'active' ? 'Track Like' : 'Track Unlike',

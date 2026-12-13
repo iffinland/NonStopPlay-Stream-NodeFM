@@ -22,6 +22,7 @@ import {
   deserializeStationFromQdn,
   serializeStationForQdn,
 } from './stationService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 type StationListener = () => void;
 
@@ -174,7 +175,7 @@ export async function saveStationConfig(
     service: STATION_QDN_SERVICE,
     name: publisherName,
     identifier: STATION_QDN_IDENTIFIER,
-    bytesBase64: btoa(unescape(encodeURIComponent(json))),
+    bytesBase64: utf8ToBase64(json),
     fileName: qdnJsonPublishFileName(STATION_QDN_IDENTIFIER),
     mimeType: 'application/json',
     title: nextStation.name,

@@ -23,7 +23,7 @@ import {
   formatStationTimeContext,
   formatStationTimeInput,
 } from '../utils/stationTime';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Track } from '../types/domain';
 import { MessageOwnerModal } from '../features/messaging';
 import { TipOwnerModal } from '../features/tips';
@@ -52,6 +52,7 @@ export default function RadioPage() {
     playerTrack?.artist ??
     (stationLoading ? 'Loading station…' : 'No track playing');
   const currentTrackId = currentTrack?.trackId ?? '';
+  const likeTrackIds = useMemo(() => (currentTrackId ? [currentTrackId] : []), [currentTrackId]);
   const {
     isLiked,
     getLikeCount,
@@ -60,7 +61,7 @@ export default function RadioPage() {
     loading: likesLoading,
     error: likesLoadError,
     incomplete: likesIncomplete,
-  } = useLikes(currentTrackId ? [currentTrackId] : [], { enabled: useStartupSettled() });
+  } = useLikes(likeTrackIds, { enabled: useStartupSettled() });
   // Before the records are known, a click could publish a Like that exists.
   const likesPending = likesLoading || (!likesLoaded && !likesLoadError);
   const [likeError, setLikeError] = useState<string | null>(null);

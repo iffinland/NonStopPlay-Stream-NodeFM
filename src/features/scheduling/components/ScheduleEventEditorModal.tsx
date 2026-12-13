@@ -30,6 +30,7 @@ import { isValidDurationMs } from '../../../utils/duration';
 import {
   parseLocalDateInput,
   formatZonedDateInput,
+  formatZonedTimeInput,
   addDaysToLocalDate,
   parseLocalTimeInput,
   requireUnambiguousZonedUtcMs,
@@ -43,15 +44,6 @@ export type ScheduleEventEditorModalProps = {
   initialEndTime?: string;
   onClose: () => void;
 };
-
-function toTimeInput(utcMs: number, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(utcMs));
-}
 
 function rankFromAggregates(
   tracks: readonly Track[],
@@ -128,8 +120,8 @@ export function ScheduleEventEditorModal({
       setTitle(event.title ?? '');
       setDate(formatZonedDateInput(Date.parse(event.startUtc), timeZone));
       setEndDate(formatZonedDateInput(Date.parse(event.endUtc), timeZone));
-      setStartTime(toTimeInput(Date.parse(event.startUtc), timeZone));
-      setEndTime(toTimeInput(Date.parse(event.endUtc), timeZone));
+      setStartTime(formatZonedTimeInput(Date.parse(event.startUtc), timeZone));
+      setEndTime(formatZonedTimeInput(Date.parse(event.endUtc), timeZone));
       setSourceType(event.source.type);
 
       if (event.source.type === 'playlist') {

@@ -17,7 +17,7 @@ import {
   searchQdnResources,
   getQdnResourceUrl,
   getQdnResourceStatus,
-  deleteQdnResource,
+  removeStationResource,
 } from '../../qortium/qdn';
 import { refreshAuth } from '../../qortium/auth';
 import { clearIdentityCaches } from '../../qortium/identity';
@@ -506,7 +506,7 @@ describe('durable Qortal station removals', () => {
         await updateAdmins([{ name: 'Editor', address: 'Q-editor' }]);
         actor = 'Q-editor';
       }
-      expect(await deleteQdnResource(ref)).toMatchObject({
+      expect(await removeStationResource(ref)).toMatchObject({
         accepted: true,
         transactionSignature: expect.any(String),
       });
@@ -534,19 +534,19 @@ describe('durable Qortal station removals', () => {
     await updateAdmins([{ name: 'Editor', address: 'Q-editor' }]);
     actor = 'Q-editor';
     await publishResource(input());
-    await deleteQdnResource(ref);
+    await removeStationResource(ref);
     actor = 'Q-owner';
     await updateAdmins([]);
     resetCollaboration();
     actor = 'Q-editor';
     const before = writes.length;
-    await expect(deleteQdnResource(ref)).rejects.toThrow(/revoked/);
+    await expect(removeStationResource(ref)).rejects.toThrow(/revoked/);
     await expect(publishResource(input())).rejects.toThrow();
     expect(writes).toHaveLength(before);
     await expect(fetchQdnResourceData(ref)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
   it('can explicitly republish a removed record with a newer revision', async () => {
-    await deleteQdnResource(ref);
+    await removeStationResource(ref);
     await publishResource(input());
     resetCollaboration();
     expect(await fetchQdnResourceData(ref)).toMatchObject({ title: 'Shared song' });
@@ -557,7 +557,7 @@ describe('durable Qortal station removals', () => {
       { name: 'Stranger', address: 'Q-stranger' },
     ]);
     actor = 'Q-editor';
-    await deleteQdnResource(ref);
+    await removeStationResource(ref);
     const manifestKey = [...data.keys()].find((k) =>
       /^DOCUMENT\/Editor\/nodefm-team-[a-f0-9]+$/.test(k),
     )!;
@@ -679,7 +679,7 @@ describe('durable Qortal station removals', () => {
   });
   it('never writes removal data from an unrelated wallet, including before admins are configured', async () => {
     actor = 'Q-stranger';
-    await expect(deleteQdnResource(ref)).rejects.toThrow(/revoked/);
+    await expect(removeStationResource(ref)).rejects.toThrow(/revoked/);
     expect(writes).toEqual([]);
   });
 });
@@ -827,7 +827,11 @@ describe('complete discovery and playlist deletion safety', () => {
   it('reconstructs all legacy station pages and filters removed rows from every page', async () => {
     for (let i = 0; i < 430; i++)
       data.set(`JSON/Station/nodefm-track-${i}`, { title: `Legacy ${i}` });
-    await deleteQdnResource({ service: 'JSON', name: 'Station', identifier: 'nodefm-track-420' });
+    await removeStationResource({
+      service: 'JSON',
+      name: 'Station',
+      identifier: 'nodefm-track-420',
+    });
     resetCollaboration();
     const rows = await searchQdnResources({
       service: 'JSON',
@@ -1303,6 +1307,12 @@ describe('station view read caching (B-02)', () => {
     await expect(readTrack('nodefm-track-a')).rejects.toThrow();
   });
 });
+it('refuses to remove anything that is not a station record (E-03)', async () => {
+  await expect(
+    removeStationResource({ service: 'JSON', name: 'Editor', identifier: 'nodefm-track-song' }),
+  ).rejects.toThrow(/Only station records can be removed/);
+  expect(writes).toHaveLength(0);
+});
 describe('reads while the node does not answer (C-04)', () => {
   it('keeps showing known station data, but never allows a write or a role from it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -1323,6 +1333,15 @@ describe('reads while the node does not answer (C-04)', () => {
     const sent = writes.length;
     await expect(publishResource(input())).rejects.toThrow();
     expect(writes).toHaveLength(sent);
+
+    // The node answers again: a change decided from old data needs a look first.
+    const failing = real.qortalRequest;
+    real.qortalRequest = vi.fn(async (p) => fixture(p as Record<string, unknown>));
+    await expect(publishResource(input())).rejects.toThrow(/may show old station data/);
+    expect(writes).toHaveLength(sent);
+    await publishResource(input());
+    expect(writes).toHaveLength(sent + 1);
+    real.qortalRequest = failing;
 
     vi.spyOn(Date, 'now').mockReturnValue(start + 2 * 60 * 60_000);
     await expect(fetchQdnResourceData(ref)).rejects.toThrow('Node unavailable');

@@ -38,6 +38,7 @@ import {
   toListenerPlaylist,
   type ListenerPlaylistDraft,
 } from './listenerPlaylistService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 type StoreListener = () => void;
 
@@ -150,7 +151,7 @@ function playlistPublishResource(playlist: Playlist, ownerName: string): Publish
     service: LISTENER_PLAYLIST_QDN_SERVICE,
     name: ownerName.trim(),
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(serializePlaylistForQdn(playlist)))),
+    bytesBase64: utf8ToBase64(serializePlaylistForQdn(playlist)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: playlist.title,
@@ -168,7 +169,7 @@ function versionPublishResource(
     service: 'JSON',
     name: ownerName.trim(),
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(serializePlaylistVersionForQdn(version)))),
+    bytesBase64: utf8ToBase64(serializePlaylistVersionForQdn(version)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: `Listener playlist version ${version.versionNumber}`,

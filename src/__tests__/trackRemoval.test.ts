@@ -13,10 +13,10 @@ vi.mock('../qortium/qdn', () => ({
   searchQdnResources: vi.fn(),
   fetchQdnResourceData: vi.fn(),
   publishResource: vi.fn(),
-  deleteQdnResource: vi.fn(),
+  removeStationResource: vi.fn(),
 }));
 
-import { searchQdnResources, fetchQdnResourceData, deleteQdnResource } from '../qortium/qdn';
+import { searchQdnResources, fetchQdnResourceData, removeStationResource } from '../qortium/qdn';
 import {
   getLibraryTracks,
   loadLibrary,
@@ -26,7 +26,7 @@ import {
 
 const mockedSearch = vi.mocked(searchQdnResources);
 const mockedFetch = vi.mocked(fetchQdnResourceData);
-const mockedDelete = vi.mocked(deleteQdnResource);
+const mockedDelete = vi.mocked(removeStationResource);
 
 const track = {
   trackId: 't1',

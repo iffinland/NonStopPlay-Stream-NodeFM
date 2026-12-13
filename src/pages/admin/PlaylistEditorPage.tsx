@@ -39,12 +39,9 @@ import {
   type PlaylistDraftTrack,
 } from '../../features/playlists/services/playlistDraftStore';
 import { findPlaylistVersionReferences } from '../../features/playlists/services/playlistVersionReferenceService';
-import {
-  TrackFilterBar,
-  TrackMetadataLine,
-  TrackPrimaryLine,
-  useTrackFiltering,
-} from '../../features/tracks';
+import { AddTracksPanel } from '../../features/playlists/components/AddTracksPanel';
+import { PlaylistVersionList } from '../../features/playlists/components/PlaylistVersionList';
+import { TrackPrimaryLine } from '../../features/tracks';
 import type { Track, PlaylistVersionTrack } from '../../types/domain';
 import type { EditPlaylistInput } from '../../features/playlists/services/playlistService';
 
@@ -75,7 +72,6 @@ export default function PlaylistEditorPage() {
     refresh: refreshPlaylists,
   } = usePlaylists();
   const { tracks: libraryTracks, loaded: libLoaded } = useLibrary();
-  const trackFiltering = useTrackFiltering(libraryTracks);
 
   const playlist = playlistId ? getPlaylist(playlistId) : undefined;
   // `playlistStoreRevision` is a deliberate cache-buster for the store's
@@ -270,21 +266,21 @@ export default function PlaylistEditorPage() {
     playlist,
   ]);
 
-  const handleAddTrack = useCallback(
-    (track: Track) => {
-      if (draftTracks.some((dt) => dt.trackId === track.trackId)) return;
-      setDraftTracks((prev) => [
-        ...prev,
-        {
-          trackId: track.trackId,
-          durationMs: track.durationMs,
-          title: track.title,
-          artist: track.artist,
-        },
-      ]);
-    },
-    [draftTracks],
-  );
+  const handleAddTrack = useCallback((track: Track) => {
+    setDraftTracks((prev) =>
+      prev.some((dt) => dt.trackId === track.trackId)
+        ? prev
+        : [
+            ...prev,
+            {
+              trackId: track.trackId,
+              durationMs: track.durationMs,
+              title: track.title,
+              artist: track.artist,
+            },
+          ],
+    );
+  }, []);
 
   const handleRemoveTrack = useCallback((trackId: string) => {
     setDraftTracks((prev) => prev.filter((t) => t.trackId !== trackId));
@@ -639,61 +635,11 @@ export default function PlaylistEditorPage() {
         </div>
 
         {showAddTracks && (
-          <div className="playlist-editor__add-panel">
-            <h3>Library Tracks</h3>
-            {libraryTracks.length === 0 ? (
-              <p>No tracks in library. Upload or add QDN audio first.</p>
-            ) : (
-              <>
-                <TrackFilterBar
-                  filters={trackFiltering.filters}
-                  sort={trackFiltering.sort}
-                  options={trackFiltering.options}
-                  resultCount={trackFiltering.visibleTracks.length}
-                  totalCount={libraryTracks.length}
-                  onFilterChange={trackFiltering.setFilter}
-                  onSortChange={trackFiltering.setSort}
-                  onClearFilters={trackFiltering.clearFilters}
-                />
-                {trackFiltering.visibleTracks.length === 0 ? (
-                  <p className="playlist-editor__empty">
-                    No library tracks match the current search or filters.
-                  </p>
-                ) : (
-                  <div className="playlist-editor__library-list">
-                    {trackFiltering.visibleTracks.map((track) => {
-                      const alreadyAdded = draftTracks.some((dt) => dt.trackId === track.trackId);
-                      return (
-                        <div key={track.trackId} className="playlist-editor__library-item">
-                          <div className="playlist-editor__library-item-main">
-                            <TrackPrimaryLine
-                              track={track}
-                              className="playlist-editor__library-item-title"
-                            />
-                            <TrackMetadataLine
-                              track={track}
-                              className="playlist-editor__library-item-taxonomy"
-                            />
-                          </div>
-                          <span className="playlist-editor__library-item-duration">
-                            {formatDurationMs(track.durationMs)}
-                          </span>
-                          <button
-                            className="button button--secondary"
-                            type="button"
-                            onClick={() => handleAddTrack(track)}
-                            disabled={alreadyAdded}
-                          >
-                            {alreadyAdded ? 'Added' : 'Add'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          <AddTracksPanel
+            libraryTracks={libraryTracks}
+            draftTracks={draftTracks}
+            onAdd={handleAddTrack}
+          />
         )}
 
         <div className="playlist-editor__track-list">
@@ -740,83 +686,17 @@ export default function PlaylistEditorPage() {
         </div>
 
         {versions.length > 0 && (
-          <div className="playlist-editor__versions">
-            <h3>Published Versions</h3>
-            {versionActionResult && <p className="form-success">{versionActionResult}</p>}
-            <div className="playlist-editor__version-list">
-              {[...versions].reverse().map((v) => {
-                const isLatest = v.versionId === playlist.latestVersionId;
-                const isDefault = station?.defaultRotationPlaylistVersionId === v.versionId;
-                const references = versionReferences.get(v.versionId) ?? [];
-                const hasBlockingReference = references.length > 0 || isLatest || isDefault;
-                const canDelete = !isLatest && !hasBlockingReference && scheduleLoaded;
-                const busyKey = versionActionBusy;
-
-                return (
-                  <div
-                    key={v.versionId}
-                    className={`playlist-editor__version-item ${isLatest ? 'playlist-editor__version-item--latest' : ''}`}
-                  >
-                    <div className="playlist-editor__version-item__main">
-                      <span>
-                        <strong>v{v.versionNumber}</strong>
-                        {isLatest && (
-                          <span className="playlist-editor__version-badge">CURRENT</span>
-                        )}
-                        {isDefault && (
-                          <span className="playlist-editor__version-badge">DEFAULT ROTATION</span>
-                        )}
-                      </span>
-                      <span>{v.tracks.length} tracks</span>
-                      <span>{formatDurationMs(v.totalDurationMs)}</span>
-                      <span>{new Date(v.createdAt).toLocaleString()}</span>
-                      <span>
-                        {references.length > 0
-                          ? `Referenced by ${references
-                              .map((reference) => reference.label || reference.id)
-                              .join(', ')}`
-                          : scheduleLoaded
-                            ? 'Not referenced elsewhere'
-                            : 'Checking schedule references…'}
-                      </span>
-                    </div>
-
-                    <div className="playlist-editor__version-item__actions">
-                      {!isLatest && (
-                        <button
-                          className="button button--secondary"
-                          type="button"
-                          onClick={() => handleRestoreVersion(v.versionId)}
-                          disabled={versionActionBusy !== null}
-                        >
-                          Make Latest
-                        </button>
-                      )}
-                      {canDelete && (
-                        <button
-                          className="button button--secondary playlist-editor__delete-btn"
-                          type="button"
-                          onClick={() => handleDeleteVersion(v.versionId)}
-                          disabled={versionActionBusy !== null}
-                        >
-                          Delete
-                        </button>
-                      )}
-                      {isLatest && <span className="playlist-editor__version-locked">Latest</span>}
-                      {!canDelete && !isLatest && hasBlockingReference && (
-                        <span className="playlist-editor__version-locked">Delete blocked</span>
-                      )}
-                      {!canDelete && !isLatest && !hasBlockingReference && !scheduleLoaded && (
-                        <span className="playlist-editor__version-locked">Delete unavailable</span>
-                      )}
-                      {busyKey === `delete:${v.versionId}` && <span>Deleting…</span>}
-                      {busyKey === `restore:${v.versionId}` && <span>Restoring…</span>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <PlaylistVersionList
+            versions={versions}
+            latestVersionId={playlist.latestVersionId}
+            defaultRotationVersionId={station?.defaultRotationPlaylistVersionId}
+            references={versionReferences}
+            scheduleLoaded={scheduleLoaded}
+            busy={versionActionBusy}
+            result={versionActionResult}
+            onRestore={handleRestoreVersion}
+            onDelete={handleDeleteVersion}
+          />
         )}
       </div>
       {transaction ? (

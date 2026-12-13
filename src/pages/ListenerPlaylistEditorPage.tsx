@@ -103,13 +103,16 @@ export default function ListenerPlaylistEditorPage() {
   const [resolutions, setResolutions] = useState<ListenerSubmissionResolution[]>([]);
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string>>(new Set());
   const [dragEntryId, setDragEntryId] = useState<string | null>(null);
-  const uploadPagination = usePagination(
-    uploads.filter((entry) =>
-      `${entry.track.title} ${entry.track.artist ?? ''} ${entry.status}`
-        .toLowerCase()
-        .includes(uploadSearch.toLowerCase()),
-    ).length,
+  const filteredUploads = useMemo(
+    () =>
+      uploads.filter((entry) =>
+        `${entry.track.title} ${entry.track.artist ?? ''} ${entry.status}`
+          .toLowerCase()
+          .includes(uploadSearch.toLowerCase()),
+      ),
+    [uploadSearch, uploads],
   );
+  const uploadPagination = usePagination(filteredUploads.length);
 
   // A lock-state-only auth refresh is not an identity change: the last
   // resolved account is held through the transient loading state so authored
@@ -252,16 +255,6 @@ export default function ListenerPlaylistEditorPage() {
   const totalDurationMs = useMemo(
     () => (draft ? draft.entries.reduce((sum, entry) => sum + entry.durationMs, 0) : 0),
     [draft],
-  );
-
-  const filteredUploads = useMemo(
-    () =>
-      uploads.filter((entry) =>
-        `${entry.track.title} ${entry.track.artist ?? ''} ${entry.status}`
-          .toLowerCase()
-          .includes(uploadSearch.toLowerCase()),
-      ),
-    [uploadSearch, uploads],
   );
 
   const updateDraft = useCallback(

@@ -9,7 +9,7 @@ import { assertStationManager } from '../../collaboration/collaborationService';
  * ============================================================ */
 
 import {
-  deleteQdnResource,
+  removeStationResource,
   fetchQdnResourceData,
   qdnJsonPublishFileName,
   publishResource,
@@ -28,6 +28,7 @@ import {
   type NoticeDiagnostic,
   type NoticeRecord,
 } from './noticeService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 type NoticeListener = () => void;
 
@@ -311,7 +312,7 @@ export async function saveNotice(
     service: NOTICE_QDN_SERVICE,
     name: publisherName.trim(),
     identifier,
-    bytesBase64: btoa(unescape(encodeURIComponent(serializeNoticeForQdn(notice)))),
+    bytesBase64: utf8ToBase64(serializeNoticeForQdn(notice)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: notice.title ?? 'Station Notice',
@@ -356,7 +357,7 @@ export async function deleteNotice(
 
   const identifier = getNoticeQdnIdentifier(noticeId);
 
-  await deleteQdnResource({
+  await removeStationResource({
     service: NOTICE_QDN_SERVICE,
     name: publisherName.trim(),
     identifier,

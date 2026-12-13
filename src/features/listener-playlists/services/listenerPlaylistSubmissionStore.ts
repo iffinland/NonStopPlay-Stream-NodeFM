@@ -63,6 +63,7 @@ import {
   type ListenerPlaylistSubmission,
   type ListenerPlaylistSubmissionModeration as SubmissionModerationType,
 } from './listenerPlaylistSubmissionService';
+import { utf8ToBase64 } from '../../../utils/base64';
 
 type StoreListener = () => void;
 
@@ -185,9 +186,7 @@ export async function submitListenerPlaylist(input: {
     service: 'JSON',
     name: input.listenerName.trim(),
     identifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeListenerPlaylistSubmission(submission))),
-    ),
+    bytesBase64: utf8ToBase64(serializeListenerPlaylistSubmission(submission)),
     fileName: qdnJsonPublishFileName(identifier),
     mimeType: 'application/json',
     title: submission.playlistTitle,
@@ -624,9 +623,7 @@ export async function acceptListenerPlaylistSubmission(
     service: 'JSON',
     name: stationPublisherName.trim(),
     identifier: moderationIdentifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeListenerPlaylistSubmissionModeration(moderation))),
-    ),
+    bytesBase64: utf8ToBase64(serializeListenerPlaylistSubmissionModeration(moderation)),
     fileName: qdnJsonPublishFileName(moderationIdentifier),
     mimeType: 'application/json',
     title: `Playlist submission accepted: ${review.submission.playlistTitle}`,
@@ -739,9 +736,7 @@ export async function rejectListenerPlaylistSubmission(
     service: 'JSON',
     name: stationPublisherName.trim(),
     identifier: moderationIdentifier,
-    bytesBase64: btoa(
-      unescape(encodeURIComponent(serializeListenerPlaylistSubmissionModeration(moderation))),
-    ),
+    bytesBase64: utf8ToBase64(serializeListenerPlaylistSubmissionModeration(moderation)),
     fileName: qdnJsonPublishFileName(moderationIdentifier),
     mimeType: 'application/json',
     title: `Playlist submission rejected: ${review.submission.playlistTitle}`,

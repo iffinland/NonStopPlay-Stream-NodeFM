@@ -9,14 +9,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../qortium/qdn', () => ({
   qdnJsonPublishFileName: (identifier: string) => `${identifier}.json`,
-  deleteQdnResource: vi.fn(),
+  removeStationResource: vi.fn(),
   fetchQdnResourceData: vi.fn(),
   publishResource: vi.fn(),
   searchQdnResources: vi.fn(),
 }));
 
 import {
-  deleteQdnResource,
+  removeStationResource,
   fetchQdnResourceData,
   publishResource,
   searchQdnResources,
@@ -35,7 +35,7 @@ import {
 const mockedSearch = vi.mocked(searchQdnResources);
 const mockedFetch = vi.mocked(fetchQdnResourceData);
 const mockedPublish = vi.mocked(publishResource);
-const mockedDelete = vi.mocked(deleteQdnResource);
+const mockedDelete = vi.mocked(removeStationResource);
 
 function publishedResult(identifier: string) {
   return {

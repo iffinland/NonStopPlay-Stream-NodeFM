@@ -14,7 +14,7 @@ vi.mock('../qortium/qdn', () => ({
   fetchQdnResourceData: vi.fn(),
   publishMultipleResources: vi.fn(),
   publishResource: vi.fn(),
-  deleteQdnResource: vi.fn(),
+  removeStationResource: vi.fn(),
 }));
 
 import {

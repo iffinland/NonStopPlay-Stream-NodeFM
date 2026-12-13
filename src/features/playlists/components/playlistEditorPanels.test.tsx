@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { PlaylistVersion, Track } from '../../../types/domain';
+import { AddTracksPanel } from './AddTracksPanel';
+import { PlaylistVersionList } from './PlaylistVersionList';
+
+const tracks = Array.from(
+  { length: 60 },
+  (_, index) =>
+    ({
+      schemaVersion: 1,
+      trackId: `t${index}`,
+      title: `Song ${String(index).padStart(2, '0')}`,
+      ownerAddress: 'Q-owner',
+      durationMs: 60_000,
+      audio: { service: 'AUDIO', name: 'Station', identifier: `a${index}` },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }) as Track,
+);
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('shows one page of the library and marks the tracks already in the playlist', () => {
+  const onAdd = vi.fn();
+  render(<AddTracksPanel libraryTracks={tracks} draftTracks={[tracks[0]]} onAdd={onAdd} />);
+  const buttons = screen.getAllByRole('button', { name: /^(Add|Added)$/ });
+  expect(buttons.length).toBeLessThan(tracks.length);
+  expect(screen.getAllByRole('button', { name: 'Added' })).toHaveLength(1);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+  expect(onAdd).toHaveBeenCalledTimes(1);
+});
+
+const version = (versionNumber: number) =>
+  ({
+    schemaVersion: 1,
+    versionId: `v${versionNumber}`,
+    versionNumber,
+    playlistId: 'p',
+    tracks: [],
+    totalDurationMs: 0,
+    createdBy: 'Q-owner',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  }) as PlaylistVersion;
+
+it('offers deleting only for versions that nothing uses', () => {
+  const props = {
+    versions: [1, 2, 3, 4].map(version),
+    latestVersionId: 'v4',
+    defaultRotationVersionId: 'v3',
+    references: new Map([['v2', [{ kind: 'schedule-event', id: 'e', label: 'Evening' } as never]]]),
+    busy: null,
+    result: null,
+    onRestore: vi.fn(),
+    onDelete: vi.fn(),
+  };
+  const view = render(<PlaylistVersionList {...props} scheduleLoaded />);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(props.onDelete).toHaveBeenCalledExactlyOnceWith('v1');
+  expect(screen.getByText('Referenced by Evening')).toBeTruthy();
+  view.rerender(<PlaylistVersionList {...props} scheduleLoaded={false} />);
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+});
