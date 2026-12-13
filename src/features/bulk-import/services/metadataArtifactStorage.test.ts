@@ -9,6 +9,9 @@ import {
 
 const artifact = { json: '{"title":"Song"}', fileName: 'a.json' } as BulkImportMetadataArtifact;
 
+// The prototype of the page's own storage; Node has another `Storage`.
+const storage = Object.getPrototypeOf(window.sessionStorage) as Storage;
+
 afterEach(() => {
   vi.restoreAllMocks();
   window.sessionStorage.clear();
@@ -26,7 +29,7 @@ it('keeps artifacts per batch and row until they are removed', () => {
 
 it('does not stop a publication when storage is full, and drops the older copy', () => {
   storeMetadataArtifact('b', '1', artifact);
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+  vi.spyOn(storage, 'setItem').mockImplementation(() => {
     throw new DOMException('full', 'QuotaExceededError');
   });
   expect(() => storeMetadataArtifact('b', '1', { ...artifact, json: '{}' })).not.toThrow();
@@ -36,7 +39,7 @@ it('does not stop a publication when storage is full, and drops the older copy',
 it('survives blocked or damaged storage', () => {
   window.sessionStorage.setItem('nodefm.bulk.metadata:b:1', '{broken');
   expect(readMetadataArtifact('b', '1')).toBeNull();
-  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+  vi.spyOn(storage, 'removeItem').mockImplementation(() => {
     throw new DOMException('blocked', 'SecurityError');
   });
   expect(() => removeMetadataArtifacts('b', ['1'])).not.toThrow();
