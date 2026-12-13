@@ -11,7 +11,8 @@ import { Spinner } from '../../../components/Spinner';
 import { useEffect, useState } from 'react';
 import { useSocialAction } from '../../../hooks/useSocialAction';
 import { Modal } from '../../../components/Modal';
-import { useAuth } from '../../../app/providers/authContext';
+import { ConnectAccount } from '../../../components/ConnectAccount';
+import { useAccountRequest, useAuth } from '../../../app/providers/authContext';
 import type { Station } from '../../../types/domain';
 import { sendStationTip } from '../services/tipService';
 
@@ -30,6 +31,7 @@ function shortAddress(address: string): string {
 
 export function TipOwnerModal({ station, onClose }: Props) {
   const { auth } = useAuth();
+  useAccountRequest(station.tipsEnabled);
   const userAddress = auth.status === 'authenticated' ? auth.address : null;
   const [amount, setAmount] = useState('');
   const { sending, error, uncertain, run } = useSocialAction(userAddress, onClose);
@@ -56,9 +58,11 @@ export function TipOwnerModal({ station, onClose }: Props) {
         To: <strong>{recipientLabel}</strong>
       </p>
 
-      {!userAddress && <p className="form-error">Connect a Qortal account in Hub to send a tip.</p>}
+      {!userAddress && station.tipsEnabled && (
+        <ConnectAccount message="Connect your Qortal account to send a tip." />
+      )}
 
-      {userAddress && !station.tipsEnabled && (
+      {!station.tipsEnabled && (
         <p className="form-error">Station tips/donations are currently disabled by the owner.</p>
       )}
 

@@ -11,7 +11,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
-import { useAuth } from '../app/providers/authContext';
+import { ConnectAccount } from '../components/ConnectAccount';
+import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useListenerPlaylists } from '../features/listener-playlists';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
 import { formatDurationMs } from '../utils/duration';
@@ -31,6 +32,7 @@ type ListenerPlaylistCardItem = {
 export default function MyPlaylistsPage() {
   const navigate = useNavigate();
   const { auth, ownerName } = useAuth();
+  useAccountRequest();
   const { playlists, loaded, loading, error, incomplete, getDrafts, getDraft, getLatestVersion } =
     useListenerPlaylists();
 
@@ -93,6 +95,14 @@ export default function MyPlaylistsPage() {
     return (
       <PageShell title="My Playlists">
         <LoadingState message="Checking Qortal identity…" />
+      </PageShell>
+    );
+  }
+
+  if (auth.status !== 'authenticated') {
+    return (
+      <PageShell title="My Playlists">
+        <ConnectAccount message="Connect your Qortal account to see and create your playlists." />
       </PageShell>
     );
   }

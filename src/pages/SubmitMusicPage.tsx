@@ -6,7 +6,8 @@
 
 import { useState } from 'react';
 import { PageShell } from '../components/PageShell';
-import { useAuth } from '../app/providers/authContext';
+import { ConnectAccount } from '../components/ConnectAccount';
+import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { SubmitMusicForm } from '../features/listener-submissions/components/SubmitMusicForm';
 import { BulkImportWorkspace } from '../features/bulk-import';
 
@@ -15,6 +16,7 @@ type SubmitMode = 'single' | 'bulk';
 export default function SubmitMusicPage() {
   const [mode, setMode] = useState<SubmitMode>('single');
   const { auth, ownerName } = useAuth();
+  useAccountRequest();
   const submitterScope = auth.status === 'authenticated' ? (auth.address ?? auth.name ?? '') : '';
 
   return (
@@ -38,6 +40,8 @@ export default function SubmitMusicPage() {
 
       {mode === 'single' ? (
         <SubmitMusicForm />
+      ) : auth.status === 'unauthenticated' || auth.status === 'error' ? (
+        <ConnectAccount message="Connect your Qortal account to submit music." />
       ) : (
         <BulkImportWorkspace
           role="listener"

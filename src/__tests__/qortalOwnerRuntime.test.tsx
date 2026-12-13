@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+
+// The first test also loads the admin pages, which takes over a second on a busy computer.
+configure({ asyncUtilTimeout: 10_000 });
 
 const host = vi.hoisted(() => ({
   account: 'Q-publisher',
@@ -243,12 +255,15 @@ describe('real app shell with Qortal account and publisher evidence', () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(window.location.pathname).toBe('/');
   });
-  it('automatically exposes Admin to the APP owner with no station configuration', async () => {
+  it('asks for no account on opening and exposes Admin once the APP owner connects with no station configuration', async () => {
     render(
       <StrictMode>
         <App />
       </StrictMode>,
     );
+    await screen.findByRole('heading', { name: 'NodeFM Radio' });
+    expect(host.requests).not.toContain('GET_USER_ACCOUNT');
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Qortal account' }));
     const admin = await screen.findByRole('link', { name: 'Admin' });
     expect(host.requests.filter((action) => action === 'GET_USER_ACCOUNT')).toHaveLength(1);
     expect(host.requests).toContain('GET_NAME_DATA');
@@ -271,6 +286,7 @@ describe('real app shell with Qortal account and publisher evidence', () => {
   it('never grants Admin to another account with a matching displayed name', async () => {
     host.account = 'Q-visitor';
     render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Qortal account' }));
     await screen.findByRole('button', { name: 'Sign out' });
     await waitFor(() => expect(host.requests).toContain('GET_NAME_DATA'));
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
@@ -282,6 +298,7 @@ describe('real app shell with Qortal account and publisher evidence', () => {
 
   it('removes the owner menu after the active Hub account changes to a visitor', async () => {
     render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Qortal account' }));
     await screen.findByRole('link', { name: 'Admin' });
     host.account = 'Q-visitor';
     fireEvent(window, new Event('focus'));
@@ -294,6 +311,7 @@ describe('real app shell with Qortal account and publisher evidence', () => {
   it('does not hide Admin from the publisher when station data cannot be loaded', async () => {
     host.configOffline = true;
     render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Qortal account' }));
     await screen.findByRole('link', { name: 'Admin' });
     expect(host.requests).toContain('FETCH_QDN_RESOURCE');
   });
@@ -301,6 +319,7 @@ describe('real app shell with Qortal account and publisher evidence', () => {
   it('uses the authenticated address and name owner even if the account name list fails', async () => {
     host.namesOffline = true;
     render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Qortal account' }));
     await screen.findByRole('link', { name: 'Admin' });
     await screen.findByText('Q-publis…');
   });
@@ -308,6 +327,7 @@ describe('real app shell with Qortal account and publisher evidence', () => {
   it('keeps ownership ungranted on lookup failure and offers a working retry', async () => {
     host.ownerOffline = true;
     render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Qortal account' }));
     const retry = await screen.findByRole('button', { name: 'Retry owner check' });
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     host.ownerOffline = false;

@@ -12,6 +12,7 @@ import type { ListenerTrackSubmission } from '../types/domain';
 const uploadMock = vi.hoisted(() => ({ title: 'Uploaded Mix' }));
 
 vi.mock('../app/providers/authContext', () => ({
+  useAccountRequest: vi.fn(),
   useAuth: vi.fn(),
 }));
 

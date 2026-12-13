@@ -26,6 +26,7 @@ import {
 import { resolveTrackCoverUrl, resolveTrackPlayback } from './resolveTrackPlayback';
 import { shouldResyncLive } from './liveResync';
 import { useFillerTrack } from './useFillerTrack';
+import { useMediaSession } from './useMediaSession';
 import { useWarmUpcoming, WARM_TRACK_COUNT } from './useWarmUpcoming';
 import { getUpcomingPlaylistTracks } from '../../../audio/playlistQueue';
 import { retryBackoffMs } from '../../../hooks/useBackoffRetry';
@@ -160,6 +161,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   const loadedTrackIdRef = useRef<string | null>(null);
   const loadedSignatureRef = useRef<string | null>(null);
   const loadedContextKeyRef = useRef<string | null>(null);
+  const loadedTrackStartRef = useRef<number | null>(null);
   const resolvingContextKeyRef = useRef<string | null>(null);
   const resolutionGenerationRef = useRef(0);
   const resolutionInFlightRef = useRef(false);
@@ -263,6 +265,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         loadedTrackIdRef.current = resolution.track.trackId;
         loadedSignatureRef.current = trackPlaybackSignature(resolution.track);
         loadedContextKeyRef.current = contextKey;
+        loadedTrackStartRef.current = isCanonical ? latestLive.trackStartUtcMs : null;
         retryContextKeyRef.current = null;
         retryAfterUtcMsRef.current = 0;
         setPlaybackError(null);
@@ -343,6 +346,24 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
 
     const candidates = timeline.playbackCandidates;
     const contextKey = liveContextKey(live, candidates);
+
+    // The schedule around the track changed, but not the track itself.
+    const liveMetadata = candidates.find(
+      (candidate) => candidate.trackIndex === live.trackIndex,
+    )?.metadata;
+    if (
+      contextKey &&
+      loadedContextKeyRef.current &&
+      loadedContextKeyRef.current !== contextKey &&
+      !resolutionInFlightRef.current &&
+      loadedTrackIdRef.current === live.trackId &&
+      loadedTrackStartRef.current === live.trackStartUtcMs &&
+      liveMetadata &&
+      loadedSignatureRef.current === trackPlaybackSignature(liveMetadata)
+    ) {
+      loadedContextKeyRef.current = contextKey;
+      return;
+    }
 
     if (
       !contextKey ||
@@ -681,6 +702,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
 
   const setVolume = useCallback((volume: number) => engine.setVolume(volume), [engine]);
   const toggleMute = useCallback(() => engine.toggleMute(), [engine]);
+  useMediaSession(playerState, { togglePlayPause, playNext, playPrevious });
 
   return useMemo(
     () => ({

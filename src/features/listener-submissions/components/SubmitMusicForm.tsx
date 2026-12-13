@@ -8,6 +8,7 @@
  * ============================================================ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ConnectAccount } from '../../../components/ConnectAccount';
 import { useAuth } from '../../../app/providers/authContext';
 import { LoadingState } from '../../../components/LoadingState';
 import { ErrorState } from '../../../components/ErrorState';
@@ -322,13 +323,8 @@ export function SubmitMusicForm({
     return <LoadingState message="Checking Qortal identity…" />;
   }
 
-  if (auth.status === 'unauthenticated') {
-    return (
-      <ErrorState
-        message="Sign in to submit music"
-        detail="Select a Qortal account in Hub before submitting music to NodeFM."
-      />
-    );
+  if (auth.status === 'unauthenticated' || (auth.status === 'error' && !identity)) {
+    return <ConnectAccount message="Connect your Qortal account to submit music." />;
   }
 
   if (!submitterName) {

@@ -41,7 +41,7 @@ export default function RadioPage() {
   // Only the loaded track (title/artist/cover); not every progress tick (B-06).
   const playerTrack = usePlayerStateSelector(selectCurrentTrack);
   const { station, loading: stationLoading, refresh: refreshStation } = useStation();
-  const { auth } = useAuth();
+  const { auth, refresh: connect } = useAuth();
   const { displayStation } = timeline;
   const stationTimeZone = displayStation?.timezone ?? '';
   const liveState = timeline.liveState;
@@ -64,6 +64,9 @@ export default function RadioPage() {
   // Before the records are known, a click could publish a Like that exists.
   const likesPending = likesLoading || (!likesLoaded && !likesLoadError);
   const [likeError, setLikeError] = useState<string | null>(null);
+  // The Like waits for the account, and for that account's earlier Likes.
+  const [pendingLikeId, setPendingLikeId] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -93,23 +96,39 @@ export default function RadioPage() {
     }
   }, [timeline.dataError, timeline.dataLoaded, timeline.scheduleEvents.length]);
 
-  const handleLike = async () => {
-    if (!currentTrackId) {
-      return;
-    }
-
-    if (auth.status !== 'authenticated') {
-      setLikeError('Connect your Qortal account to Like tracks.');
-      return;
-    }
-
+  const submitLike = async (trackId: string) => {
     try {
       setLikeError(null);
-      await toggleLike(currentTrackId);
+      await toggleLike(trackId);
     } catch (error) {
       setLikeError(error instanceof Error ? error.message : 'Failed to update Like.');
     }
   };
+
+  const handleLike = () => {
+    if (!currentTrackId) return;
+    if (auth.status === 'authenticated') {
+      void submitLike(currentTrackId);
+      return;
+    }
+
+    setLikeError(null);
+    setPendingLikeId(currentTrackId);
+    if (auth.status !== 'loading') connect();
+  };
+
+  useEffect(() => {
+    if (!pendingLikeId || auth.status === 'loading') return;
+    setPendingLikeId(null);
+    if (auth.status !== 'authenticated') {
+      setLikeError('Connect your Qortal account to Like tracks.');
+    } else if (!isLiked(pendingLikeId)) {
+      // Already liked earlier: a toggle would take that Like back.
+      void submitLike(pendingLikeId);
+    }
+    // Runs once per answer from Hub.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.status, pendingLikeId]);
 
   return (
     <PageShell title={displayStation?.name ?? 'NodeFM Radio'}>
@@ -156,22 +175,13 @@ export default function RadioPage() {
                 <div className="now-playing__actions">
                   {currentTrack && (
                     <button
-                      className="button button--secondary"
-                      type="button"
-                      onClick={() => setDetailTrack(currentTrack)}
-                    >
-                      Track Details
-                    </button>
-                  )}
-                  {currentTrack && (
-                    <button
                       className={`button ${
                         isLiked(currentTrack.trackId) ? 'button--liked' : 'button--like'
                       }`}
                       type="button"
                       onClick={handleLike}
                       aria-pressed={isLiked(currentTrack.trackId)}
-                      disabled={likesPending}
+                      disabled={likesPending || pendingLikeId !== null}
                     >
                       <span className="now-playing__like-icon" aria-hidden="true">
                         {isLiked(currentTrack.trackId) ? '♥' : '♡'}
@@ -182,39 +192,64 @@ export default function RadioPage() {
                       </span>
                     </button>
                   )}
-                  {station && (
-                    <button
-                      className="button button--secondary"
-                      type="button"
-                      onClick={() => setMessageOpen(true)}
-                      title={
-                        station.messagingEnabled ? undefined : 'Station messaging is disabled.'
-                      }
-                    >
-                      Message Owner
-                    </button>
-                  )}
-                  {station && (
-                    <button
-                      className="button button--secondary"
-                      type="button"
-                      onClick={() => setTipOpen(true)}
-                      title={
-                        station.tipsEnabled ? undefined : 'Station tips/donations are disabled.'
-                      }
-                    >
-                      Tip Station
-                    </button>
-                  )}
-                  {station && (
-                    <button
-                      className="button button--secondary"
-                      type="button"
-                      onClick={() => setShareOpen(true)}
-                    >
-                      Share
-                    </button>
-                  )}
+                  <button
+                    className="button button--secondary now-playing__more"
+                    type="button"
+                    aria-expanded={moreOpen}
+                    aria-controls="now-playing-more"
+                    onClick={() => setMoreOpen((open) => !open)}
+                  >
+                    {moreOpen ? 'Less' : 'More'}
+                  </button>
+                  <div
+                    id="now-playing-more"
+                    className={`now-playing__more-actions${
+                      moreOpen ? ' now-playing__more-actions--open' : ''
+                    }`}
+                  >
+                    {currentTrack && (
+                      <button
+                        className="button button--secondary"
+                        type="button"
+                        onClick={() => setDetailTrack(currentTrack)}
+                      >
+                        Track Details
+                      </button>
+                    )}
+                    {station && (
+                      <button
+                        className="button button--secondary"
+                        type="button"
+                        onClick={() => setMessageOpen(true)}
+                        title={
+                          station.messagingEnabled ? undefined : 'Station messaging is disabled.'
+                        }
+                      >
+                        Message Owner
+                      </button>
+                    )}
+                    {station && (
+                      <button
+                        className="button button--secondary"
+                        type="button"
+                        onClick={() => setTipOpen(true)}
+                        title={
+                          station.tipsEnabled ? undefined : 'Station tips/donations are disabled.'
+                        }
+                      >
+                        Tip Station
+                      </button>
+                    )}
+                    {station && (
+                      <button
+                        className="button button--secondary"
+                        type="button"
+                        onClick={() => setShareOpen(true)}
+                      >
+                        Share
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
               {currentTrack && (likeError || likesLoadError || likesIncomplete) ? (

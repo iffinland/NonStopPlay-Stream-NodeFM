@@ -6,10 +6,10 @@
  * Uses Qortium-compatible BrowserRouter with _qdnBase.
  * ============================================================ */
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { getRouterBasename } from '../qortium/bridge';
-import { useAuth } from './providers/authContext';
+import { useAccountRequest, useAuth } from './providers/authContext';
 import { useStation } from '../features/station';
 import { Layout } from './Layout';
 import { AdminLayout } from './AdminLayout';
@@ -51,8 +51,12 @@ function PageLoader() {
 function AdminGuard({ children }: { children: React.ReactNode }) {
   const { auth } = useAuth();
   const { isOwner, canManage, ownerLookupLoading } = useStation();
+  // An admin address can be opened directly, before anyone asked for the account.
+  useAccountRequest();
+  const [asked, setAsked] = useState(false);
+  useLayoutEffect(() => setAsked(true), []);
 
-  if (auth.status === 'loading' || ownerLookupLoading) {
+  if (!asked || auth.status === 'loading' || ownerLookupLoading) {
     return <LoadingState message="Checking authorization…" />;
   }
 

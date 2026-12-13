@@ -13,6 +13,7 @@ import {
   TitleInput,
   isValidReleaseDateValue,
 } from '../../metadata-intelligence';
+import { isLargeAudio, LARGE_AUDIO_WARNING } from '../services/largeAudio';
 import { readCoverFile } from '../services/coverService';
 import { publishUploadTrackBundle } from '../services/uploadService';
 import { resolvePublishAudioDuration } from '../../../utils/localAudioDuration';
@@ -306,6 +307,11 @@ export function UploadFlow({
               <br />
               <strong>Duration:</strong> Checked locally before upload
             </div>
+            {state.audioSource &&
+              !state.audioSource.canceled &&
+              isLargeAudio(state.audioSource.size) && (
+                <p className="upload-flow__warning">{LARGE_AUDIO_WARNING}</p>
+              )}
 
             <label className="form-field">
               Title

@@ -7,6 +7,7 @@ import { createStation } from '../features/station/services/stationService';
 import { refreshAuth } from '../qortium/auth';
 const account = vi.hoisted(() => ({ address: 'Q-sender' }));
 vi.mock('../app/providers/authContext', () => ({
+  useAccountRequest: vi.fn(),
   useAuth: () => ({ auth: { status: 'authenticated', address: account.address } }),
 }));
 const station = createStation({

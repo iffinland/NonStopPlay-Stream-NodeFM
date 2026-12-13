@@ -10,7 +10,8 @@ import { Spinner } from '../../../components/Spinner';
 import { useEffect, useState } from 'react';
 import { useSocialAction } from '../../../hooks/useSocialAction';
 import { Modal } from '../../../components/Modal';
-import { useAuth } from '../../../app/providers/authContext';
+import { ConnectAccount } from '../../../components/ConnectAccount';
+import { useAccountRequest, useAuth } from '../../../app/providers/authContext';
 import type { Station } from '../../../types/domain';
 import { sendStationMessage } from '../services/messagingService';
 
@@ -29,6 +30,7 @@ function shortAddress(address: string): string {
 
 export function MessageOwnerModal({ station, onClose }: Props) {
   const { auth } = useAuth();
+  useAccountRequest(station.messagingEnabled);
   const userAddress = auth.status === 'authenticated' ? auth.address : null;
   const [message, setMessage] = useState('');
   const { sending, error, uncertain, run } = useSocialAction(userAddress, onClose);
@@ -55,11 +57,11 @@ export function MessageOwnerModal({ station, onClose }: Props) {
         To: <strong>{recipientLabel}</strong>
       </p>
 
-      {!userAddress && (
-        <p className="form-error">Connect a Qortal account in Hub to send a message.</p>
+      {!userAddress && station.messagingEnabled && (
+        <ConnectAccount message="Connect your Qortal account to send a message." />
       )}
 
-      {userAddress && !station.messagingEnabled && (
+      {!station.messagingEnabled && (
         <p className="form-error">Station messaging is currently disabled by the owner.</p>
       )}
 

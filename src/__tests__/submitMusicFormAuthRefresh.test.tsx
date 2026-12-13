@@ -25,6 +25,7 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock('../app/providers/authContext', () => ({
+  useAccountRequest: vi.fn(),
   useAuth: () => ({ auth: harness.auth }),
 }));
 
@@ -223,7 +224,7 @@ describe('submit music form across auth refreshes', () => {
     harness.auth = unauthenticated;
     view.rerender(<SubmitMusicForm />);
 
-    expect(screen.getByText('Sign in to submit music')).toBeTruthy();
+    expect(screen.getByText('Connect your Qortal account to submit music.')).toBeTruthy();
 
     harness.auth = sameAccountUnlocked;
     view.rerender(<SubmitMusicForm />);

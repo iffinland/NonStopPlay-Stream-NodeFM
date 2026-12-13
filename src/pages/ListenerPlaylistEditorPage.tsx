@@ -19,7 +19,8 @@ import {
   PublicationProgress,
   type PublicationProgressState,
 } from '../components/PublicationProgress';
-import { useAuth } from '../app/providers/authContext';
+import { ConnectAccount } from '../components/ConnectAccount';
+import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useStableAccountIdentity } from '../hooks/useStableAccountIdentity';
 import { useStation } from '../features/station';
 import { useLibrary } from '../hooks/useLibrary';
@@ -49,6 +50,7 @@ export default function ListenerPlaylistEditorPage() {
   const { playlistId = 'new' } = useParams<{ playlistId: string }>();
   const navigate = useNavigate();
   const { auth } = useAuth();
+  useAccountRequest();
   const { publisherName: stationPublisherName, station } = useStation();
   const { tracks: libraryTracks, loading: libraryLoading } = useLibrary();
   const trackFiltering = useTrackFiltering(libraryTracks);
@@ -438,6 +440,14 @@ export default function ListenerPlaylistEditorPage() {
     return (
       <PageShell title="Listener Playlist Editor">
         <LoadingState message="Loading playlist editor…" />
+      </PageShell>
+    );
+  }
+
+  if (!identity) {
+    return (
+      <PageShell title="Listener Playlist Editor">
+        <ConnectAccount message="Connect your Qortal account to edit your playlists." />
       </PageShell>
     );
   }

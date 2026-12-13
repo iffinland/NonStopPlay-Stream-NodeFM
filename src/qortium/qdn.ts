@@ -15,6 +15,10 @@ export type QdnSearchParams = {
   service?: string;
   name?: string;
   query?: string;
+  /** Part of the identifier; with `prefix`, its beginning. */
+  identifier?: string;
+  /** Newest first. */
+  reverse?: boolean;
   mode?: 'ALL' | 'LATEST';
   limit?: number;
   includeMetadata?: boolean;
@@ -62,6 +66,8 @@ export async function searchQdnResources(params: QdnSearchParams): Promise<QdnRe
     payload.exactMatchNames = params.exactMatchNames ?? true;
   }
   if (params.query) payload.query = params.query;
+  if (params.identifier) payload.identifier = params.identifier;
+  if (params.reverse) payload.reverse = true;
   if (params.includeMetadata) payload.includeMetadata = true;
   if (params.includeStatus) payload.includeStatus = true;
   if (params.prefix) payload.prefix = true;

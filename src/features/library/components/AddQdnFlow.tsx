@@ -15,10 +15,13 @@ import {
   type PublicationProgressState,
 } from '../../../components/PublicationProgress';
 import {
-  searchQdnResources,
-  getQdnResourceUrl,
-  ensureQdnResourceReady,
-} from '../../../qortium/qdn';
+  AUDIO_SEARCH_SOURCES,
+  searchQdnAudio,
+  type AudioSearchSourceId,
+} from '../services/qdnAudioSearch';
+import { isLargeAudio, LARGE_AUDIO_WARNING } from '../services/largeAudio';
+import { PaginationControls, paginateItems, usePagination } from '../../pagination';
+import { getQdnResourceUrl, ensureQdnResourceReady } from '../../../qortium/qdn';
 import { useStationIdentity } from '../../station';
 import { TaxonomyInput, useTaxonomy, getCanonicalTaxonomyValues } from '../../taxonomy';
 import {
@@ -42,6 +45,8 @@ type State = {
   step: Step;
   searchQuery: string;
   results: QdnResourceInfo[];
+  searched: boolean;
+  truncated: boolean;
   searching: boolean;
   searchError: string | null;
   selected: QdnResourceInfo | null;
@@ -78,6 +83,8 @@ export function AddQdnFlow({
     step: 'search',
     searchQuery: '',
     results: [],
+    searched: false,
+    truncated: false,
     searching: false,
     searchError: null,
     selected: null,
@@ -97,29 +104,32 @@ export function AddQdnFlow({
     error: null,
   });
 
+  const [source, setSource] = useState<AudioSearchSourceId>('all');
+  const pagination = usePagination(state.results.length);
+  const { setPageIndex } = pagination;
+  const searchRequest = useRef(0);
+
   const handleSearch = useCallback(async () => {
     if (!state.searchQuery.trim()) return;
+    const request = ++searchRequest.current;
+    setPageIndex(0);
 
-    setState((s) => ({ ...s, searching: true, searchError: null, results: [] }));
+    setState((s) => ({ ...s, searching: true, searched: false, searchError: null, results: [] }));
 
     try {
-      const results = await searchQdnResources({
-        service: 'AUDIO',
-        query: state.searchQuery.trim(),
-        limit: 20,
-        includeMetadata: true,
-        includeStatus: true,
-      });
+      const { resources, truncated } = await searchQdnAudio(state.searchQuery, source);
+      if (request !== searchRequest.current) return;
 
-      setState((s) => ({ ...s, results, searching: false }));
+      setState((s) => ({ ...s, results: resources, truncated, searched: true, searching: false }));
     } catch (error) {
+      if (request !== searchRequest.current) return;
       setState((s) => ({
         ...s,
         searching: false,
         searchError: error instanceof Error ? error.message : 'Search failed.',
       }));
     }
-  }, [state.searchQuery]);
+  }, [state.searchQuery, source, setPageIndex]);
 
   const handleSelect = useCallback(async (resource: QdnResourceInfo) => {
     durationRequest.current?.abort();
@@ -349,6 +359,17 @@ export function AddQdnFlow({
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 placeholder="Search QDN audio…"
               />
+              <select
+                aria-label="Search in"
+                value={source}
+                onChange={(event) => setSource(event.target.value as AudioSearchSourceId)}
+              >
+                {AUDIO_SEARCH_SOURCES.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
               <button
                 className="button button--primary"
                 type="button"
@@ -371,39 +392,58 @@ export function AddQdnFlow({
 
             {!state.searching && state.results.length > 0 && (
               <div className="add-qdn__results">
-                {state.results.map((r) => (
-                  <button
-                    type="button"
-                    key={`${r.service}-${r.name}-${r.identifier ?? 'default'}`}
-                    className="add-qdn__result-item"
-                    onClick={() => handleSelect(r)}
-                  >
-                    <div className="add-qdn__result-info">
-                      <strong>{r.metadata?.title ?? r.name}</strong>
-                      {r.metadata?.description && (
-                        <span className="add-qdn__result-desc">{r.metadata.description}</span>
-                      )}
-                      <span className="add-qdn__result-service">
-                        {r.service} · Publisher: {r.name} · ID: {r.identifier || 'default'}
-                      </span>
-                      {qdnAudioDetails(r).artist && (
-                        <span>Artist: {qdnAudioDetails(r).artist}</span>
-                      )}
-                      {qdnAudioDetails(r).album && <span>Album: {qdnAudioDetails(r).album}</span>}
-                      {r.metadata?.tags?.length ? (
-                        <span>Tags: {r.metadata.tags.join(', ')}</span>
-                      ) : null}
-                      {r.metadata?.category && <span>Category: {r.metadata.category}</span>}
-                      {r.size != null && <span>Size: {(r.size / 1024 / 1024).toFixed(2)} MiB</span>}
-                      {r.status?.status && <span>Status: {r.status.status}</span>}
-                    </div>
-                  </button>
-                ))}
+                {state.truncated && (
+                  <p className="form-hint">
+                    Many songs match. Add another word, such as the artist, to narrow the search.
+                  </p>
+                )}
+                {paginateItems(state.results, pagination.pageIndex, pagination.pageSize).map(
+                  (r) => (
+                    <button
+                      type="button"
+                      key={`${r.service}-${r.name}-${r.identifier ?? 'default'}`}
+                      className="add-qdn__result-item"
+                      onClick={() => handleSelect(r)}
+                    >
+                      <div className="add-qdn__result-info">
+                        <strong>{r.metadata?.title ?? r.name}</strong>
+                        {r.metadata?.description && (
+                          <span className="add-qdn__result-desc">{r.metadata.description}</span>
+                        )}
+                        <span className="add-qdn__result-service">
+                          {r.service} · Publisher: {r.name} · ID: {r.identifier || 'default'}
+                        </span>
+                        {qdnAudioDetails(r).artist && (
+                          <span>Artist: {qdnAudioDetails(r).artist}</span>
+                        )}
+                        {qdnAudioDetails(r).album && <span>Album: {qdnAudioDetails(r).album}</span>}
+                        {r.metadata?.tags?.length ? (
+                          <span>Tags: {r.metadata.tags.join(', ')}</span>
+                        ) : null}
+                        {r.metadata?.category && <span>Category: {r.metadata.category}</span>}
+                        {r.size != null && (
+                          <span>Size: {(r.size / 1024 / 1024).toFixed(2)} MiB</span>
+                        )}
+                      </div>
+                    </button>
+                  ),
+                )}
+                <PaginationControls
+                  totalItems={state.results.length}
+                  pageIndex={pagination.pageIndex}
+                  pageSize={pagination.pageSize}
+                  onPageChange={pagination.setPageIndex}
+                  onPageSizeChange={pagination.setPageSize}
+                />
               </div>
             )}
 
             {!state.searching && state.results.length === 0 && !state.searchError && (
-              <p className="add-qdn__empty">Enter a search query to find QDN audio resources.</p>
+              <p className="add-qdn__empty">
+                {state.searched
+                  ? 'No audio found. Try fewer words or search all of QDN.'
+                  : 'Enter a title, an artist or both.'}
+              </p>
             )}
           </div>
         )}
@@ -453,6 +493,9 @@ export function AddQdnFlow({
               </p>
             </div>
 
+            {isLargeAudio(state.selected.size) && (
+              <p className="form-hint">{LARGE_AUDIO_WARNING}</p>
+            )}
             {state.error && <p className="form-error">{state.error}</p>}
             <label className="form-field">
               Duration (m:ss or h:mm:ss)

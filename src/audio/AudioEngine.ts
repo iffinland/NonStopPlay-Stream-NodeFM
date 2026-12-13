@@ -25,6 +25,7 @@ import {
   setPlaylistQueueLoop,
   setPlaylistQueueShuffle,
 } from './playlistQueue';
+import { readStoredVolume, storeVolume } from './storedVolume';
 
 type PlayerListener = (state: PlayerState) => void;
 
@@ -53,7 +54,7 @@ export class AudioEngine {
       playbackState: 'idle',
       currentTrack: null,
       currentOffsetSec: 0,
-      volume: DEFAULT_VOLUME,
+      volume: readStoredVolume() ?? DEFAULT_VOLUME,
       muted: false,
       error: null,
       playlistQueue: null,
@@ -376,6 +377,7 @@ export class AudioEngine {
     if (this.audio) {
       this.audio.volume = this.state.muted ? 0 : clamped;
     }
+    storeVolume(clamped);
     this.notify();
   }
 

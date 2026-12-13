@@ -28,6 +28,7 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock('../app/providers/authContext', () => ({
+  useAccountRequest: vi.fn(),
   useAuth: () => ({
     auth: harness.auth,
     ownerName: harness.auth.status === 'authenticated' ? (harness.auth.name ?? null) : null,

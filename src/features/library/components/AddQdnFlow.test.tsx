@@ -69,7 +69,7 @@ async function select() {
   expect(result.textContent).toContain('Album: Mix');
   expect(result.textContent).toContain('Tags: dance');
   expect(searchQdnResources).toHaveBeenCalledWith(
-    expect.objectContaining({ service: 'AUDIO', includeMetadata: true, includeStatus: true }),
+    expect.objectContaining({ service: 'AUDIO', query: 'Ameno', includeMetadata: true }),
   );
   fireEvent.click(result);
 }

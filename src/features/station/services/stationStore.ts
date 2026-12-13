@@ -90,6 +90,50 @@ export function getStationLoadAction(preferredName: string | null): StationLoadA
 
 // ── QDN load/publish ───────────────────────────────────────────────
 
+/** Read and verify the published station; null only when none is published. */
+export async function readStationConfig(publisher: string): Promise<Station | null> {
+  const ref = {
+    service: STATION_QDN_SERVICE,
+    name: publisher,
+    identifier: STATION_QDN_IDENTIFIER,
+  };
+  // Independent of the config read; verified below before it is used.
+  const ownerLookup = resolveNameWalletAddress(publisher);
+  ownerLookup?.catch(() => undefined);
+  // A Qortal node can report NOT_PUBLISHED before a missing download fails
+  // with a generic "data unavailable". Only this explicit status is absence.
+  const status = await getQdnResourceStatus(ref).catch(() => null);
+  if (status?.status === 'NOT_PUBLISHED') return null;
+
+  let payload: unknown;
+  try {
+    payload = await fetchQdnResourceData(ref);
+  } catch (error) {
+    // Only absence of the config is a normal bootstrap. Name-ownership errors
+    // after a config was found must never become a fresh, claimable station.
+    if (isConfirmedQdnNotFoundError(error)) return null;
+    throw error;
+  }
+  const parsed = deserializeStationFromQdn(payload);
+  if (!parsed) throw new Error('Invalid NodeFM station configuration payload.');
+  if (parsed.publisherName !== publisher) {
+    throw new Error('Station configuration publisher does not match this Qortal app.');
+  }
+  const owner = await ownerLookup;
+  if (!owner || owner !== parsed.ownerAddress) {
+    throw new Error('Station owner does not match the registered Qortal publisher.');
+  }
+  return parsed;
+}
+
+/** Use a verified newer station found while the app was open. */
+export function adoptStationConfig(next: Station): void {
+  if (!station || stationPublisherName !== next.publisherName) return;
+  if (next.updatedAt <= station.updatedAt) return;
+  station = next;
+  notify();
+}
+
 export async function loadStationConfig(preferredName: string | null = null): Promise<void> {
   const publisher = preferredName?.trim() || getCanonicalNodeFmAppIdentity().name;
   const targetKey = stationLoadKeyFor(publisher);
@@ -104,46 +148,7 @@ export async function loadStationConfig(preferredName: string | null = null): Pr
   stationError = null;
   notify();
   try {
-    let parsed: Station | null = null;
-    try {
-      const ref = {
-        service: STATION_QDN_SERVICE,
-        name: publisher,
-        identifier: STATION_QDN_IDENTIFIER,
-      };
-      // Independent of the config read; verified below before it is used.
-      const ownerLookup = resolveNameWalletAddress(publisher);
-      ownerLookup?.catch(() => undefined);
-      // A Qortal node can report NOT_PUBLISHED before a missing download fails
-      // with a generic "data unavailable". Only this explicit status is absence.
-      const status = await getQdnResourceStatus(ref).catch(() => null);
-      if (status?.status === 'NOT_PUBLISHED') {
-        if (epoch === stationEpoch) {
-          stationPublisherName = publisher;
-          stationLoaded = true;
-        }
-        return;
-      }
-      const payload = await fetchQdnResourceData({
-        service: STATION_QDN_SERVICE,
-        name: publisher,
-        identifier: STATION_QDN_IDENTIFIER,
-      });
-      parsed = deserializeStationFromQdn(payload);
-      if (!parsed) throw new Error('Invalid NodeFM station configuration payload.');
-      if (parsed.publisherName !== publisher) {
-        throw new Error('Station configuration publisher does not match this Qortal app.');
-      }
-      const owner = await ownerLookup;
-      if (!owner || owner !== parsed.ownerAddress) {
-        throw new Error('Station owner does not match the registered Qortal publisher.');
-      }
-    } catch (error) {
-      if (!isConfirmedQdnNotFoundError(error)) throw error;
-      // Only absence of the config is a normal bootstrap. Name-ownership errors
-      // after a config was found must never become a fresh, claimable station.
-      if (parsed) throw error;
-    }
+    const parsed = await readStationConfig(publisher);
     if (epoch !== stationEpoch) return;
     station = parsed;
     stationPublisherName = publisher;

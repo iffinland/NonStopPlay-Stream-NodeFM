@@ -8,6 +8,7 @@ import ListenerPlaylistEditorPage from '../pages/ListenerPlaylistEditorPage';
 import type { ListenerPlaylistDraft } from '../features/listener-playlists/services/listenerPlaylistService';
 
 vi.mock('../app/providers/authContext', () => ({
+  useAccountRequest: vi.fn(),
   useAuth: vi.fn(),
 }));
 

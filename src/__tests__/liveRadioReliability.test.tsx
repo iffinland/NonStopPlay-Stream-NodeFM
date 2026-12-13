@@ -261,6 +261,27 @@ describe('live radio reliability', () => {
     expect(resolveTrackPlayback).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps playing without a reload when only the schedule around the track changed (U-01)', async () => {
+    const view = render(app());
+    await flush();
+    act(() => FakeAudio.last.emit('playing'));
+    expect(resolveTrackPlayback).toHaveBeenCalledTimes(1);
+
+    const changed = timelineNow();
+    timeline = {
+      ...changed,
+      liveState: { ...changed.liveState!, nextTransitionUtcMs: START + 120_000 },
+      playbackCandidates: [
+        ...candidates,
+        { ...candidates[0], trackId: 'next-1', metadata: others[0], trackIndex: 1 },
+      ],
+    };
+    view.rerender(app());
+    await flush();
+    expect(resolveTrackPlayback).toHaveBeenCalledTimes(1);
+    expect(FakeAudio.last.paused).toBe(false);
+  });
+
   it('exposes download progress and clears it when the track is loaded (U-03)', async () => {
     let finish!: (value: { audioUrl: string }) => void;
     let report!: ResolveOptions['onProgress'];

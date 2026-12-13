@@ -14,7 +14,8 @@ import { useParams } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
-import { useAuth } from '../app/providers/authContext';
+import { ConnectAccount } from '../components/ConnectAccount';
+import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useStation } from '../features/station';
 import { useLiveRadioControls } from '../features/radio/player';
 import { isPlaybackActive, usePlayerStateSelector, type PlayerState } from '../audio';
@@ -35,7 +36,10 @@ const selectError = (state: PlayerState) => state.error;
 
 export default function ListenerPlaylistDetailPage() {
   const { playlistId } = useParams<{ playlistId: string }>();
-  const { ownerName } = useAuth();
+  const { auth, ownerName } = useAuth();
+  const accountPending = auth.status === 'loading';
+  const signedIn = auth.status === 'authenticated';
+  useAccountRequest();
   const { publisherName: stationPublisherName, loading: stationLoading } = useStation();
   const { playPlaylist, togglePlayPause, playNext, playPrevious } = useLiveRadioControls();
   // Only the fields this page shows; progress ticks do not re-render it (B-06).
@@ -70,7 +74,7 @@ export default function ListenerPlaylistDetailPage() {
   }, []);
 
   useEffect(() => {
-    if (stationLoading) return;
+    if (stationLoading || accountPending || !signedIn) return;
 
     if (!ownerName || !stationPublisherName || !playlistId) {
       setLoading(false);
@@ -79,7 +83,7 @@ export default function ListenerPlaylistDetailPage() {
     }
 
     load(ownerName, stationPublisherName, playlistId);
-  }, [load, ownerName, playlistId, stationLoading, stationPublisherName]);
+  }, [load, ownerName, playlistId, accountPending, signedIn, stationLoading, stationPublisherName]);
 
   // A newer request, or leaving the page, cancels the one that is waiting.
   const startRequestRef = useRef(0);
@@ -122,6 +126,14 @@ export default function ListenerPlaylistDetailPage() {
   const readyTracks = readyDetail?.tracks ?? [];
   const pagination = usePagination(readyTracks.length);
   const pageTracks = paginateItems(readyTracks, pagination.pageIndex, pagination.pageSize);
+
+  if (!accountPending && !signedIn) {
+    return (
+      <PageShell title="Listener Playlist">
+        <ConnectAccount message="Connect your Qortal account to play your playlists." />
+      </PageShell>
+    );
+  }
 
   if (loading || (stationLoading && !result && !error)) {
     return (

@@ -6,7 +6,7 @@
  * single-component-export rule.
  * ============================================================ */
 
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useLayoutEffect } from 'react';
 import type { AuthState } from '../../qortium/auth';
 
 export type AuthContextValue = {
@@ -18,16 +18,31 @@ export type AuthContextValue = {
    * from the Station config instead.
    */
   ownerName: string | null;
+  /** Ask Hub for the account (again). For a button the person pressed. */
   refresh: () => void;
+  /** Ask at most once per visit. For a page or form that needs the account. */
+  requestAccount?: () => void;
   disconnect?: () => void;
 };
 
 export const AuthContext = createContext<AuthContextValue>({
-  auth: { status: 'loading' },
+  auth: { status: 'unauthenticated' },
   ownerName: null,
   refresh: () => {},
 });
 
 export function useAuth(): AuthContextValue {
   return useContext(AuthContext);
+}
+
+/**
+ * Ask for the account when this component opens. Someone who declined or
+ * signed out is not asked again; show them a Connect button instead.
+ */
+export function useAccountRequest(needed = true): void {
+  const { requestAccount } = useAuth();
+  // Before paint, so the page does not flash its signed-out state.
+  useLayoutEffect(() => {
+    if (needed) requestAccount?.();
+  }, [needed, requestAccount]);
 }

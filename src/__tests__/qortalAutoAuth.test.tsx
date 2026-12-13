@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, act } from '@testing-library/react';
 import { AuthProvider } from '../app/providers/AuthProvider';
-import { useAuth } from '../app/providers/authContext';
+import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { resolveAuth, type AuthState } from '../qortium/auth';
 
 vi.mock('../qortium/auth', async (original) => ({
@@ -23,6 +23,12 @@ function Account() {
   );
 }
 
+/** A page that needs the account, such as My Playlists. */
+function AccountPage() {
+  useAccountRequest();
+  return <Account />;
+}
+
 beforeEach(() => vi.mocked(resolveAuth).mockReset());
 afterEach(() => {
   cleanup();
@@ -30,11 +36,37 @@ afterEach(() => {
 });
 
 describe('Hub-controlled automatic authentication', () => {
-  it('resolves the current Hub account on startup and again after a real reopen', async () => {
+  it('asks nothing on opening; listening needs no account', async () => {
+    render(
+      <AuthProvider>
+        <Account />
+      </AuthProvider>,
+    );
+    fireEvent(window, new Event('focus'));
+    await act(async () => undefined);
+    expect(screen.getByRole('status').textContent).toBe('unauthenticated');
+    expect(resolveAuth).not.toHaveBeenCalled();
+  });
+
+  it('does not ask again on the next page after a refusal', async () => {
+    vi.mocked(resolveAuth).mockResolvedValue({ status: 'error', message: 'Declined' });
+    const page = (key: string) => (
+      <AuthProvider>
+        <AccountPage key={key} />
+      </AuthProvider>
+    );
+    const view = render(page('first'));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('error'));
+    view.rerender(page('second'));
+    await act(async () => undefined);
+    expect(resolveAuth).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the Hub account only when a page needs it, and again after a real reopen', async () => {
     vi.mocked(resolveAuth).mockResolvedValue({ status: 'authenticated', address: 'Q-one' });
     const view = render(
       <AuthProvider>
-        <Account />
+        <AccountPage />
       </AuthProvider>,
     );
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Q-one'));
@@ -43,7 +75,7 @@ describe('Hub-controlled automatic authentication', () => {
     vi.mocked(resolveAuth).mockResolvedValue({ status: 'authenticated', address: 'Q-two' });
     render(
       <AuthProvider>
-        <Account />
+        <AccountPage />
       </AuthProvider>,
     );
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Q-two'));
@@ -60,7 +92,7 @@ describe('Hub-controlled automatic authentication', () => {
     render(
       <StrictMode>
         <AuthProvider>
-          <Account />
+          <AccountPage />
         </AuthProvider>
       </StrictMode>,
     );
@@ -78,7 +110,7 @@ describe('Hub-controlled automatic authentication', () => {
     );
     render(
       <AuthProvider>
-        <Account />
+        <AccountPage />
       </AuthProvider>,
     );
     const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
@@ -98,7 +130,7 @@ describe('Hub-controlled automatic authentication', () => {
     vi.mocked(resolveAuth).mockResolvedValue({ status: 'error', message: 'Declined' });
     render(
       <AuthProvider>
-        <Account />
+        <AccountPage />
       </AuthProvider>,
     );
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('error'));
@@ -122,7 +154,7 @@ describe('Hub-controlled automatic authentication', () => {
     );
     render(
       <AuthProvider>
-        <Account />
+        <AccountPage />
       </AuthProvider>,
     );
     fireEvent.click(screen.getByText('Disconnect'));
@@ -134,7 +166,7 @@ describe('Hub-controlled automatic authentication', () => {
     vi.mocked(resolveAuth).mockResolvedValue({ status: 'unauthenticated' });
     render(
       <AuthProvider>
-        <Account />
+        <AccountPage />
       </AuthProvider>,
     );
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('unauthenticated'));

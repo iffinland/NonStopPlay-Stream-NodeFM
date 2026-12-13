@@ -20,6 +20,8 @@ import { createPlaylistVersion } from '../features/playlists/services/playlistSe
 import { getPlaylistVersionQdnIdentifier } from '../features/playlists/services/playlistService';
 import { getTrackQdnIdentifier } from '../features/tracks/services/trackService';
 import {
+  applyTimelineUpdate,
+  checkForTimelineUpdate,
   getRadioTimelineData,
   getRadioTimelineDataError,
   getRadioTimelineDataLoaded,
@@ -394,6 +396,97 @@ describe('radio timeline data resilience (A-01)', () => {
     expect(liveAt(NOW)).toMatchObject({ status: 'error', code: 'playlist-version-unavailable' });
     // After the program ends, default rotation resumes from the same data.
     expect(liveAt(Date.parse('2026-03-10T13:30:00.000Z')).status).toBe('ready');
+  });
+
+  describe('a changed program while the app stays open (U-01)', () => {
+    const tonight = playlistEvent(
+      'tonight',
+      '2026-03-10T20:00:00.000Z',
+      '2026-03-10T21:00:00.000Z',
+      'version-1',
+    );
+    const running = playlistEvent(
+      'running',
+      '2026-03-10T11:50:00.000Z',
+      '2026-03-10T13:00:00.000Z',
+      'version-1',
+    );
+    const sameStation = async () => station;
+
+    async function loadThenPublish(events: ScheduleEvent[]) {
+      mockSchedule([]);
+      mockFetch(events, { 'version-1': makeVersion() });
+      await loadRadioTimelineData(station, 'Owner');
+      mockSchedule(events);
+      mockedFetch.mockClear();
+    }
+
+    it('adopts a later program at once, reading only the new record', async () => {
+      await loadThenPublish([tonight]);
+      await checkForTimelineUpdate(sameStation);
+      expect(mockedFetch).toHaveBeenCalledTimes(1);
+      expect(getRadioTimelineData()?.scheduleEvents).toEqual([]);
+
+      expect(applyTimelineUpdate(NOW)).not.toBeNull();
+      expect(getRadioTimelineData()?.scheduleEvents.map((event) => event.eventId)).toEqual([
+        'tonight',
+      ]);
+      expect(applyTimelineUpdate(NOW)).toBeNull();
+    });
+
+    it('lets the current track finish before joining a program that already runs', async () => {
+      const midTrack = NOW + 20_000;
+      setNowUtcMsProviderForTests(() => midTrack);
+      await loadThenPublish([running]);
+      const before = liveAt(midTrack);
+      if (before.status !== 'ready') throw new Error('not ready');
+      await checkForTimelineUpdate(sameStation);
+
+      expect(applyTimelineUpdate(midTrack)).toBeNull();
+      expect(liveAt(midTrack)).toMatchObject({ live: { mode: 'default-rotation' } });
+
+      const boundary = before.live.trackEndUtcMs - 1_000;
+      expect(applyTimelineUpdate(boundary)).not.toBeNull();
+      expect(liveAt(boundary)).toMatchObject({ live: { mode: 'scheduled' } });
+    });
+
+    it('keeps the working program when the node cannot answer', async () => {
+      await loadThenPublish([tonight]);
+      const data = getRadioTimelineData();
+      mockedSearch.mockRejectedValue(new Error('Node offline'));
+      await checkForTimelineUpdate(sameStation);
+      await checkForTimelineUpdate(async () => Promise.reject(new Error('Node offline')));
+      expect(applyTimelineUpdate(NOW)).toBeNull();
+      expect(getRadioTimelineData()).toBe(data);
+    });
+
+    it('takes a newer station document and ignores an older one', async () => {
+      await loadThenPublish([]);
+      await checkForTimelineUpdate(async () => ({
+        ...station,
+        name: 'Old name',
+        updatedAt: '2025-01-01T00:00:00.000Z',
+      }));
+      expect(applyTimelineUpdate(NOW)).toBeNull();
+
+      await checkForTimelineUpdate(async () => ({
+        ...station,
+        name: 'New name',
+        updatedAt: '2026-03-10T11:00:00.000Z',
+      }));
+      expect(applyTimelineUpdate(NOW)?.station.name).toBe('New name');
+    });
+
+    it('does not adopt a new default playlist that cannot be read yet', async () => {
+      await loadThenPublish([]);
+      await checkForTimelineUpdate(async () => ({
+        ...station,
+        defaultRotationPlaylistVersionId: 'version-2',
+        updatedAt: '2026-03-10T11:00:00.000Z',
+      }));
+      expect(applyTimelineUpdate(NOW)).toBeNull();
+      expect(liveAt(NOW).status).toBe('ready');
+    });
   });
 
   it('skips a past schedule record confirmed NOT_FOUND', async () => {

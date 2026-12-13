@@ -901,6 +901,23 @@ select {
   margin-top: 0.75rem;
 }
 
+/* Wide screens show every action; phones put all but Like behind "More". */
+.now-playing__more {
+  display: none;
+}
+
+.now-playing__more-actions {
+  display: contents;
+}
+
+.connect-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+
 .now-playing__action-errors {
   display: flex;
   flex-direction: column;
@@ -2484,12 +2501,22 @@ select {
 
 .add-qdn__search-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
 
+.add-qdn__search-bar select {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: #101a29;
+  color: #e6e6e6;
+  font-size: 0.9rem;
+}
+
 .add-qdn__search-bar input {
-  flex: 1;
+  flex: 1 1 12rem;
   padding: 0.5rem 0.65rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
@@ -3978,13 +4005,44 @@ select {
     padding: 1.1rem;
   }
 
+  .radio-page__now-playing {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+
   .now-playing__cover {
-    width: 140px;
-    height: 140px;
+    width: 92px;
+    height: 92px;
+  }
+
+  .now-playing__info {
+    flex: 1;
+    gap: 0.4rem;
+  }
+
+  .now-playing__title {
+    font-size: 1.25rem;
   }
 
   .now-playing__actions {
     gap: 0.4rem;
+    margin-top: 0.35rem;
+  }
+
+  .now-playing__more {
+    display: inline-flex;
+  }
+
+  .now-playing__more-actions {
+    display: none;
+  }
+
+  .now-playing__more-actions--open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    width: 100%;
   }
 
   .public-playlists__list {

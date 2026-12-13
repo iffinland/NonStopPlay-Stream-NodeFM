@@ -18,12 +18,14 @@ import { AuthContext } from './authContext';
 // ── Provider ──────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
+  const [auth, setAuth] = useState<AuthState>({ status: 'unauthenticated' });
   const authEpochRef = useRef(0);
   const pendingRef = useRef<Promise<AuthState> | null>(null);
   const connectedRef = useRef(false);
+  const askedRef = useRef(false);
 
   const loadAuth = useCallback((background = false) => {
+    askedRef.current = true;
     const epoch = ++authEpochRef.current;
     if (!pendingRef.current) {
       refreshAuth();
@@ -57,32 +59,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(() => loadAuth(), [loadAuth]);
 
+  const requestAccount = useCallback(() => {
+    if (!askedRef.current) loadAuth();
+  }, [loadAuth]);
+
   const disconnect = useCallback(() => {
     authEpochRef.current += 1;
     pendingRef.current = null;
     connectedRef.current = false;
+    askedRef.current = true;
     refreshAuth();
     setAuth({ status: 'unauthenticated' });
   }, []);
 
   useEffect(() => {
-    // GET_USER_ACCOUNT lets Hub apply its remembered "always authenticate"
-    // permission. Never persist an account/address as proof of authentication.
-    loadAuth();
-    const unlisten = listenForAccountChanges(() => {
+    // Listening needs no account, so nothing is asked on opening: a first-time
+    // listener must not meet a Hub permission dialog before the music. When an
+    // account is needed, GET_USER_ACCOUNT lets Hub apply its remembered "always
+    // authenticate" permission. Never persist an address as proof of identity.
+    return listenForAccountChanges(() => {
       // Returning from Hub's own approval dialog must not cancel that dialog
       // or start another one. Declined/explicitly disconnected guests stay guests.
       if (connectedRef.current && !pendingRef.current) loadAuth(true);
     });
-    return () => {
-      unlisten();
-      authEpochRef.current += 1;
-    };
   }, [loadAuth]);
 
   const ownerName = auth.status === 'authenticated' ? (auth.name ?? null) : null;
   return (
-    <AuthContext.Provider value={{ auth, ownerName, refresh, disconnect }}>
+    <AuthContext.Provider value={{ auth, ownerName, refresh, requestAccount, disconnect }}>
       {children}
     </AuthContext.Provider>
   );
