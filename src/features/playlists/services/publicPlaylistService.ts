@@ -20,6 +20,7 @@ import { resolveQdnCoverUrl, resolveTrackPlayback } from '../../radio/player/res
 import type { AudioTrack } from '../../../audio/playbackTypes';
 import {
   getQdnResourceReadErrorCode,
+  isBlockedQdnNameError,
   isConfirmedQdnNotFoundError,
 } from '../../../qortium/qdnReadError';
 import {
@@ -327,6 +328,9 @@ export async function loadPublicPlaylists(
         });
         continue;
       }
+
+      // A publisher blocked by the node's operator is hidden on purpose.
+      if (isBlockedQdnNameError(error)) continue;
 
       const code = getQdnResourceReadErrorCode(error);
       diagnostics.push({

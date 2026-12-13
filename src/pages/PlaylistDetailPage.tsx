@@ -14,7 +14,7 @@ import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useStation } from '../features/station';
 import { useLiveRadioControls } from '../features/radio/player';
-import { usePlayerStateSelector, type PlayerState } from '../audio';
+import { isPlaybackActive, usePlayerStateSelector, type PlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
 import type { Track } from '../types/domain';
@@ -128,7 +128,7 @@ export default function PlaylistDetailPage() {
   );
 
   const queue = playlistPlayer?.playlistQueue ?? null;
-  const isPlaying = playlistPlayer?.playbackState === 'playing';
+  const isPlaying = !!playlistPlayer && isPlaybackActive(playlistPlayer.playbackState);
   const currentOffsetSec = playlistPlayer?.currentOffsetSec ?? 0;
   const durationSec = currentTrack ? Math.max(0, currentTrack.durationMs / 1000) : 0;
   const offsetSec = Math.max(0, Math.min(currentOffsetSec, durationSec || currentOffsetSec));

@@ -2,10 +2,9 @@
  * NodeFM Station — AudioEngine LIVE Pause Regression Tests
  *
  * Covers the production AudioEngine state machine that drives the
- * global bottom player. The confirmed bug was that `canplay` and
- * `waiting` events downgraded an actively playing (or explicitly
- * paused) LIVE media element, desyncing the Play/Pause button from
- * the real media element. These tests exercise the real engine and
+ * global bottom player. `canplay` must not downgrade active or paused
+ * playback, because that desyncs the Play/Pause button from the real
+ * media element. `playing` is reported only while sound is audible. These tests exercise the real engine and
  * a faithful HTMLAudioElement stand-in.
  * ============================================================ */
 
@@ -76,20 +75,74 @@ describe('AudioEngine LIVE play/pause state machine', () => {
     vi.unstubAllGlobals();
   });
 
-  it('stays in `playing` when canplay/waiting fire during an active play', () => {
+  it('stays in `playing` when canplay fires during an active play', () => {
     const engine = createAudioEngine();
     engine.load(track('live-a'), 0);
     engine.play();
 
-    expect(engine.getState().playbackState).toBe('playing');
-
     const media = FakeAudio.instances[0];
-    media.emit('waiting');
+    media.emit('playing');
     media.emit('canplay');
     media.emit('canplaythrough');
 
     expect(engine.getState().playbackState).toBe('playing');
     expect(media.playCalls).toBe(1);
+  });
+
+  it('reports `buffering`, not `playing`, until sound really starts (N-04)', () => {
+    const engine = createAudioEngine();
+    engine.load(track('live-a'), 0);
+    engine.play();
+
+    const media = FakeAudio.instances[0];
+    expect(engine.getState().playbackState).toBe('buffering');
+    media.emit('canplay');
+    expect(engine.getState().playbackState).toBe('buffering');
+    media.emit('playing');
+    expect(engine.getState().playbackState).toBe('playing');
+    media.emit('waiting');
+    expect(engine.getState().playbackState).toBe('buffering');
+  });
+
+  it('pauses with the toggle while buffering', () => {
+    const engine = createAudioEngine();
+    engine.load(track('live-a'), 0);
+    engine.play();
+    engine.togglePlayPause();
+
+    expect(FakeAudio.instances[0].paused).toBe(true);
+    expect(engine.getState().playbackState).toBe('paused');
+  });
+
+  it('ignores a media error after the source was cleared', () => {
+    const engine = createAudioEngine();
+    engine.load(track('live-a'), 0);
+    const media = FakeAudio.instances[0];
+    media.emit('error');
+    expect(engine.getState().playbackState).toBe('error');
+
+    engine.returnToLive();
+    media.emit('error');
+    expect(engine.getState().playbackState).not.toBe('error');
+  });
+
+  it('adds the loading time to the start offset of a live track only', () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      const engine = createAudioEngine();
+      engine.load(track('live-a'), 100, { followClock: true });
+      const media = FakeAudio.instances[0];
+      vi.advanceTimersByTime(20_000);
+      media.emit('loadedmetadata');
+      expect(media.currentTime).toBe(120);
+
+      engine.load(track('other'), 7);
+      vi.advanceTimersByTime(20_000);
+      media.emit('loadedmetadata');
+      expect(media.currentTime).toBe(7);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('actually pauses LIVE audio and does not let canplay downgrade the paused state', () => {
@@ -136,6 +189,7 @@ describe('AudioEngine LIVE play/pause state machine', () => {
 
     const media = FakeAudio.instances[0];
     engine.play();
+    media.emit('playing');
 
     expect(media.paused).toBe(false);
     expect(engine.getCurrentTime()).toBe(12);

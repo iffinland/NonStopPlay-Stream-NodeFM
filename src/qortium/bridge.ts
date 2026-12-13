@@ -1,5 +1,5 @@
 /** Qortal Core's injected Q-App transport. Kept at the existing import boundary. */
-import { isConfirmedQdnNotFoundError } from './qdnReadError';
+import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from './qdnReadError';
 import { beginStartupRequest } from '../services/perf/startupDiagnostics';
 import { stationRequest } from './stationAccess';
 
@@ -373,7 +373,11 @@ export async function sendBridgeRequestRaw<T = unknown>(
       }
 
       const requestError = toRequestError(error, action);
-      if (attempt >= maxAttempts || isConfirmedQdnNotFoundError(requestError)) {
+      if (
+        attempt >= maxAttempts ||
+        isConfirmedQdnNotFoundError(requestError) ||
+        isBlockedQdnNameError(requestError)
+      ) {
         throw requestError;
       }
 

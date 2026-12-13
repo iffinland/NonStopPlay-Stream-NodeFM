@@ -16,7 +16,7 @@ import { ErrorState } from '../components/ErrorState';
 import { useAuth } from '../app/providers/authContext';
 import { useStation } from '../features/station';
 import { useLiveRadioControls } from '../features/radio/player';
-import { usePlayerStateSelector, type PlayerState } from '../audio';
+import { isPlaybackActive, usePlayerStateSelector, type PlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
 import type { Track } from '../types/domain';
@@ -234,7 +234,7 @@ export default function ListenerPlaylistDetailPage() {
                 onClick={togglePlayPause}
                 disabled={!currentTrack}
               >
-                {playbackState === 'playing' ? 'Pause' : 'Play'}
+                {isPlaybackActive(playbackState) ? 'Pause' : 'Play'}
               </button>
               <button
                 className="button button--secondary"

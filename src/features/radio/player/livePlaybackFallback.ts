@@ -8,7 +8,7 @@
  * ============================================================ */
 
 import type { Track } from '../../../types/domain';
-import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import type { ResolvedTrackPlayback } from './resolveTrackPlayback';
 
 export type LivePlaybackCandidate = {
@@ -137,7 +137,7 @@ export async function resolveLivePlaybackCandidate(
         candidateIndex: offset,
       };
     } catch (error) {
-      if (isConfirmedQdnNotFoundError(error)) {
+      if (isConfirmedQdnNotFoundError(error) || isBlockedQdnNameError(error)) {
         skippedTrackIds.push(candidate.trackId);
         continue;
       }

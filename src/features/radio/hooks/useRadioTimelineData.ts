@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStation } from '../../station';
+import { useBackoffRetry } from '../../../hooks/useBackoffRetry';
 import { recordStartupEvent } from '../../../services/perf/startupDiagnostics';
 import {
   getRadioTimelineData,
@@ -102,6 +103,10 @@ export function useRadioTimelineData(): UseRadioTimelineDataResult {
     setError(null);
     await loadRadioTimelineData(station, publisherName);
   }, [station, publisherName]);
+
+  useBackoffRetry(error !== null && !loaded && !loading, loaded, () => {
+    void refresh();
+  });
 
   return { data, loaded, loading, error, refresh };
 }

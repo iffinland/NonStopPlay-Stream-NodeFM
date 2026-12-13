@@ -136,6 +136,22 @@ describe('Like store discovery', () => {
     expect(getLikeIncomplete()).toBe(false);
   });
 
+  it('skips Likes of a blocked publisher without marking the load incomplete', async () => {
+    const alice = envelope('track-1', 'alice', 'Q-alice');
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'alice', identifier: alice.identifier, created: 1, updated: 2 },
+    ]);
+    mockedFetch.mockRejectedValue(
+      new Error(
+        'QDN error 1401: Unable to request missing data for file X because the name is blocked',
+      ),
+    );
+
+    await loadLikeRecords();
+    expect(getLikeIncomplete()).toBe(false);
+    expect(getLikeRecords()).toHaveLength(0);
+  });
+
   it('keeps discovery order for records and diagnostics when fetches finish out of order (B-04)', async () => {
     const likes = ['a', 'b', 'c', 'd'].map((suffix) =>
       envelope('track-1', `user-${suffix}`, `Q-${suffix}`),

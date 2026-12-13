@@ -10,6 +10,7 @@ export {
   setPlaylistQueueShuffle,
   setPlaylistQueueLoop,
 } from './playlistQueue';
+export { isPlaybackActive } from './playbackTypes';
 export type {
   PlayerMode,
   PlaybackState,

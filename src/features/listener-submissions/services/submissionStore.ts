@@ -29,7 +29,7 @@ import {
 import type { PublishMultipleResource } from '../../../qortium/qdn';
 import { resolveNameWalletAddress } from '../../../qortium/identity';
 import { resolvePublishAudioDuration } from '../../../utils/localAudioDuration';
-import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
   getTrackById,
   trackPublishResource,
@@ -575,7 +575,9 @@ async function loadReviewRecordsInternal(
             }`,
           ),
         );
-        nextIncomplete = true;
+        // A listener blocked by the node's operator stays listed as a diagnostic
+        // only; retrying cannot complete the load.
+        if (!isBlockedQdnNameError(fetchError)) nextIncomplete = true;
       }
 
       continue;

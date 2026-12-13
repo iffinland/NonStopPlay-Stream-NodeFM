@@ -9,12 +9,13 @@
  * Phase 1: skeleton with core playback mechanics only.
  * ============================================================ */
 
-import type {
-  AudioTrack,
-  PlaybackState,
-  PlayerMode,
-  PlayerState,
-  PlaylistQueueState,
+import {
+  isPlaybackActive,
+  type AudioTrack,
+  type PlaybackState,
+  type PlayerMode,
+  type PlayerState,
+  type PlaylistQueueState,
 } from './playbackTypes';
 import {
   advancePlaylistQueue,
@@ -32,6 +33,9 @@ const DEFAULT_VOLUME = 0.8;
 export class AudioEngine {
   private audio: HTMLAudioElement | null = null;
   private pendingSeekSec: number | null = null;
+  // For live tracks: when the pending offset was correct, so the seek can
+  // include the time spent loading.
+  private pendingSeekClockMs: number | null = null;
   private lastTimeUpdateAt = 0;
   // Bumped whenever the media source changes. A play() promise rejected
   // after its source was replaced belongs to an older generation (C-01).
@@ -60,7 +64,13 @@ export class AudioEngine {
       this.audio.volume = this.state.muted ? 0 : this.state.volume;
       this.audio.preload = 'auto';
 
-      this.audio.addEventListener('play', () => this.updatePlaybackState('playing'));
+      // `play` only means playback was requested. `playing` is the event for
+      // audible output; until then the listener sees a buffering state.
+      this.audio.addEventListener('play', () => {
+        if (this.state.playbackState !== 'playing') {
+          this.updatePlaybackState('buffering');
+        }
+      });
       this.audio.addEventListener('playing', () => this.updatePlaybackState('playing'));
       this.audio.addEventListener('pause', () => {
         // Only set paused if not caused by a load/error
@@ -69,18 +79,18 @@ export class AudioEngine {
         }
       });
       this.audio.addEventListener('waiting', () => {
-        // A media element can emit `waiting` immediately after `play()` while
-        // it is still fetching data. Do not downgrade an active `playing`
-        // state (or a user-visible `paused` state) to `buffering`.
-        if (this.state.playbackState !== 'playing' && this.state.playbackState !== 'paused') {
+        // `buffering` still counts as active playback for the Play/Pause
+        // controls (isPlaybackActive). `playing` follows when data arrives.
+        // A user-visible `paused` or failed state is kept.
+        if (this.state.playbackState !== 'paused' && this.state.playbackState !== 'error') {
           this.updatePlaybackState('buffering');
         }
       });
       this.audio.addEventListener('canplay', () => {
         // `canplay` can fire again after a seek while the media element is
-        // already playing. Do not downgrade `playing` (or `paused`) to
+        // already active. Do not downgrade active playback (or `paused`) to
         // `ready`; that would desync the UI from the actual media element.
-        if (this.state.playbackState !== 'playing' && this.state.playbackState !== 'paused') {
+        if (!isPlaybackActive(this.state.playbackState) && this.state.playbackState !== 'paused') {
           this.updatePlaybackState('ready');
         }
       });
@@ -98,6 +108,8 @@ export class AudioEngine {
         this.notify();
       });
       this.audio.addEventListener('error', () => {
+        // Clearing the source in returnToLive() can also emit `error`.
+        if (!this.state.currentTrack) return;
         this.notifyError('Audio playback error.');
       });
       this.audio.addEventListener('ended', () => {
@@ -158,6 +170,7 @@ export class AudioEngine {
 
     const audio = this.ensureAudio();
     this.pendingSeekSec = 0;
+    this.pendingSeekClockMs = null;
     this.state = {
       ...this.state,
       currentTrack: track,
@@ -177,9 +190,13 @@ export class AudioEngine {
       return;
     }
 
-    const target = this.pendingSeekSec;
-    if (this.seek(target)) {
+    const elapsedSec =
+      this.pendingSeekClockMs === null
+        ? 0
+        : Math.max(0, Date.now() - this.pendingSeekClockMs) / 1000;
+    if (this.seek(this.pendingSeekSec + elapsedSec)) {
       this.pendingSeekSec = null;
+      this.pendingSeekClockMs = null;
     }
   }
 
@@ -209,9 +226,13 @@ export class AudioEngine {
     return () => this.listeners.delete(listener);
   }
 
-  /** Load a track and prepare for playback */
-  load(track: AudioTrack, offsetSec?: number): void {
+  /**
+   * Load a track and prepare for playback. With `followClock`, the start
+   * offset keeps moving with real time until the source can be seeked.
+   */
+  load(track: AudioTrack, offsetSec?: number, options: { followClock?: boolean } = {}): void {
     const audio = this.ensureAudio();
+    this.pendingSeekClockMs = options.followClock ? Date.now() : null;
     this.pendingSeekSec =
       typeof offsetSec === 'number' && Number.isFinite(offsetSec) && offsetSec >= 0
         ? offsetSec
@@ -275,7 +296,7 @@ export class AudioEngine {
   }
 
   togglePlayPause(): void {
-    if (this.state.playbackState === 'playing') {
+    if (isPlaybackActive(this.state.playbackState)) {
       this.pause();
     } else {
       this.play();
@@ -304,6 +325,21 @@ export class AudioEngine {
 
   getCurrentTime(): number {
     return this.audio?.currentTime ?? 0;
+  }
+
+  /** True when the media element has data and no seek is running. */
+  isSettled(): boolean {
+    return !!this.audio && !this.audio.seeking && this.audio.readyState >= 3;
+  }
+
+  /** True when `offsetSec` can be played without a new download. */
+  isBuffered(offsetSec: number): boolean {
+    const ranges = this.audio?.buffered;
+    if (!ranges) return false;
+    for (let index = 0; index < ranges.length; index += 1) {
+      if (offsetSec >= ranges.start(index) && offsetSec + 1 <= ranges.end(index)) return true;
+    }
+    return false;
   }
 
   setVolume(volume: number): void {
@@ -352,6 +388,7 @@ export class AudioEngine {
     }
 
     this.pendingSeekSec = null;
+    this.pendingSeekClockMs = null;
     this.state = {
       ...this.state,
       mode: 'PLAYLIST',
@@ -454,6 +491,7 @@ export class AudioEngine {
     }
 
     this.pendingSeekSec = null;
+    this.pendingSeekClockMs = null;
     this.state = {
       ...this.state,
       mode: 'LIVE',
@@ -475,6 +513,7 @@ export class AudioEngine {
       this.audio = null;
     }
     this.pendingSeekSec = null;
+    this.pendingSeekClockMs = null;
     this.lastTimeUpdateAt = 0;
     this.listeners.clear();
     this.state = {

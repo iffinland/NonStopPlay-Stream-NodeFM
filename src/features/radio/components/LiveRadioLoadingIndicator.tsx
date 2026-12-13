@@ -7,10 +7,10 @@
  * ============================================================ */
 
 import { usePlayerStateSelector } from '../../../audio';
-import { useLiveRadioTimelineState } from '../player';
+import { livePreparationLabel, useLiveRadioTimelineState } from '../player';
 
 export function LiveRadioLoadingIndicator() {
-  const { timeline } = useLiveRadioTimelineState();
+  const { timeline, preparation } = useLiveRadioTimelineState();
   const playbackState = usePlayerStateSelector((state) => state.playbackState);
 
   let label: string | null = null;
@@ -19,6 +19,8 @@ export function LiveRadioLoadingIndicator() {
     label = 'Connecting to station…';
   } else if (timeline.dataLoading) {
     label = 'Loading live radio…';
+  } else if (preparation) {
+    label = livePreparationLabel(preparation);
   } else if (
     playbackState === 'resolving' ||
     playbackState === 'preparing' ||

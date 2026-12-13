@@ -304,3 +304,27 @@ describe('station QDN store', () => {
     expect(getStation()?.stationId).toBe(station.stationId);
   });
 });
+
+describe('temporary node failures (N-03)', () => {
+  beforeEach(() => {
+    resetStationStore();
+    mockedFetch.mockReset();
+    mockedSearch.mockReset();
+    mockedSearch.mockResolvedValue([]);
+  });
+
+  it('reports "Data unavailable" as an error and loads the station on the next attempt', async () => {
+    mockedFetch.mockRejectedValue(
+      new Error('QDN error 1401: Data unavailable. Please try again later.'),
+    );
+    await loadStationConfig('Owner');
+    expect(getStation()).toBeNull();
+    expect(getStationLoaded()).toBe(false);
+    expect(getStationError()).toBeTruthy();
+
+    mockedFetch.mockResolvedValue(stationPayload());
+    await loadStationConfig('Owner');
+    expect(getStationError()).toBeNull();
+    expect(getStation()?.name).toBe('NodeFM');
+  });
+});

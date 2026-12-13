@@ -8,15 +8,22 @@
 
 import type { Track } from '../../../types/domain';
 import type { QdnResourceRef } from '../../../types/domain';
-import { ensureQdnResourceReady, getQdnResourceStreamUrl } from '../../../qortium/qdn';
+import {
+  ensureQdnResourceReady,
+  getQdnResourceStreamUrl,
+  type EnsureQdnResourceReadyOptions,
+} from '../../../qortium/qdn';
 
 export type ResolvedTrackPlayback = {
   audioUrl: string;
   coverUrl?: string;
 };
 
-export async function resolveTrackPlayback(track: Track): Promise<ResolvedTrackPlayback> {
-  await ensureQdnResourceReady(track.audio);
+export async function resolveTrackPlayback(
+  track: Track,
+  options: Pick<EnsureQdnResourceReadyOptions, 'onProgress' | 'isCancelled'> = {},
+): Promise<ResolvedTrackPlayback> {
+  await ensureQdnResourceReady(track.audio, options);
   const audioUrl = await getQdnResourceStreamUrl(track.audio);
 
   return { audioUrl };
@@ -25,7 +32,7 @@ export async function resolveTrackPlayback(track: Track): Promise<ResolvedTrackP
 export async function resolveQdnCoverUrl(cover: QdnResourceRef): Promise<string | undefined> {
   try {
     try {
-      await ensureQdnResourceReady(cover);
+      await ensureQdnResourceReady(cover, { retries: 8 });
     } catch {
       // Match the proven reference behavior: readiness polling is a
       // best-effort optimization, not a hard requirement for URL retrieval.

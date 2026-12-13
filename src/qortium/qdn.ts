@@ -2,7 +2,11 @@
 import { sendBridgeRequest } from './bridge';
 import type { QdnResourceRef } from '../types/domain';
 import { requireAccountWrite } from './accountWriteGate';
-import { QdnResourceReadError, isConfirmedQdnNotFoundError } from './qdnReadError';
+import {
+  QdnResourceReadError,
+  isBlockedQdnNameError,
+  isConfirmedQdnNotFoundError,
+} from './qdnReadError';
 export * from './qortalPublishing';
 
 // ── Search ──────────────────────────────────────────────────────────
@@ -131,7 +135,13 @@ export async function getQdnResourceStatus(
 }
 
 const QDN_READY_STATUS = 'READY';
-const QDN_BUILDABLE_STATUSES = new Set(['PUBLISHED', 'DOWNLOADING', 'DOWNLOADED', 'BUILDING']);
+const QDN_BUILDABLE_STATUSES = new Set([
+  'PUBLISHED',
+  'MISSING_DATA',
+  'DOWNLOADING',
+  'DOWNLOADED',
+  'BUILDING',
+]);
 const QDN_MISSING_STATUSES = new Set([
   'MISSING',
   'NOT_FOUND',
@@ -156,93 +166,116 @@ function normalizeQdnStatus(value: unknown): string {
   return '';
 }
 
+export type QdnReadinessProgress = {
+  status: string;
+  localChunkCount?: number;
+  totalChunkCount?: number;
+};
+
+export type EnsureQdnResourceReadyOptions = {
+  /** Consecutive status checks without any progress before giving up. */
+  retries?: number;
+  delayMs?: number;
+  onProgress?: (progress: QdnReadinessProgress) => void;
+  /** Stop waiting, for example because another track is live now. */
+  isCancelled?: () => boolean;
+};
+
+const READINESS_STALL_CHECKS = 15;
+/** While data is still missing, repeat the build request after this many checks. */
+const BUILD_REQUEST_INTERVAL = 8;
+
 /**
  * Wait for a QDN resource to become READY.
  *
- * Mirrors the proven readiness-polling pattern from the current
- * discussion-boards-reference (`ensureQdnResourceReady`) and
- * qortium-boards (`waitForQdnResourceReady`): check status, trigger a build
- * once for buildable states, then poll until READY or an explicit terminal
- * state. Never turns uncertainty into a valid ready state.
+ * Core reports READY only after the resource was built. A finished
+ * download stays DOWNLOADED until somebody requests a build, so a build is
+ * requested again whenever DOWNLOADED is seen, not only before polling.
+ * Waiting continues while chunks arrive and stops after `retries` checks
+ * without progress. Uncertainty never becomes a valid ready state.
  */
 export async function ensureQdnResourceReady(
   ref: QdnResourceRef,
-  options: { retries?: number; delayMs?: number } = {},
+  options: EnsureQdnResourceReadyOptions = {},
 ): Promise<void> {
-  const retries = options.retries ?? 8;
+  const maxStalledChecks = Math.max(1, options.retries ?? READINESS_STALL_CHECKS);
   const delayMs = options.delayMs ?? 1200;
+  const label = `${ref.service}/${ref.name}/${ref.identifier ?? 'default'}`;
 
-  let status = '';
+  // Only a status not seen before counts as progress, so a node that moves
+  // between two states cannot keep this waiting forever.
+  const seenStatuses = new Set<string>();
+  let lastChunkCount = -1;
+  let stalledChecks = 0;
+  let checksSinceBuild = Number.POSITIVE_INFINITY;
 
-  try {
-    status = normalizeQdnStatus(await getQdnResourceStatus(ref));
-  } catch (error) {
-    if (isConfirmedQdnNotFoundError(error)) {
-      throw new QdnResourceReadError(
-        'NOT_FOUND',
-        `QDN resource does not exist: ${ref.service}/${ref.name}/${ref.identifier ?? 'default'}`,
-        error,
-      );
-    }
-
-    status = '';
-  }
-
-  if (status === QDN_READY_STATUS) {
-    return;
-  }
-
-  if (QDN_MISSING_STATUSES.has(status)) {
-    throw new QdnResourceReadError(
-      'NOT_FOUND',
-      `QDN resource does not exist: ${ref.service}/${ref.name}/${ref.identifier ?? 'default'}`,
-    );
-  }
-
-  if (QDN_BUILDABLE_STATUSES.has(status)) {
+  /** Read (or build and read) the status; throws only for terminal states. */
+  const check = async (build: boolean): Promise<{ status: string; progressed: boolean }> => {
+    let value: unknown = null;
     try {
-      await getQdnResourceStatus(ref, true);
-    } catch {
-      // Build requests can race; polling below resolves the eventual state.
-    }
-  }
-
-  for (let attempt = 0; attempt < retries; attempt += 1) {
-    try {
-      status = normalizeQdnStatus(await getQdnResourceStatus(ref));
+      value = await getQdnResourceStatus(ref, build);
     } catch (error) {
-      if (isConfirmedQdnNotFoundError(error)) {
-        throw new QdnResourceReadError(
-          'NOT_FOUND',
-          `QDN resource does not exist: ${ref.service}/${ref.name}/${ref.identifier ?? 'default'}`,
-          error,
-        );
+      // Build requests can race; the next check resolves the real state.
+      if (!build && isConfirmedQdnNotFoundError(error)) {
+        throw new QdnResourceReadError('NOT_FOUND', `QDN resource does not exist: ${label}`, error);
       }
-
-      status = '';
+      if (isBlockedQdnNameError(error)) {
+        throw new QdnResourceReadError('BLOCKED', `QDN publisher is blocked: ${label}`, error);
+      }
+      return { status: '', progressed: false };
     }
 
-    if (status === QDN_READY_STATUS) {
-      return;
-    }
-
+    const status = normalizeQdnStatus(value);
     if (QDN_MISSING_STATUSES.has(status)) {
-      throw new QdnResourceReadError(
-        'NOT_FOUND',
-        `QDN resource does not exist: ${ref.service}/${ref.name}/${ref.identifier ?? 'default'}`,
-      );
+      throw new QdnResourceReadError('NOT_FOUND', `QDN resource does not exist: ${label}`);
+    }
+    if (status === 'BLOCKED') {
+      throw new QdnResourceReadError('BLOCKED', `QDN publisher is blocked: ${label}`);
     }
 
-    if (attempt < retries - 1) {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, delayMs);
-      });
+    const counts = (typeof value === 'object' && value !== null ? value : {}) as QdnResourceStatus;
+    const chunkCount = counts.localChunkCount ?? 0;
+    const progressed = chunkCount > lastChunkCount || (status !== '' && !seenStatuses.has(status));
+    lastChunkCount = Math.max(lastChunkCount, chunkCount);
+    seenStatuses.add(status);
+
+    options.onProgress?.({
+      status,
+      localChunkCount: counts.localChunkCount,
+      totalChunkCount: counts.totalChunkCount,
+    });
+    return { status, progressed };
+  };
+
+  for (;;) {
+    if (options.isCancelled?.()) {
+      throw new Error(`Waiting for a QDN resource was cancelled: ${label}`);
     }
+
+    let { status, progressed } = await check(false);
+    if (status === QDN_READY_STATUS) return;
+
+    checksSinceBuild += 1;
+    if (
+      QDN_BUILDABLE_STATUSES.has(status) &&
+      (status === 'DOWNLOADED' || checksSinceBuild >= BUILD_REQUEST_INTERVAL)
+    ) {
+      checksSinceBuild = 0;
+      const built = await check(true);
+      if (built.status === QDN_READY_STATUS) return;
+      status = built.status || status;
+      progressed ||= built.progressed;
+    }
+
+    stalledChecks = progressed ? 0 : stalledChecks + 1;
+    if (stalledChecks >= maxStalledChecks) break;
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, delayMs);
+    });
   }
 
-  throw new Error(
-    `QDN resource is not ready: ${ref.service}/${ref.name}/${ref.identifier ?? 'default'}`,
-  );
+  throw new QdnResourceReadError('UNAVAILABLE', `QDN resource is not ready: ${label}`);
 }
 
 // ── Resource URL ────────────────────────────────────────────────────
@@ -427,7 +460,11 @@ export async function fetchQdnResourceData(ref: QdnResourceRef): Promise<unknown
     const message = error instanceof Error ? error.message : 'QDN resource fetch failed.';
 
     throw new QdnResourceReadError(
-      isConfirmedQdnNotFoundError(error) ? 'NOT_FOUND' : 'UNAVAILABLE',
+      isConfirmedQdnNotFoundError(error)
+        ? 'NOT_FOUND'
+        : isBlockedQdnNameError(error)
+          ? 'BLOCKED'
+          : 'UNAVAILABLE',
       message,
       error,
     );

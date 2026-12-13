@@ -12,7 +12,7 @@
  * ============================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AudioTrack, PlayerState } from '../../../audio/playbackTypes';
+import { isPlaybackActive, type AudioTrack, type PlayerState } from '../../../audio/playbackTypes';
 import { useAudioEngine, usePlayerState } from '../../../audio';
 import type { Track } from '../../../types/domain';
 import type { LiveState } from '../timeline';
@@ -24,6 +24,9 @@ import {
   type LivePlaybackCandidate,
 } from './livePlaybackFallback';
 import { resolveTrackCoverUrl, resolveTrackPlayback } from './resolveTrackPlayback';
+import { shouldResyncLive } from './liveResync';
+import { retryBackoffMs } from '../../../hooks/useBackoffRetry';
+import type { QdnReadinessProgress } from '../../../qortium/qdn';
 import { recordStartupEvent } from '../../../services/perf/startupDiagnostics';
 import {
   controlQdnBackgroundAudio,
@@ -32,8 +35,6 @@ import {
   startLiveBackgroundAudio,
 } from './backgroundAudio';
 
-const HARD_RESYNC_SEC = 3;
-const READY_STATES = new Set(['ready', 'playing', 'paused']);
 const RETRY_DELAY_MS = 5_000;
 
 function trackPlaybackSignature(track: Track): string {
@@ -91,11 +92,23 @@ function formatSkippedWarning(skippedTrackIds: readonly string[]): string | null
   )}`;
 }
 
+/** Keep technical QDN coordinates out of the listener's message. */
+function liveFailureMessage(message: string): string {
+  return /^QDN resource is not ready/.test(message)
+    ? 'The live track could not be downloaded yet. Retrying automatically.'
+    : message;
+}
+
+/** The live track is being prepared; chunk counts are known once Core reports them. */
+export type LivePreparation = { localChunkCount?: number; totalChunkCount?: number };
+
 export type LiveRadioPlayer = {
   timeline: ReturnType<typeof useRadioTimeline>;
   playerState: PlayerState;
   playbackError: string | null;
   playbackWarning: string | null;
+  /** Set while the live audio is being located or downloaded. */
+  preparation: LivePreparation | null;
   togglePlayPause: () => void;
   playPlaylist: (
     tracks: readonly AudioTrack[],
@@ -124,6 +137,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
 
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [playbackWarning, setPlaybackWarning] = useState<string | null>(null);
+  const [preparation, setPreparation] = useState<LivePreparation | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
 
   const playerStateRef = useRef(playerState);
@@ -144,6 +158,8 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   const resolutionInFlightRef = useRef(false);
   const retryContextKeyRef = useRef<string | null>(null);
   const retryAfterUtcMsRef = useRef(0);
+  const mediaFailuresRef = useRef(0);
+  const unbufferedResyncAtRef = useRef(0);
   const userPausedRef = useRef(false);
   const firstPlayableRecordedRef = useRef(false);
   const backgroundHandoffRef = useRef(false);
@@ -166,7 +182,19 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         const resolution = await resolveLivePlaybackCandidate(candidates, {
           startIndex: live.trackIndex,
           sourceEndUtcMs: live.sourceEndUtcMs,
-          resolveTrack: resolveTrackPlayback,
+          resolveTrack: (track) =>
+            resolveTrackPlayback(track, {
+              isCancelled: () => generation !== resolutionGenerationRef.current,
+              onProgress: ({ localChunkCount, totalChunkCount }: QdnReadinessProgress) => {
+                if (generation !== resolutionGenerationRef.current) return;
+                setPreparation((previous) =>
+                  previous?.localChunkCount === localChunkCount &&
+                  previous?.totalChunkCount === totalChunkCount
+                    ? previous
+                    : { localChunkCount, totalChunkCount },
+                );
+              },
+            }),
         });
 
         if (generation !== resolutionGenerationRef.current) {
@@ -185,7 +213,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         if (resolution.status === 'fatal') {
           retryContextKeyRef.current = contextKey;
           retryAfterUtcMsRef.current = Date.now() + getLivePlaybackRetryDelayMs(resolution)!;
-          setPlaybackError(resolution.message);
+          setPlaybackError(liveFailureMessage(resolution.message));
           setPlaybackWarning(null);
           return;
         }
@@ -217,6 +245,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
           });
         }
 
+        unbufferedResyncAtRef.current = Date.now();
         engine.load(
           {
             url: resolution.playback.audioUrl,
@@ -226,6 +255,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
             durationMs: resolution.track.durationMs,
           },
           offsetSec,
+          { followClock: isCanonical },
         );
 
         void resolveTrackCoverUrl(resolution.track).then((coverUrl) => {
@@ -239,6 +269,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         if (generation === resolutionGenerationRef.current) {
           resolutionInFlightRef.current = false;
           resolvingContextKeyRef.current = null;
+          setPreparation(null);
         }
       }
     },
@@ -255,6 +286,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       retryAfterUtcMsRef.current = 0;
       setPlaybackError(null);
       setPlaybackWarning(null);
+      setPreparation({});
       void resolveLiveContext(live, candidates, contextKey, generation);
     },
     [resolveLiveContext],
@@ -365,14 +397,23 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         return;
       }
 
-      const state = playerStateRef.current;
-      if (!READY_STATES.has(state.playbackState)) {
+      // Never seek while audio is still loading: each seek restarts the
+      // download. Resuming from pause seeks by itself (togglePlayPause).
+      if (playerStateRef.current.playbackState !== 'playing' || !engine.isSettled()) {
         return;
       }
 
       const expectedSec = live.offsetMs / 1000;
-      const actualSec = engine.getCurrentTime();
-      if (Math.abs(actualSec - expectedSec) > HARD_RESYNC_SEC) {
+      const targetBuffered = engine.isBuffered(expectedSec);
+      if (
+        shouldResyncLive({
+          expectedSec,
+          actualSec: engine.getCurrentTime(),
+          targetBuffered,
+          msSinceUnbufferedResync: Date.now() - unbufferedResyncAtRef.current,
+        })
+      ) {
+        if (!targetBuffered) unbufferedResyncAtRef.current = Date.now();
         engine.seek(expectedSec);
       }
     }, 1_000);
@@ -381,6 +422,29 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       window.clearInterval(timer);
     };
   }, [engine, playerState.mode, liveTrackId]);
+
+  // A media error (network, node restart) leaves the element unusable.
+  // Forget the loaded source so the retry poller resolves it again.
+  useEffect(() => {
+    if (playerState.mode !== 'LIVE') return;
+
+    if (playerState.playbackState === 'playing') {
+      mediaFailuresRef.current = 0;
+      return;
+    }
+
+    const contextKey = loadedContextKeyRef.current;
+    if (playerState.playbackState !== 'error' || !contextKey) return;
+
+    loadedTrackIdRef.current = null;
+    loadedSignatureRef.current = null;
+    loadedContextKeyRef.current = null;
+    retryContextKeyRef.current = contextKey;
+    retryAfterUtcMsRef.current = Date.now() + retryBackoffMs(mediaFailuresRef.current);
+    mediaFailuresRef.current += 1;
+    setPlaybackWarning(null);
+    setPlaybackError('Live audio was interrupted. Retrying automatically.');
+  }, [playerState.mode, playerState.playbackState]);
 
   useEffect(() => {
     // Warm the capability check while the WebView is foregrounded so the
@@ -397,7 +461,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         const currentTrack = timelineCurrentTrackRef.current;
         if (
           state.mode !== 'LIVE' ||
-          state.playbackState !== 'playing' ||
+          !isPlaybackActive(state.playbackState) ||
           userPausedRef.current ||
           !live ||
           !currentTrack ||
@@ -455,7 +519,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   // Stable across renders (B-06): read the current state through the ref.
   const togglePlayPause = useCallback(() => {
     const playerState = playerStateRef.current;
-    if (playerState.playbackState === 'playing') {
+    if (isPlaybackActive(playerState.playbackState)) {
       userPausedRef.current = true;
       engine.pause();
       return;
@@ -464,6 +528,17 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     userPausedRef.current = false;
 
     if (playerState.mode === 'LIVE') {
+      if (playerState.playbackState === 'error') {
+        // The source is unusable; resolve it again now instead of waiting.
+        loadedTrackIdRef.current = null;
+        loadedSignatureRef.current = null;
+        loadedContextKeyRef.current = null;
+        retryContextKeyRef.current = null;
+        retryAfterUtcMsRef.current = 0;
+        setRetryNonce((value) => value + 1);
+        return;
+      }
+
       const live = timelineLiveRef.current;
       if (live && loadedTrackIdRef.current === live.trackId) {
         // Resume from the canonical UTC offset at this exact moment instead
@@ -493,6 +568,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       retryAfterUtcMsRef.current = 0;
       setPlaybackError(null);
       setPlaybackWarning(null);
+      setPreparation(null);
       engine.enterPlaylistMode(tracks, options);
     },
     [engine],
@@ -555,6 +631,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       playerState,
       playbackError,
       playbackWarning,
+      preparation,
       togglePlayPause,
       playPlaylist,
       playNext,
@@ -572,6 +649,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
       playerState,
       playbackError,
       playbackWarning,
+      preparation,
       togglePlayPause,
       playPlaylist,
       playNext,

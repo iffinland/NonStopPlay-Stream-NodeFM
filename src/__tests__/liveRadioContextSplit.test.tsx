@@ -33,6 +33,7 @@ function makeController(overrides: Partial<LiveRadioPlayer> = {}): LiveRadioPlay
     playerState: {} as LiveRadioPlayer['playerState'],
     playbackError: null,
     playbackWarning: null,
+    preparation: null,
     togglePlayPause: noop,
     playPlaylist: noop,
     playNext: noop,

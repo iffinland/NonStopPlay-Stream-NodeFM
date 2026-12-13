@@ -13,7 +13,7 @@ import {
   searchQdnResources,
 } from '../../../qortium/qdn';
 import { resolveNameWalletAddress } from '../../../qortium/identity';
-import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
 import type { TrackLikeAggregate, TrackLikeRecord } from './likeService';
 import {
@@ -232,7 +232,8 @@ async function loadLikeRecordsInternal(): Promise<void> {
       } catch (error) {
         // Only a confirmed absence is skipped silently; any other read failure
         // keeps the load incomplete instead of hiding the Like.
-        if (isConfirmedQdnNotFoundError(error)) {
+        // A publisher blocked by the node's operator is hidden on purpose.
+        if (isConfirmedQdnNotFoundError(error) || isBlockedQdnNameError(error)) {
           return { kind: 'skip' };
         }
 

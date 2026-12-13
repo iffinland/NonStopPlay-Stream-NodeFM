@@ -17,7 +17,7 @@ import {
   searchQdnResources,
 } from '../../../qortium/qdn';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
-import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
   createPlaylist,
   createPlaylistVersion,
@@ -234,7 +234,8 @@ async function loadReviewRecordsInternal(
         identifier: metadata.identifier,
       });
     } catch (fetchError) {
-      if (isConfirmedQdnNotFoundError(fetchError)) {
+      // A listener blocked by the node's operator is hidden on purpose.
+      if (isConfirmedQdnNotFoundError(fetchError) || isBlockedQdnNameError(fetchError)) {
         continue;
       }
       nextIncomplete = true;

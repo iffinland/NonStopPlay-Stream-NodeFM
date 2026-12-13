@@ -9,6 +9,11 @@ export type PlayerMode = 'LIVE' | 'PLAYLIST';
 export type PlaybackState =
   'idle' | 'resolving' | 'preparing' | 'buffering' | 'ready' | 'playing' | 'paused' | 'error';
 
+/** Playback was started and not paused, whether or not sound is audible yet. */
+export function isPlaybackActive(state: PlaybackState): boolean {
+  return state === 'playing' || state === 'buffering';
+}
+
 export type AudioTrack = {
   url: string;
   trackId: string;

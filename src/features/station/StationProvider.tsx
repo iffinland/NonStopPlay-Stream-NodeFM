@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../../app/providers/authContext';
 import { clearIdentityCaches } from '../../qortium/identity';
+import { useBackoffRetry } from '../../hooks/useBackoffRetry';
 import { usePublisherOwner } from './usePublisherOwner';
 import { useStationAccess } from '../collaboration/useStationAccess';
 import { getCanonicalNodeFmAppIdentity } from '../../qortium/navigation';
@@ -106,6 +107,12 @@ export function StationProvider({ children }: { children: ReactNode }) {
       });
     }
   }, [error, loaded, loading]);
+
+  // A temporary node error must not leave the station stopped until a manual
+  // Retry. loadStationConfig ignores the call if a load is already running.
+  useBackoffRetry(error !== null && !loaded && !loading, loaded, () => {
+    void loadStationConfig(getCanonicalNodeFmAppIdentity().name);
+  });
 
   const refresh = useCallback(async () => {
     clearIdentityCaches();

@@ -12,8 +12,12 @@ import { useAuth } from './providers/authContext';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useStation } from '../features/station';
-import { useLiveRadioControls, useLiveRadioTimelineState } from '../features/radio/player';
-import { usePlayerState } from '../audio';
+import {
+  livePreparationLabel,
+  useLiveRadioControls,
+  useLiveRadioTimelineState,
+} from '../features/radio/player';
+import { isPlaybackActive, usePlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
 import { PageErrorBoundary } from '../components/PageErrorBoundary';
@@ -43,7 +47,7 @@ export function Layout() {
   // The player bar shows progress, so the shell follows every player tick;
   // pages rendered through <Outlet> are not re-rendered by this (B-06).
   const playerState = usePlayerState();
-  const { timeline, playbackError } = useLiveRadioTimelineState();
+  const { timeline, playbackError, preparation } = useLiveRadioTimelineState();
   const {
     togglePlayPause,
     playNext,
@@ -58,7 +62,8 @@ export function Layout() {
   const liveState = timeline.liveState;
   const currentTrack = playerState.currentTrack;
   const fullCurrentTrack = timeline.currentTrack;
-  const isPlaying = playerState.playbackState === 'playing';
+  const isPlaying = isPlaybackActive(playerState.playbackState);
+  const isBuffering = playerState.playbackState === 'buffering';
   const progressMs = Math.max(0, Math.round(playerState.currentOffsetSec * 1000));
   const hasNoStation = timeline.stationLoaded && !station && !timeline.stationLoading;
   const hasStationError = timeline.stationError !== null;
@@ -164,8 +169,15 @@ export function Layout() {
               {playerState.mode === 'PLAYLIST' ? 'PLAYLIST' : 'AutoDJ-LIVE'}
             </span>
             <span className="player-bar__track">
-              {currentTrack ? (
-                `${currentTrack.title}${currentTrack.artist ? ` — ${currentTrack.artist}` : ''}`
+              {playerState.mode === 'LIVE' && preparation ? (
+                <>
+                  <Spinner /> {livePreparationLabel(preparation)}
+                </>
+              ) : currentTrack ? (
+                <>
+                  {isBuffering && <Spinner />}{' '}
+                  {`${currentTrack.title}${currentTrack.artist ? ` — ${currentTrack.artist}` : ''}`}
+                </>
               ) : hasStationError ? (
                 'Station data unavailable'
               ) : timeline.dataError ? (

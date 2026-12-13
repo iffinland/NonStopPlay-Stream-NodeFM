@@ -33,7 +33,7 @@ export type LiveRadioControls = Pick<
 
 export type LiveRadioTimelineState = Pick<
   LiveRadioPlayer,
-  'timeline' | 'playbackError' | 'playbackWarning'
+  'timeline' | 'playbackError' | 'playbackWarning' | 'preparation'
 >;
 
 export const RadioPlayerContext = createContext<LiveRadioPlayer | null>(null);

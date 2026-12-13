@@ -11,13 +11,12 @@
  * use structured evidence instead of broad error-string matching.
  * ============================================================ */
 
-export type QdnResourceReadErrorCode = 'NOT_FOUND' | 'UNAVAILABLE' | 'MALFORMED';
+export type QdnResourceReadErrorCode = 'NOT_FOUND' | 'BLOCKED' | 'UNAVAILABLE' | 'MALFORMED';
 
 /**
- * Current Core contract for a confirmed absent QDN resource. Home exposes
- * this as error code 1401 paired with HTTP 404. NodeFM sees the Home bridge
- * rejection text, so classification recognizes both the structured code and
- * the stable Core absence phrase.
+ * Core answers every failed resource read with code 1401 and HTTP 404,
+ * including "Data unavailable. Please try again later." The code alone is
+ * therefore no evidence of absence; only the messages below are.
  */
 export const QDN_FILE_NOT_FOUND_ERROR = 1401;
 
@@ -31,6 +30,17 @@ export class QdnResourceReadError extends Error {
     this.code = code;
     this.cause = cause;
   }
+}
+
+/** Core messages that really mean "this resource does not exist". */
+const CORE_ABSENCE_MESSAGE =
+  /couldn't find PUT transaction|\bno file exists\b|\bfile not found\b|\bnot published\b/i;
+/** The node's operator blocks this publisher, so a retry cannot succeed. */
+const CORE_BLOCKED_MESSAGE = /\bname is blocked\b/i;
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return isRecord(error) && typeof error.message === 'string' ? error.message : '';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -93,7 +103,10 @@ export function getQdnResourceReadErrorCode(error: unknown): QdnResourceReadErro
   if (
     isRecord(error) &&
     typeof error.code === 'string' &&
-    (error.code === 'NOT_FOUND' || error.code === 'UNAVAILABLE' || error.code === 'MALFORMED')
+    (error.code === 'NOT_FOUND' ||
+      error.code === 'BLOCKED' ||
+      error.code === 'UNAVAILABLE' ||
+      error.code === 'MALFORMED')
   ) {
     return error.code;
   }
@@ -112,7 +125,7 @@ export function isConfirmedQdnNotFoundError(error: unknown): boolean {
   }
 
   if (getQdnNodeErrorCode(error) === QDN_FILE_NOT_FOUND_ERROR) {
-    return true;
+    return CORE_ABSENCE_MESSAGE.test(errorText(error));
   }
 
   if (!(error instanceof Error)) {
@@ -122,7 +135,12 @@ export function isConfirmedQdnNotFoundError(error: unknown): boolean {
   return (
     /\b(does not exist|not found|not published)\b/i.test(error.message) ||
     /\bcouldn't find put transaction\b/i.test(error.message) ||
-    /\bno file exists\b/i.test(error.message) ||
-    /\bHTTP (404|410)\b/i.test(error.message)
+    /\bno file exists\b/i.test(error.message)
   );
+}
+
+/** The node refuses to serve this publisher; neither absence nor a temporary failure. */
+export function isBlockedQdnNameError(error: unknown): boolean {
+  const code = getQdnResourceReadErrorCode(error);
+  return code ? code === 'BLOCKED' : CORE_BLOCKED_MESSAGE.test(errorText(error));
 }

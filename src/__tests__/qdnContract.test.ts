@@ -384,6 +384,88 @@ describe('QDN resource readiness', () => {
     }
   });
 
+  const audio = { service: 'AUDIO' as const, name: 'Owner', identifier: 'audio-1' };
+  const isBuild = (request: unknown) => (request as { build?: boolean }).build === true;
+
+  it('requests a build again when the download finishes (N-01)', async () => {
+    let checks = 0;
+    let builds = 0;
+    mockedSend.mockImplementation(async (request) => {
+      if (isBuild(request)) {
+        builds += 1;
+        return checks >= 4 ? { status: 'READY' } : { status: 'DOWNLOADING' };
+      }
+      checks += 1;
+      return { status: checks >= 4 ? 'DOWNLOADED' : 'DOWNLOADING' };
+    });
+
+    await ensureQdnResourceReady(audio, { retries: 5, delayMs: 1 });
+    expect(builds).toBe(2);
+  });
+
+  it('keeps waiting while chunks arrive and reports the progress', async () => {
+    let chunks = 0;
+    mockedSend.mockImplementation(async (request) => {
+      if (!isBuild(request)) chunks += 1;
+      return chunks > 30
+        ? { status: 'READY' }
+        : { status: 'DOWNLOADING', localChunkCount: chunks, totalChunkCount: 30 };
+    });
+    const onProgress = vi.fn();
+
+    await ensureQdnResourceReady(audio, { retries: 2, delayMs: 1, onProgress });
+    expect(onProgress).toHaveBeenCalledWith({
+      status: 'DOWNLOADING',
+      localChunkCount: 12,
+      totalChunkCount: 30,
+    });
+  });
+
+  it('gives up when the status only moves between two states', async () => {
+    mockedSend.mockImplementation(async (request) => ({
+      status: isBuild(request) ? 'DOWNLOADING' : 'DOWNLOADED',
+    }));
+
+    await expect(ensureQdnResourceReady(audio, { retries: 3, delayMs: 1 })).rejects.toThrow(
+      /not ready/,
+    );
+  });
+
+  it('stops waiting when cancelled', async () => {
+    mockedSend.mockResolvedValue({ status: 'DOWNLOADING' });
+    let cancelled = false;
+    setTimeout(() => {
+      cancelled = true;
+    }, 10);
+
+    await expect(
+      ensureQdnResourceReady(audio, { retries: 10_000, delayMs: 1, isCancelled: () => cancelled }),
+    ).rejects.toThrow(/cancelled/);
+  });
+
+  it('keeps the blocked-publisher reason when a resource fetch fails', async () => {
+    mockedSend.mockRejectedValue(
+      new Error(
+        'QDN error 1401: Unable to request missing data for file X because the name is blocked',
+      ),
+    );
+    await expect(fetchQdnResourceData({ ...audio, service: 'JSON' })).rejects.toMatchObject({
+      code: 'BLOCKED',
+    });
+
+    mockedSend.mockRejectedValue(
+      new Error('QDN error 1401: Data unavailable. Please try again later.'),
+    );
+    await expect(fetchQdnResourceData({ ...audio, service: 'JSON' })).rejects.toMatchObject({
+      code: 'UNAVAILABLE',
+    });
+  });
+
+  it('reports a publisher blocked by the node as BLOCKED', async () => {
+    mockedSend.mockResolvedValue({ status: 'BLOCKED' });
+    await expect(ensureQdnResourceReady(audio)).rejects.toMatchObject({ code: 'BLOCKED' });
+  });
+
   it('never treats uncertainty as ready', async () => {
     mockedSend.mockResolvedValue({ status: 'BUILDING' });
 
