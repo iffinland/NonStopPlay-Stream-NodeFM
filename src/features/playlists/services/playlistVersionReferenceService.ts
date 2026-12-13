@@ -17,6 +17,7 @@ import type {
   Station,
 } from '../../../types/domain';
 import { fetchQdnResourceData, searchQdnResources } from '../../../qortium/qdn';
+import { readAhead } from '../../../utils/mapConcurrent';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
   deserializePlaylistFromQdn,
@@ -183,23 +184,18 @@ async function discoverIdentifiers(
 }
 
 async function collectPlaylists(ownerName: string): Promise<Playlist[]> {
-  const identifiers = await discoverIdentifiers(
-    ownerName,
-    PLAYLIST_QDN_SERVICE,
-    'nodefm-playlist-',
+  // Skip immutable version resources, which share the same identifier prefix.
+  const identifiers = (
+    await discoverIdentifiers(ownerName, PLAYLIST_QDN_SERVICE, 'nodefm-playlist-')
+  ).filter((identifier) => !identifier.startsWith('nodefm-playlist-version-'));
+  const readPlaylist = await readAhead(identifiers, (identifier) =>
+    fetchQdnResourceData({ service: PLAYLIST_QDN_SERVICE, name: ownerName, identifier }),
   );
   const playlists: Playlist[] = [];
 
   for (const identifier of identifiers) {
-    // Skip immutable version resources, which share the same identifier prefix.
-    if (identifier.startsWith('nodefm-playlist-version-')) continue;
-
     try {
-      const payload = await fetchQdnResourceData({
-        service: PLAYLIST_QDN_SERVICE,
-        name: ownerName,
-        identifier,
-      });
+      const payload = readPlaylist(identifier);
       const playlist = deserializePlaylistFromQdn(payload);
       if (!playlist) {
         throw new Error(`Malformed playlist resource: ${identifier}`);
@@ -224,16 +220,15 @@ async function collectScheduleRecords(
   );
   const events: ScheduleEvent[] = [];
   const recurrences: ScheduleRecurrence[] = [];
+  const readRecord = await readAhead(identifiers, (identifier) =>
+    fetchQdnResourceData({ service: SCHEDULE_QDN_SERVICE, name: ownerName, identifier }),
+  );
 
   for (const identifier of identifiers) {
     let payload: unknown;
 
     try {
-      payload = await fetchQdnResourceData({
-        service: SCHEDULE_QDN_SERVICE,
-        name: ownerName,
-        identifier,
-      });
+      payload = readRecord(identifier);
     } catch (error) {
       if (isMissingResourceError(error)) continue;
       throw error;
@@ -283,16 +278,15 @@ async function collectOccurrences(ownerName: string): Promise<DynamicProgramOccu
     REQUEST_SHOW_OCCURRENCE_IDENTIFIER_PREFIX,
   );
   const occurrences: DynamicProgramOccurrence[] = [];
+  const readOccurrence = await readAhead(identifiers, (identifier) =>
+    fetchQdnResourceData({ service: REQUEST_SHOW_QDN_SERVICE, name: ownerName, identifier }),
+  );
 
   for (const identifier of identifiers) {
     let payload: unknown;
 
     try {
-      payload = await fetchQdnResourceData({
-        service: REQUEST_SHOW_QDN_SERVICE,
-        name: ownerName,
-        identifier,
-      });
+      payload = readOccurrence(identifier);
     } catch (error) {
       if (isMissingResourceError(error)) continue;
       throw error;

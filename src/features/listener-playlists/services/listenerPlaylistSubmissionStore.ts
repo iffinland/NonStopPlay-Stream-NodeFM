@@ -8,14 +8,20 @@ import { assertStationManager } from '../../collaboration/collaborationService';
  * Playlist/PlaylistVersion. It does not alter the listener resource.
  * ============================================================ */
 
-import type { Playlist, PlaylistVersion, PlaylistVersionTrack } from '../../../types/domain';
+import type {
+  Playlist,
+  PlaylistVersion,
+  PlaylistVersionTrack,
+  QdnResourceRef,
+} from '../../../types/domain';
 import {
   fetchQdnResourceData,
   publishMultipleResources,
   qdnJsonPublishFileName,
   publishResource,
-  searchQdnResources,
 } from '../../../qortium/qdn';
+import { searchAllQdnResources } from '../../../qortium/searchAll';
+import { readAhead } from '../../../utils/mapConcurrent';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
 import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
@@ -199,17 +205,50 @@ async function loadReviewRecordsInternal(
   stationPublisherName: string,
   ownerAddress: string,
 ): Promise<{ reviews: ListenerPlaylistSubmissionReview[]; incomplete: boolean }> {
-  const results = await searchQdnResources({
+  const { results, complete } = await searchAllQdnResources({
     service: 'JSON',
     query: 'nodefm-lp-sub-',
     prefix: true,
     mode: 'ALL',
-    limit: 1000,
     includeMetadata: true,
   });
 
+  const submissionRefs = new Map<string, QdnResourceRef>();
+  for (const result of results) {
+    const metadata = metadataFromResult(result);
+    if (
+      !metadata ||
+      !isListenerPlaylistSubmissionIdentifier(metadata.identifier) ||
+      isListenerPlaylistSubmissionModerationIdentifier(metadata.identifier)
+    ) {
+      continue;
+    }
+    submissionRefs.set(`${metadata.publisherName}\u0000${metadata.identifier}`, {
+      service: metadata.service,
+      name: metadata.publisherName,
+      identifier: metadata.identifier,
+    });
+  }
+  const readSubmission = await readAhead(submissionRefs.keys(), (key) =>
+    fetchQdnResourceData(submissionRefs.get(key)!),
+  );
+  const readModeration = await readAhead(
+    [...submissionRefs.keys()].flatMap((key) => {
+      try {
+        const submission = deserializeListenerPlaylistSubmission(readSubmission(key));
+        return submission
+          ? [getListenerPlaylistSubmissionModerationQdnIdentifier(submission.submissionId)]
+          : [];
+      } catch {
+        return [];
+      }
+    }),
+    (identifier) =>
+      fetchQdnResourceData({ service: 'JSON', name: stationPublisherName, identifier }),
+  );
+
   const nextReviews: ListenerPlaylistSubmissionReview[] = [];
-  let nextIncomplete = false;
+  let nextIncomplete = !complete;
   const seen = new Set<string>();
 
   for (const result of results) {
@@ -228,11 +267,7 @@ async function loadReviewRecordsInternal(
 
     let payload: unknown;
     try {
-      payload = await fetchQdnResourceData({
-        service: metadata.service,
-        name: metadata.publisherName,
-        identifier: metadata.identifier,
-      });
+      payload = readSubmission(uniqueKey);
     } catch (fetchError) {
       // A listener blocked by the node's operator is hidden on purpose.
       if (isConfirmedQdnNotFoundError(fetchError) || isBlockedQdnNameError(fetchError)) {
@@ -260,11 +295,9 @@ async function loadReviewRecordsInternal(
     let moderationError: string | undefined;
 
     try {
-      const moderationPayload = await fetchQdnResourceData({
-        service: 'JSON',
-        name: stationPublisherName,
-        identifier: getListenerPlaylistSubmissionModerationQdnIdentifier(submission.submissionId),
-      });
+      const moderationPayload = readModeration(
+        getListenerPlaylistSubmissionModerationQdnIdentifier(submission.submissionId),
+      );
       const parsed = deserializeListenerPlaylistSubmissionModeration(moderationPayload);
 
       if (!parsed || parsed.submissionId !== submission.submissionId) {

@@ -9,6 +9,7 @@
 
 import type { ListenerTrackSubmission, SubmissionModeration, Track } from '../../../types/domain';
 import { fetchQdnResourceData, searchQdnResources } from '../../../qortium/qdn';
+import { readAhead } from '../../../utils/mapConcurrent';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
   deserializeSubmissionFromQdn,
@@ -143,6 +144,29 @@ async function loadListenerUploadsInternal(
     includeMetadata: true,
   });
 
+  const identifiers = results.flatMap(({ identifier }) =>
+    identifier &&
+    isSubmissionQdnIdentifier(identifier) &&
+    !isSubmissionModerationQdnIdentifier(identifier)
+      ? [identifier]
+      : [],
+  );
+  const readSubmission = await readAhead(identifiers, (identifier) =>
+    fetchQdnResourceData({ service: 'JSON', name: ownerName, identifier }),
+  );
+  const readModeration = await readAhead(
+    identifiers.flatMap((identifier) => {
+      try {
+        const submission = deserializeSubmissionFromQdn(readSubmission(identifier));
+        return submission ? [getSubmissionModerationQdnIdentifier(submission.submissionId)] : [];
+      } catch {
+        return [];
+      }
+    }),
+    (identifier) =>
+      fetchQdnResourceData({ service: 'JSON', name: stationPublisherName, identifier }),
+  );
+
   const nextUploads: ListenerUpload[] = [];
   const seen = new Set<string>();
   let nextIncomplete = false;
@@ -159,11 +183,7 @@ async function loadListenerUploadsInternal(
 
     let payload: unknown;
     try {
-      payload = await fetchQdnResourceData({
-        service: 'JSON',
-        name: ownerName,
-        identifier,
-      });
+      payload = readSubmission(identifier);
     } catch (fetchError) {
       if (!isConfirmedQdnNotFoundError(fetchError)) {
         nextIncomplete = true;
@@ -192,11 +212,9 @@ async function loadListenerUploadsInternal(
     let moderationError: string | undefined;
 
     try {
-      const moderationPayload = await fetchQdnResourceData({
-        service: 'JSON',
-        name: stationPublisherName,
-        identifier: getSubmissionModerationQdnIdentifier(submission.submissionId),
-      });
+      const moderationPayload = readModeration(
+        getSubmissionModerationQdnIdentifier(submission.submissionId),
+      );
       const parsedModeration = deserializeSubmissionModerationFromQdn(moderationPayload);
 
       if (

@@ -37,7 +37,7 @@ import {
   serializeDynamicProgramOccurrenceForQdn,
   type CreateDynamicProgramDefinitionInput,
 } from './requestShowService';
-import { mapWithConcurrency } from '../../../utils/mapConcurrent';
+import { mapWithConcurrency, readAhead } from '../../../utils/mapConcurrent';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 
 type RequestShowListener = () => void;
@@ -323,8 +323,12 @@ export async function loadRequestShowStore(ownerName: string, ownerAddress: stri
     const definitions: DynamicProgramDefinition[] = [];
     const occurrences: DynamicProgramOccurrence[] = [];
 
+    const readRecord = await readAhead(identifiers, (identifier) =>
+      fetchRequestShowRecord(ownerName, identifier),
+    );
+
     for (const identifier of identifiers) {
-      const payload = await fetchRequestShowRecord(ownerName, identifier);
+      const payload = readRecord(identifier);
 
       if (identifier.startsWith(REQUEST_SHOW_OCCURRENCE_IDENTIFIER_PREFIX)) {
         const occurrence = deserializeDynamicProgramOccurrenceFromQdn(payload);

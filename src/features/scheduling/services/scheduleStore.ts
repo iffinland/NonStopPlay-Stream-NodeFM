@@ -48,7 +48,7 @@ import { formatZonedDateInput } from './timezone';
 import { parseUtcTimestampMs } from './scheduleService';
 import { hasStationAccess } from '../../../qortium/stationAccess';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
-import { mapWithConcurrency } from '../../../utils/mapConcurrent';
+import { mapWithConcurrency, readAhead } from '../../../utils/mapConcurrent';
 import {
   generateRequestShowOccurrence,
   getRequestShowOccurrenceQdnIdentifier,
@@ -550,8 +550,12 @@ export async function loadScheduleStore(ownerName: string, ownerAddress: string)
     const loadedRecurrences: ScheduleRecurrence[] = [];
     const unavailableIdentifiers: string[] = [];
 
+    const readRecord = await readAhead(identifiers, (identifier) =>
+      fetchScheduleRecord(ownerName, identifier),
+    );
+
     for (const identifier of identifiers) {
-      const read = await fetchScheduleRecord(ownerName, identifier);
+      const read = readRecord(identifier);
 
       if (read.status === 'tombstone') {
         continue;

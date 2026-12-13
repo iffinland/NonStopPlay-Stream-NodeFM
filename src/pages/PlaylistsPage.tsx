@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
+import { TrackCover } from '../features/library/components/TrackCover';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useStation } from '../features/station';
@@ -98,13 +99,15 @@ export default function PlaylistsPage() {
                     playlist.versionStatus === 'ready' ? '' : ' public-playlist-card--unavailable'
                   }`}
                 >
-                  {playlist.coverUrl ? (
-                    <img className="public-playlist-card__cover" src={playlist.coverUrl} alt="" />
-                  ) : (
-                    <div className="public-playlist-card__cover-placeholder" aria-hidden="true">
-                      <span className="signal-cover__core" />
-                    </div>
-                  )}
+                  <TrackCover
+                    cover={playlist.cover}
+                    className="public-playlist-card__cover"
+                    placeholder={
+                      <div className="public-playlist-card__cover-placeholder" aria-hidden="true">
+                        <span className="signal-cover__core" />
+                      </div>
+                    }
+                  />
                   <div className="public-playlist-card__info">
                     <h3 className="public-playlist-card__title">{playlist.title}</h3>
                     {playlist.description && (

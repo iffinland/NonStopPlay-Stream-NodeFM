@@ -14,9 +14,15 @@ type TrackCoverProps = {
   cover?: QdnResourceRef;
   placeholder: ReactNode;
   alt?: string;
+  className?: string;
 };
 
-export function TrackCover({ cover, placeholder, alt = '' }: TrackCoverProps) {
+export function TrackCover({
+  cover,
+  placeholder,
+  alt = '',
+  className = 'track-card__cover-image',
+}: TrackCoverProps) {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -44,12 +50,5 @@ export function TrackCover({ cover, placeholder, alt = '' }: TrackCoverProps) {
     return <>{placeholder}</>;
   }
 
-  return (
-    <img
-      className="track-card__cover-image"
-      src={coverUrl}
-      alt={alt}
-      onError={() => setFailed(true)}
-    />
-  );
+  return <img className={className} src={coverUrl} alt={alt} onError={() => setFailed(true)} />;
 }

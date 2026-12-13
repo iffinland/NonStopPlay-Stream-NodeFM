@@ -22,10 +22,11 @@ import {
   fetchQdnResourceData,
   publishMultipleResources,
   publishResource,
-  searchQdnResources,
   qdnJsonPublishFileName,
   type SelectPublishSourceResult,
 } from '../../../qortium/qdn';
+import { searchAllQdnResources } from '../../../qortium/searchAll';
+import { readAhead } from '../../../utils/mapConcurrent';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
 import { resolveNameWalletAddress } from '../../../qortium/identity';
 import { resolvePublishAudioDuration } from '../../../utils/localAudioDuration';
@@ -494,19 +495,54 @@ async function loadReviewRecordsInternal(
   ownerAddress: string,
 ): Promise<SubmissionLoadSnapshot> {
   const nextDiagnostics: SubmissionDiagnostic[] = [];
-  let nextIncomplete = false;
 
-  const results = await searchQdnResources({
+  const { results, complete } = await searchAllQdnResources({
     service: SUBMISSION_QDN_SERVICE,
     query: SUBMISSION_IDENTIFIER_PREFIX,
     prefix: true,
     mode: 'ALL',
-    limit: 1000,
     includeMetadata: true,
   });
+  let nextIncomplete = !complete;
+
+  const submissionRefs = new Map<string, QdnResourceRef>();
+  for (const result of results) {
+    const metadata = metadataFromResult(result);
+    if (
+      !metadata ||
+      !isSubmissionQdnIdentifier(metadata.identifier) ||
+      isSubmissionModerationQdnIdentifier(metadata.identifier)
+    ) {
+      continue;
+    }
+    submissionRefs.set(`${metadata.publisherName}\u0000${metadata.identifier}`, {
+      service: SUBMISSION_QDN_SERVICE,
+      name: metadata.publisherName,
+      identifier: metadata.identifier,
+    });
+  }
+  const readSubmission = await readAhead(submissionRefs.keys(), (key) =>
+    fetchQdnResourceData(submissionRefs.get(key)!),
+  );
 
   const pendingReviews: Array<Omit<ListenerSubmissionReview, 'status' | 'moderation'>> = [];
-  const walletByName = new Map<string, string | null>();
+  const seenSubmissions = new Set<string>();
+  const submitterNames = new Map<string, string>();
+  for (const key of submissionRefs.keys()) {
+    try {
+      const submission = deserializeSubmissionFromQdn(readSubmission(key));
+      if (!submission) continue;
+      const normalizedName = normalizeSubmissionName(submission.submitterName);
+      if (!submitterNames.has(normalizedName)) {
+        submitterNames.set(normalizedName, submission.submitterName);
+      }
+    } catch {
+      // Reported in discovery order below.
+    }
+  }
+  const readWallet = await readAhead(submitterNames.keys(), (normalizedName) =>
+    resolveNameWalletAddress(submitterNames.get(normalizedName)!).catch(() => null),
+  );
 
   for (const result of results) {
     const metadata = metadataFromResult(result);
@@ -544,22 +580,12 @@ async function loadReviewRecordsInternal(
     }
 
     const uniqueKey = `${metadata.publisherName}\u0000${metadata.identifier}`;
-    if (
-      pendingReviews.some(
-        (review) =>
-          `${review.metadata.publisherName}\u0000${review.metadata.identifier}` === uniqueKey,
-      )
-    ) {
-      continue;
-    }
+    if (seenSubmissions.has(uniqueKey)) continue;
+    seenSubmissions.add(uniqueKey);
 
     let payload: unknown;
     try {
-      payload = await fetchQdnResourceData({
-        service: SUBMISSION_QDN_SERVICE,
-        name: metadata.publisherName,
-        identifier: metadata.identifier,
-      });
+      payload = readSubmission(uniqueKey);
     } catch (fetchError) {
       if (isMissingResourceError(fetchError)) {
         nextDiagnostics.push(
@@ -603,16 +629,7 @@ async function loadReviewRecordsInternal(
       continue;
     }
 
-    const normalizedName = normalizeSubmissionName(submission.submitterName);
-    if (!walletByName.has(normalizedName)) {
-      try {
-        walletByName.set(normalizedName, await resolveNameWalletAddress(submission.submitterName));
-      } catch {
-        walletByName.set(normalizedName, null);
-      }
-    }
-
-    const resolvedAddress = walletByName.get(normalizedName);
+    const resolvedAddress = readWallet(normalizeSubmissionName(submission.submitterName));
     if (
       typeof resolvedAddress !== 'string' ||
       normalizeWalletAddress(resolvedAddress) !==
@@ -632,6 +649,17 @@ async function loadReviewRecordsInternal(
   }
 
   const nextReviews: ListenerSubmissionReview[] = [];
+  const readModeration = await readAhead(
+    pendingReviews.map(({ submission }) =>
+      getSubmissionModerationQdnIdentifier(submission.submissionId),
+    ),
+    (identifier) =>
+      fetchQdnResourceData({
+        service: SUBMISSION_QDN_SERVICE,
+        name: stationPublisherName,
+        identifier,
+      }),
+  );
 
   for (const pending of pendingReviews) {
     const submission = pending.submission;
@@ -641,11 +669,7 @@ async function loadReviewRecordsInternal(
     let moderationError: string | undefined;
 
     try {
-      const moderationPayload = await fetchQdnResourceData({
-        service: SUBMISSION_QDN_SERVICE,
-        name: stationPublisherName,
-        identifier: moderationIdentifier,
-      });
+      const moderationPayload = readModeration(moderationIdentifier);
       const parsedModeration = deserializeSubmissionModerationFromQdn(moderationPayload);
 
       if (!parsedModeration) {

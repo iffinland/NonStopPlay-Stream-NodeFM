@@ -9,6 +9,7 @@
 import type { AudioTrack } from '../../../audio/playbackTypes';
 import { ensureQdnResourceReady, getQdnResourceStreamUrl } from '../../../qortium/qdn';
 import type { Track } from '../../../types/domain';
+import { resolveTrackCoverUrl } from '../../radio/player/resolveTrackPlayback';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
 
 const URL_CONCURRENCY = 4;
@@ -24,14 +25,14 @@ export type PlaylistAudioResolution = {
 };
 
 export async function resolvePlaylistAudio(
-  entries: ReadonlyArray<{ track: Track; coverUrl?: string }>,
+  entries: ReadonlyArray<{ track: Track }>,
   options: { startIndex?: number; isCancelled?: () => boolean } = {},
 ): Promise<PlaylistAudioResolution> {
   const resolved = await mapWithConcurrency(
     entries.map((entry, index) => ({ entry, index })),
     URL_CONCURRENCY,
     async ({ entry, index }) => {
-      const { track, coverUrl } = entry;
+      const { track } = entry;
       let audio: AudioTrack | null = null;
       try {
         audio = {
@@ -39,7 +40,7 @@ export async function resolvePlaylistAudio(
           trackId: track.trackId,
           title: track.title,
           artist: track.artist,
-          coverUrl,
+          coverUrl: await resolveTrackCoverUrl(track),
           durationMs: track.durationMs,
           resource: track.audio,
         };

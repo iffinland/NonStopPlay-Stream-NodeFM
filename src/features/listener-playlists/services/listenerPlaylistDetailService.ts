@@ -8,13 +8,13 @@
  * ============================================================ */
 
 import { fetchQdnResourceData } from '../../../qortium/qdn';
+import { RECORD_READ_CONCURRENCY, mapWithConcurrency } from '../../../utils/mapConcurrent';
 import type { Playlist, PlaylistVersion, PlaylistVersionTrack, Track } from '../../../types/domain';
 import {
   deserializePlaylistFromQdn,
   deserializePlaylistVersionFromQdn,
 } from '../../playlists/services/playlistService';
 import { deserializeTrackFromQdn, getTrackQdnIdentifier } from '../../tracks/services/trackService';
-import { resolveQdnCoverUrl } from '../../radio/player/resolveTrackPlayback';
 import {
   deserializeSubmissionFromQdn,
   getSubmissionQdnIdentifier,
@@ -28,7 +28,6 @@ import {
 
 export type ListenerPlaylistDetailTrack = {
   track: Track;
-  coverUrl?: string;
 };
 
 export type ListenerPlaylistDetail = {
@@ -100,6 +99,84 @@ async function loadListenerVersionTrack(
   throw new Error(`Unsupported playlist track kind: ${String(versionTrack.kind)}`);
 }
 
+async function loadListenerPlaylist(
+  listenerName: string,
+  playlistId: string,
+): Promise<{ playlist: Playlist } | { status: 'not-found'; message: string }> {
+  let playlist: Playlist | null = null;
+  try {
+    const payload = await fetchQdnResourceData({
+      service: 'PLAYLIST',
+      name: listenerName,
+      identifier: getListenerPlaylistQdnIdentifier(playlistId),
+    });
+    playlist = deserializePlaylistFromQdn(payload);
+  } catch {
+    return {
+      status: 'not-found',
+      message: `Listener playlist could not be loaded: ${playlistId}`,
+    };
+  }
+
+  if (!playlist || playlist.playlistId !== playlistId) {
+    return { status: 'not-found', message: `Listener playlist record is invalid: ${playlistId}` };
+  }
+
+  return { playlist };
+}
+
+async function loadVersionDetail(
+  listenerName: string,
+  stationPublisherName: string,
+  playlist: Playlist,
+  versionId: string,
+): Promise<ListenerPlaylistDetailResult> {
+  let version: PlaylistVersion | null;
+  try {
+    const payload = await fetchQdnResourceData({
+      service: 'JSON',
+      name: listenerName,
+      identifier: getListenerPlaylistVersionQdnIdentifier(versionId),
+    });
+    version = deserializePlaylistVersionFromQdn(payload);
+  } catch {
+    return {
+      status: 'version-missing',
+      message: `Listener playlist version could not be loaded: ${versionId}`,
+    };
+  }
+
+  if (
+    !version ||
+    version.playlistId !== playlist.playlistId ||
+    version.versionId !== versionId ||
+    version.tracks.length === 0 ||
+    version.totalDurationMs !== version.tracks.reduce((sum, track) => sum + track.durationMs, 0)
+  ) {
+    return { status: 'version-malformed', message: 'Listener playlist version is malformed.' };
+  }
+
+  const loaded = await mapWithConcurrency(version.tracks, RECORD_READ_CONCURRENCY, (versionTrack) =>
+    loadListenerVersionTrack(versionTrack, listenerName, stationPublisherName).catch(() => null),
+  );
+  const tracks = loaded.flatMap((track) => (track ? [{ track }] : []));
+  const failedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
+    loaded[index] ? [] : [trackId],
+  );
+
+  if (failedTrackIds.length > 0) {
+    return {
+      status: 'tracks-unavailable',
+      message: `${failedTrackIds.length} track(s) could not be reconstructed.`,
+      version,
+      failedTrackIds,
+    };
+  }
+
+  return { status: 'ready', detail: { playlist, version, tracks } };
+}
+
+/** One exact version of a listener playlist, for example the submitted one. */
 export async function loadListenerPlaylistVersionDetail(
   listenerName: string,
   stationPublisherName: string,
@@ -113,85 +190,12 @@ export async function loadListenerPlaylistVersionDetail(
     };
   }
 
-  let playlist: Playlist | null = null;
-  try {
-    const payload = await fetchQdnResourceData({
-      service: 'PLAYLIST',
-      name: listenerName,
-      identifier: getListenerPlaylistQdnIdentifier(playlistId),
-    });
-    playlist = deserializePlaylistFromQdn(payload);
-  } catch {
-    return {
-      status: 'not-found',
-      message: `Listener playlist could not be loaded: ${playlistId}`,
-    };
-  }
-
-  if (!playlist || playlist.playlistId !== playlistId) {
-    return { status: 'not-found', message: `Listener playlist record is invalid: ${playlistId}` };
-  }
-
-  let version: PlaylistVersion;
-  try {
-    const payload = await fetchQdnResourceData({
-      service: 'JSON',
-      name: listenerName,
-      identifier: getListenerPlaylistVersionQdnIdentifier(versionId),
-    });
-    version = deserializePlaylistVersionFromQdn(payload) as PlaylistVersion;
-  } catch {
-    return {
-      status: 'version-missing',
-      message: `Listener playlist version could not be loaded: ${versionId}`,
-    };
-  }
-
-  if (
-    !version ||
-    version.playlistId !== playlistId ||
-    version.versionId !== versionId ||
-    version.tracks.length === 0 ||
-    version.totalDurationMs !== version.tracks.reduce((sum, track) => sum + track.durationMs, 0)
-  ) {
-    return { status: 'version-malformed', message: 'Listener playlist version is malformed.' };
-  }
-
-  const tracks: ListenerPlaylistDetailTrack[] = [];
-  const failedTrackIds: string[] = [];
-
-  for (const versionTrack of version.tracks) {
-    try {
-      const track = await loadListenerVersionTrack(
-        versionTrack,
-        listenerName,
-        stationPublisherName,
-      );
-      tracks.push({ track });
-    } catch {
-      failedTrackIds.push(versionTrack.trackId);
-    }
-  }
-
-  if (failedTrackIds.length > 0) {
-    return {
-      status: 'tracks-unavailable',
-      message: `${failedTrackIds.length} track(s) could not be reconstructed.`,
-      version,
-      failedTrackIds,
-    };
-  }
-
-  return {
-    status: 'ready',
-    detail: {
-      playlist,
-      version,
-      tracks,
-    },
-  };
+  const loaded = await loadListenerPlaylist(listenerName, playlistId);
+  if (!('playlist' in loaded)) return loaded;
+  return loadVersionDetail(listenerName, stationPublisherName, loaded.playlist, versionId);
 }
 
+/** The latest published version of a listener playlist. */
 export async function loadListenerPlaylistDetail(
   listenerName: string,
   stationPublisherName: string,
@@ -201,95 +205,11 @@ export async function loadListenerPlaylistDetail(
     return { status: 'not-found', message: 'Listener, station, and playlist IDs are required.' };
   }
 
-  let playlist: Playlist | null = null;
-  try {
-    const payload = await fetchQdnResourceData({
-      service: 'PLAYLIST',
-      name: listenerName,
-      identifier: getListenerPlaylistQdnIdentifier(playlistId),
-    });
-    playlist = deserializePlaylistFromQdn(payload);
-  } catch {
-    return {
-      status: 'not-found',
-      message: `Listener playlist could not be loaded: ${playlistId}`,
-    };
-  }
-
-  if (!playlist || playlist.playlistId !== playlistId) {
-    return { status: 'not-found', message: `Listener playlist record is invalid: ${playlistId}` };
-  }
-
+  const loaded = await loadListenerPlaylist(listenerName, playlistId);
+  if (!('playlist' in loaded)) return loaded;
+  const { playlist } = loaded;
   if (!playlist.latestVersionId) {
     return { status: 'version-missing', message: 'This playlist has no published version yet.' };
   }
-
-  let version: PlaylistVersion;
-  try {
-    const payload = await fetchQdnResourceData({
-      service: 'JSON',
-      name: listenerName,
-      identifier: getListenerPlaylistVersionQdnIdentifier(playlist.latestVersionId),
-    });
-    version = deserializePlaylistVersionFromQdn(payload) as PlaylistVersion;
-  } catch {
-    return {
-      status: 'version-missing',
-      message: `Listener playlist version could not be loaded: ${playlist.latestVersionId}`,
-    };
-  }
-
-  if (
-    !version ||
-    version.playlistId !== playlistId ||
-    version.versionId !== playlist.latestVersionId ||
-    version.tracks.length === 0 ||
-    version.totalDurationMs !== version.tracks.reduce((sum, track) => sum + track.durationMs, 0)
-  ) {
-    return { status: 'version-malformed', message: 'Listener playlist version is malformed.' };
-  }
-
-  const tracks: ListenerPlaylistDetailTrack[] = [];
-  const failedTrackIds: string[] = [];
-
-  for (const versionTrack of version.tracks) {
-    try {
-      const track = await loadListenerVersionTrack(
-        versionTrack,
-        listenerName,
-        stationPublisherName,
-      );
-      tracks.push({ track });
-    } catch {
-      failedTrackIds.push(versionTrack.trackId);
-    }
-  }
-
-  if (failedTrackIds.length > 0) {
-    return {
-      status: 'tracks-unavailable',
-      message: `${failedTrackIds.length} track(s) could not be reconstructed.`,
-      version,
-      failedTrackIds,
-    };
-  }
-
-  const tracksWithCovers = await Promise.all(
-    tracks.map(async (entry) => {
-      if (!entry.track.cover) return entry;
-      return {
-        ...entry,
-        coverUrl: await resolveQdnCoverUrl(entry.track.cover),
-      };
-    }),
-  );
-
-  return {
-    status: 'ready',
-    detail: {
-      playlist,
-      version,
-      tracks: tracksWithCovers,
-    },
-  };
+  return loadVersionDetail(listenerName, stationPublisherName, playlist, playlist.latestVersionId);
 }

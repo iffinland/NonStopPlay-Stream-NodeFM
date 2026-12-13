@@ -14,6 +14,7 @@ import {
   searchQdnResources,
   deleteQdnResource,
 } from '../../../qortium/qdn';
+import { readAhead } from '../../../utils/mapConcurrent';
 import type { PublishMultipleResource } from '../../../qortium/qdn';
 import {
   createPlaylist,
@@ -228,8 +229,9 @@ export async function loadPlaylistStore(ownerName: string, ownerAddress: string)
   notify();
 
   try {
-    // Load playlists — search by identifier prefix under the owner's name
-    const playlistResults = await searchQdnResources({
+    // Both discovery searches run at the same time; a version search failure is
+    // handled where its result is used.
+    const playlistSearch = searchQdnResources({
       service: PLAYLIST_SERVICE,
       name: ownerName,
       query: PLAYLIST_IDENTIFIER_PREFIX,
@@ -237,6 +239,27 @@ export async function loadPlaylistStore(ownerName: string, ownerAddress: string)
       limit: 500,
       includeMetadata: true,
     });
+    const versionSearch = searchQdnResources({
+      service: VERSION_SERVICE,
+      name: ownerName,
+      query: VERSION_IDENTIFIER_PREFIX,
+      prefix: true,
+      limit: 1000,
+      includeMetadata: true,
+    });
+    versionSearch.catch(() => undefined);
+
+    const playlistResults = await playlistSearch;
+    const readPlaylist = await readAhead(
+      playlistResults.flatMap(({ identifier }) =>
+        identifier?.startsWith(PLAYLIST_IDENTIFIER_PREFIX) &&
+        !identifier.startsWith(VERSION_IDENTIFIER_PREFIX)
+          ? [identifier]
+          : [],
+      ),
+      (identifier) =>
+        fetchQdnResourceData({ service: PLAYLIST_SERVICE, name: ownerName, identifier }),
+    );
 
     const loaded: Playlist[] = [];
     const diagnostics: PlaylistStoreDiagnostic[] = [];
@@ -252,11 +275,7 @@ export async function loadPlaylistStore(ownerName: string, ownerAddress: string)
       const identifier = result.identifier;
 
       try {
-        const payload = await fetchQdnResourceData({
-          service: PLAYLIST_SERVICE,
-          name: ownerName,
-          identifier,
-        });
+        const payload = readPlaylist(identifier);
         const playlist = deserializePlaylistFromQdn(payload);
 
         if (!playlist) {
@@ -315,14 +334,14 @@ export async function loadPlaylistStore(ownerName: string, ownerAddress: string)
     const versionMap = new Map<string, PlaylistVersion[]>();
     const seenVersionIdentifiers = new Set<string>();
 
-    const versionResults = await searchQdnResources({
-      service: VERSION_SERVICE,
-      name: ownerName,
-      query: VERSION_IDENTIFIER_PREFIX,
-      prefix: true,
-      limit: 1000,
-      includeMetadata: true,
-    });
+    const versionResults = await versionSearch;
+    const readVersion = await readAhead(
+      versionResults.flatMap(({ identifier }) =>
+        identifier?.startsWith(VERSION_IDENTIFIER_PREFIX) ? [identifier] : [],
+      ),
+      (identifier) =>
+        fetchQdnResourceData({ service: VERSION_SERVICE, name: ownerName, identifier }),
+    );
 
     for (const result of versionResults) {
       if (!result.identifier || !result.identifier.startsWith(VERSION_IDENTIFIER_PREFIX)) continue;
@@ -331,11 +350,7 @@ export async function loadPlaylistStore(ownerName: string, ownerAddress: string)
       const identifier = result.identifier;
 
       try {
-        const payload = await fetchQdnResourceData({
-          service: VERSION_SERVICE,
-          name: ownerName,
-          identifier,
-        });
+        const payload = readVersion(identifier);
         const version = deserializePlaylistVersionFromQdn(payload);
 
         if (!version) {

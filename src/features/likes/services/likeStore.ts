@@ -10,10 +10,10 @@ import {
   fetchQdnResourceData,
   publishResource,
   qdnJsonPublishFileName,
-  searchQdnResources,
 } from '../../../qortium/qdn';
 import { resolveNameWalletAddress } from '../../../qortium/identity';
 import { isBlockedQdnNameError, isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
+import { searchAllQdnResources } from '../../../qortium/searchAll';
 import { mapWithConcurrency } from '../../../utils/mapConcurrent';
 import type { TrackLikeAggregate, TrackLikeRecord } from './likeService';
 import {
@@ -170,12 +170,11 @@ function resourceMetadata(result: {
 async function loadLikeRecordsInternal(): Promise<void> {
   likeIncomplete = false;
 
-  const results = await searchQdnResources({
+  const { results, complete } = await searchAllQdnResources({
     service: LIKE_QDN_SERVICE,
     query: LIKE_IDENTIFIER_PREFIX,
     prefix: true,
     mode: 'ALL',
-    limit: 1000,
     includeMetadata: true,
   });
 
@@ -307,6 +306,7 @@ async function loadLikeRecordsInternal(): Promise<void> {
   likeRecords = loaded;
   likeDiagnostics = diagnostics;
   likeIncomplete =
+    !complete ||
     likeIncomplete ||
     diagnostics.some((diagnostic) => diagnostic.detail.startsWith('Like resource is unavailable'));
   likeLoaded = true;

@@ -8,6 +8,12 @@
  * ============================================================ */
 
 import { fetchQdnResourceData, searchQdnResources } from '../../../qortium/qdn';
+import { searchAllQdnResources } from '../../../qortium/searchAll';
+import {
+  RECORD_READ_CONCURRENCY,
+  mapWithConcurrency,
+  readAhead,
+} from '../../../utils/mapConcurrent';
 import type { Playlist, PlaylistVersion, Track } from '../../../types/domain';
 import {
   deserializePlaylistFromQdn,
@@ -16,7 +22,6 @@ import {
   getPlaylistVersionQdnIdentifier,
 } from './playlistService';
 import { deserializeTrackFromQdn, getTrackQdnIdentifier } from '../../tracks/services/trackService';
-import { resolveQdnCoverUrl } from '../../radio/player/resolveTrackPlayback';
 import {
   getQdnResourceReadErrorCode,
   isBlockedQdnNameError,
@@ -58,12 +63,10 @@ export type PublicPlaylist = Playlist & {
   totalDurationMs: number;
   versionStatus: PublicPlaylistVersionStatus;
   versionError?: string;
-  coverUrl?: string;
 };
 
 export type PublicPlaylistTrack = {
   track: Track;
-  coverUrl?: string;
 };
 
 export type PublicPlaylistDetail = {
@@ -147,22 +150,12 @@ async function loadPlaylistVersionForRef(
   return version;
 }
 
-async function resolveCoverUrlForPlaylist(playlist: Playlist): Promise<string | undefined> {
-  if (!playlist.cover) {
-    return undefined;
-  }
-
-  return resolveQdnCoverUrl(playlist.cover);
-}
-
 async function buildPublicPlaylist(
   publisherName: string,
   qdnIdentifier: string,
   playlist: Playlist,
   kind: 'station' | 'listener',
 ): Promise<PublicPlaylist> {
-  const coverUrl = await resolveCoverUrlForPlaylist(playlist);
-
   try {
     const versionRef =
       kind === 'listener'
@@ -188,7 +181,6 @@ async function buildPublicPlaylist(
       trackCount: version.tracks.length,
       totalDurationMs: version.totalDurationMs,
       versionStatus: 'ready',
-      coverUrl,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Playlist version unavailable.';
@@ -207,7 +199,6 @@ async function buildPublicPlaylist(
       totalDurationMs: 0,
       versionStatus,
       versionError: message,
-      coverUrl,
     };
   }
 }
@@ -219,24 +210,24 @@ export async function loadPublicPlaylists(
     return { status: 'complete', playlists: [], diagnostics: [] };
   }
 
-  const stationResults = await searchQdnResources({
-    service: PLAYLIST_SERVICE,
-    name: publisherName,
-    query: PLAYLIST_IDENTIFIER_PREFIX,
-    prefix: true,
-    mode: 'ALL',
-    limit: 500,
-    includeMetadata: true,
-  });
-
-  const listenerResults = await searchQdnResources({
-    service: PLAYLIST_SERVICE,
-    query: LISTENER_PLAYLIST_IDENTIFIER_PREFIX,
-    prefix: true,
-    mode: 'ALL',
-    limit: 500,
-    includeMetadata: true,
-  });
+  const [stationResults, { results: listenerResults, complete }] = await Promise.all([
+    searchQdnResources({
+      service: PLAYLIST_SERVICE,
+      name: publisherName,
+      query: PLAYLIST_IDENTIFIER_PREFIX,
+      prefix: true,
+      mode: 'ALL',
+      limit: 500,
+      includeMetadata: true,
+    }),
+    searchAllQdnResources({
+      service: PLAYLIST_SERVICE,
+      query: LISTENER_PLAYLIST_IDENTIFIER_PREFIX,
+      prefix: true,
+      mode: 'ALL',
+      includeMetadata: true,
+    }),
+  ]);
 
   const uniqueRefs = new Map<string, { name: string; identifier: string }>();
 
@@ -268,18 +259,33 @@ export async function loadPublicPlaylists(
 
   const playlists: PublicPlaylist[] = [];
   const diagnostics: PublicPlaylistDiagnostic[] = [];
-  let incomplete = false;
+  let incomplete = !complete;
 
-  for (const ref of uniqueRefs.values()) {
-    try {
-      const payload = await fetchQdnResourceData({
+  // Each read loads the playlist and, when it is public, its version.
+  const readPlaylist = await readAhead(uniqueRefs.keys(), async (key) => {
+    const ref = uniqueRefs.get(key)!;
+    const playlist = deserializePlaylistFromQdn(
+      await fetchQdnResourceData({
         service: PLAYLIST_SERVICE,
         name: ref.name,
         identifier: ref.identifier,
-      });
-      const playlist = deserializePlaylistFromQdn(payload);
+      }),
+    );
+    if (!playlist) return 'malformed';
+    if (!isPublicPlaylist(playlist)) return 'private';
+    return buildPublicPlaylist(
+      ref.name,
+      ref.identifier,
+      playlist,
+      ref.identifier.startsWith(LISTENER_PLAYLIST_IDENTIFIER_PREFIX) ? 'listener' : 'station',
+    );
+  });
 
-      if (!playlist) {
+  for (const [key, ref] of uniqueRefs) {
+    try {
+      const publicPlaylist = readPlaylist(key);
+
+      if (publicPlaylist === 'malformed') {
         diagnostics.push({
           qdnIdentifier: ref.identifier,
           code: 'MALFORMED_RESOURCE',
@@ -289,14 +295,8 @@ export async function loadPublicPlaylists(
         continue;
       }
 
-      if (!isPublicPlaylist(playlist)) {
-        continue;
-      }
+      if (publicPlaylist === 'private') continue;
 
-      const kind = ref.identifier.startsWith(LISTENER_PLAYLIST_IDENTIFIER_PREFIX)
-        ? 'listener'
-        : 'station';
-      const publicPlaylist = await buildPublicPlaylist(ref.name, ref.identifier, playlist, kind);
       playlists.push(publicPlaylist);
 
       if (publicPlaylist.versionStatus !== 'ready') {
@@ -382,7 +382,6 @@ async function loadPublicListenerPlaylistDetail(
     return {
       status: 'tracks-unavailable',
       message: listenerDetail.message,
-      playlist: listenerDetail.version ? undefined : undefined,
       version: listenerDetail.version,
       failedTrackIds: listenerDetail.failedTrackIds,
       publisherName: listenerName,
@@ -404,10 +403,7 @@ async function loadPublicListenerPlaylistDetail(
       playlist: listenerDetail.detail.playlist,
       publisherName: listenerName,
       version: listenerDetail.detail.version,
-      tracks: listenerDetail.detail.tracks.map((entry) => ({
-        track: entry.track,
-        coverUrl: entry.coverUrl,
-      })),
+      tracks: listenerDetail.detail.tracks,
     },
   };
 }
@@ -494,28 +490,27 @@ export async function loadPublicPlaylistDetail(
     };
   }
 
-  const tracks: PublicPlaylistTrack[] = [];
-  const failedTrackIds: string[] = [];
-
-  for (const versionTrack of version.tracks) {
-    try {
-      const payload = await fetchQdnResourceData({
-        service: TRACK_SERVICE,
-        name: publisherName,
-        identifier: getTrackQdnIdentifier(versionTrack.trackId),
-      });
-      const track = deserializeTrackFromQdn(payload);
-
-      if (!track || track.trackId !== versionTrack.trackId) {
-        failedTrackIds.push(versionTrack.trackId);
-        continue;
+  const loaded = await mapWithConcurrency(
+    version.tracks,
+    RECORD_READ_CONCURRENCY,
+    async ({ trackId }) => {
+      try {
+        const payload = await fetchQdnResourceData({
+          service: TRACK_SERVICE,
+          name: publisherName,
+          identifier: getTrackQdnIdentifier(trackId),
+        });
+        const track = deserializeTrackFromQdn(payload);
+        return track?.trackId === trackId ? track : null;
+      } catch {
+        return null;
       }
-
-      tracks.push({ track });
-    } catch {
-      failedTrackIds.push(versionTrack.trackId);
-    }
-  }
+    },
+  );
+  const tracks: PublicPlaylistTrack[] = loaded.flatMap((track) => (track ? [{ track }] : []));
+  const failedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
+    loaded[index] ? [] : [trackId],
+  );
 
   if (failedTrackIds.length > 0) {
     return {
@@ -528,26 +523,13 @@ export async function loadPublicPlaylistDetail(
     };
   }
 
-  const tracksWithCovers = await Promise.all(
-    tracks.map(async (entry) => {
-      if (!entry.track.cover) {
-        return entry;
-      }
-
-      return {
-        ...entry,
-        coverUrl: await resolveQdnCoverUrl(entry.track.cover),
-      };
-    }),
-  );
-
   return {
     status: 'ready',
     detail: {
       playlist,
       publisherName,
       version,
-      tracks: tracksWithCovers,
+      tracks,
     },
   };
 }

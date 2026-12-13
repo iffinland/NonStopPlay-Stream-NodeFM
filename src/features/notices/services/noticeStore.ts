@@ -15,6 +15,7 @@ import {
   publishResource,
   searchQdnResources,
 } from '../../../qortium/qdn';
+import { readAhead } from '../../../utils/mapConcurrent';
 import type { StationNotice } from '../../../types/domain';
 import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import {
@@ -91,6 +92,18 @@ async function loadNoticeRecordsInternal(publisherName: string): Promise<void> {
     includeMetadata: true,
   });
 
+  const readNotice = await readAhead(
+    results.flatMap((result) => {
+      const metadata = metadataFromResult(result);
+      return metadata?.publisherName === publisherName &&
+        metadata.identifier.startsWith(NOTICE_IDENTIFIER_PREFIX)
+        ? [metadata.identifier]
+        : [];
+    }),
+    (identifier) =>
+      fetchQdnResourceData({ service: NOTICE_QDN_SERVICE, name: publisherName, identifier }),
+  );
+
   const loaded: NoticeRecord[] = [];
   const diagnostics: NoticeDiagnostic[] = [];
   const seenIdentifiers = new Set<string>();
@@ -132,11 +145,7 @@ async function loadNoticeRecordsInternal(publisherName: string): Promise<void> {
     let payload: unknown;
 
     try {
-      payload = await fetchQdnResourceData({
-        service: NOTICE_QDN_SERVICE,
-        name: metadata.publisherName,
-        identifier: metadata.identifier,
-      });
+      payload = readNotice(metadata.identifier);
     } catch (error) {
       // A confirmed absence and a transient read failure both leave this
       // notice unknown: keep the partial result and mark the load incomplete

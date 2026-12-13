@@ -21,6 +21,8 @@ export type QdnSearchParams = {
   reverse?: boolean;
   mode?: 'ALL' | 'LATEST';
   limit?: number;
+  /** Skip this many matches; used to read long results page by page. */
+  offset?: number;
   includeMetadata?: boolean;
   includeStatus?: boolean;
   prefix?: boolean;
@@ -68,6 +70,7 @@ export async function searchQdnResources(params: QdnSearchParams): Promise<QdnRe
   if (params.query) payload.query = params.query;
   if (params.identifier) payload.identifier = params.identifier;
   if (params.reverse) payload.reverse = true;
+  if (params.offset) payload.offset = params.offset;
   if (params.includeMetadata) payload.includeMetadata = true;
   if (params.includeStatus) payload.includeStatus = true;
   if (params.prefix) payload.prefix = true;

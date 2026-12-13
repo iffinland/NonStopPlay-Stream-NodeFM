@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { resolvePlaylistAudio } from '../features/playlists/services/playlistAudio';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
+import { TrackCover } from '../features/library/components/TrackCover';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useStation } from '../features/station';
@@ -198,22 +199,26 @@ export default function PlaylistDetailPage() {
   }
 
   const { playlist, version, tracks } = result.detail;
-  const coverUrl =
-    mode === 'PLAYLIST' && currentTrack?.coverUrl
-      ? currentTrack.coverUrl
-      : (tracks.find((item) => item.coverUrl)?.coverUrl ?? undefined);
+  // The playing track's own cover, otherwise the first one in the playlist.
+  const playingTrack =
+    mode === 'PLAYLIST'
+      ? tracks.find((item) => item.track.trackId === currentTrack?.trackId)?.track
+      : undefined;
+  const cover = playingTrack?.cover ?? tracks.find((item) => item.track.cover)?.track.cover;
 
   return (
     <PageShell title={playlist.title}>
       <div className="playlist-detail">
         <div className="playlist-detail__header">
-          {coverUrl ? (
-            <img className="playlist-detail__cover" src={coverUrl} alt="" />
-          ) : (
-            <div className="playlist-detail__cover-placeholder" aria-hidden="true">
-              <span className="signal-cover__core signal-cover__core--lg" />
-            </div>
-          )}
+          <TrackCover
+            cover={cover}
+            className="playlist-detail__cover"
+            placeholder={
+              <div className="playlist-detail__cover-placeholder" aria-hidden="true">
+                <span className="signal-cover__core signal-cover__core--lg" />
+              </div>
+            }
+          />
           <div className="playlist-detail__info">
             <h2 className="playlist-detail__title">{playlist.title}</h2>
             {playlist.description && (
