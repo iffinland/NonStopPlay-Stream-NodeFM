@@ -8,19 +8,18 @@ Working repository: <https://github.com/iffinland/NonStopPlay-Stream-NodeFM>.
 
 ## Runtime-accepted Qortal release
 
-**0.1.0-qortal-rc.9 — owner runtime and all tests passed (2026-11-22).**
-The owner authorized the complete main update and official GitHub release.
+**0.1.0-qortal-rc.10 — tested and accepted by the owner in Qortal Hub (2026-12-14).**
 
-- [Release page](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/tag/v0.1.0-qortal-rc.9)
-- [Runtime APP ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.9/NodeFM_0.1.0-qortal-rc.9.zip)
-- [Release source ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.9/NodeFM_0.1.0-qortal-rc.9_release-source.zip)
-- [SHA256SUMS](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.9/SHA256SUMS)
+- [Release page](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/tag/v0.1.0-qortal-rc.10)
+- [Runtime APP ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.10/NodeFM_0.1.0-qortal-rc.10.zip)
+- [Release source ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.10/NodeFM_0.1.0-qortal-rc.10_release-source.zip)
+- [SHA256SUMS](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.10/SHA256SUMS)
 
-The runtime ZIP is exactly the tested RC.9 archive, with index.html and LICENSE
-at root. Publish it as the existing default-identifier APP, `qortal://APP/NodeFM/`.
-The source ZIP contains the release commit, finalized docs and a file checksum
-snapshot. See [release notes](docs/RELEASE-NOTES-RC9.md) and
-[owner acceptance](reports/QORTAL-RC9-ACCEPTANCE.md).
+The runtime ZIP is exactly the tested archive, with index.html and LICENSE at
+root. Publish it as the existing default-identifier APP, `qortal://APP/NodeFM/`.
+The source ZIP contains the release commit, documentation and a file checksum
+snapshot. See [release notes](docs/RELEASE-NOTES-RC10.md) and
+[owner acceptance](reports/QORTAL-RC10-ACCEPTANCE.md).
 
 Implemented and accepted:
 
@@ -39,9 +38,7 @@ See [user/station guide](docs/USER-GUIDE.md),
 Keep Hub/the APP open for supported playback; Android background operation is
 outside this release's scope. Update/reopen all working APP tabs.
 
-## After RC.9 (not released yet)
-
-Prepared on local branches and not part of the release above:
+## New in RC.10
 
 - the radio starts without long waits, continues while a track downloads and
   opens from the last known station data;
@@ -108,9 +105,9 @@ Durable specifications:
 
 ## Verification and workflow
 
-RC.9: **119 test files / 993 tests passed**, with TypeScript/Vite production build,
-ESLint, formatting and whitespace checks. Owner RC.9 native runtime passed.
-See [acceptance and release provenance](reports/QORTAL-RC9-ACCEPTANCE.md).
+**143 test files / 1190 tests passed**, with TypeScript/Vite production build,
+ESLint, formatting and whitespace checks. The owner tested RC.10 in Qortal Hub.
+See [acceptance and release provenance](reports/QORTAL-RC10-ACCEPTANCE.md).
 Controlled host fixtures supplement that runtime result; tests send no live
 QDN publication, payment or Chat.
 

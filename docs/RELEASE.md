@@ -2,14 +2,13 @@
 
 ## Current accepted release
 
-`0.1.0-qortal-rc.9` passed owner native runtime and all tests on 2026-11-22.
-The owner authorized the complete main commit/push, documentation finalization
-and official release of this exact state. See
-[acceptance/provenance](../reports/QORTAL-RC9-ACCEPTANCE.md) and
-[release notes](RELEASE-NOTES-RC9.md).
+`0.1.0-qortal-rc.10` was tested and accepted by the owner in Qortal Hub on 2026-12-14. See
+[acceptance/provenance](../reports/QORTAL-RC10-ACCEPTANCE.md) and
+[release notes](RELEASE-NOTES-RC10.md). The previous release is
+[RC.9](RELEASE-NOTES-RC9.md).
 
-Runtime release ZIP is byte-identical to the accepted RC.9 archive. Source release
-ZIP is generated from the final release commit and includes the completed docs.
+The runtime release ZIP is byte-identical to the accepted archive. The source
+release ZIP is generated from the final release commit and includes the docs.
 The release's SHA256SUMS identifies both ZIPs.
 
 `package.json` and the root lockfile package record are the Qortal build version.
@@ -67,7 +66,7 @@ source files/journal, use read-only exact verification, and continue only the
 remaining steps. Hub approves signing and fees. A node-read failure after a
 transaction is not proof that publication failed.
 
-The accumulated port phases and RC.9 UI/batch work are owner-runtime accepted.
+The accumulated work through RC.10 is owner-runtime accepted.
 Foreground operation while Hub/the APP is open remains the scope. Android
 background playback is excluded.
 
