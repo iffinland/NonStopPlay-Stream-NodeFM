@@ -6,7 +6,7 @@
  * from incomplete or unavailable data.
  * ============================================================ */
 
-import type { Playlist } from '../../types/domain';
+import type { DynamicProgramOccurrence, Playlist, ScheduleEvent } from '../../types/domain';
 import type { ListenerSubmissionReview } from '../listener-submissions/services/submissionStore';
 
 export type DashboardCountStatus = 'loading' | 'error' | 'ready' | 'incomplete';
@@ -54,4 +54,21 @@ export function getPublishedPlaylistCount(playlists: readonly Playlist[]): numbe
 
 export function getPendingSubmissionCount(reviews: readonly ListenerSubmissionReview[]): number {
   return reviews.filter((review) => review.status === 'PENDING').length;
+}
+
+/** Current and future Request Shows without a lineup; the default rotation replaces them. */
+export function getRequestShowsWithoutLineup(
+  events: readonly ScheduleEvent[],
+  occurrences: readonly DynamicProgramOccurrence[],
+  nowUtcMs: number,
+): ScheduleEvent[] {
+  const ready = new Set(occurrences.map((occurrence) => occurrence.scheduleEventId));
+  return events
+    .filter(
+      (event) =>
+        event.source.type === 'dynamic-program' &&
+        Date.parse(event.endUtc) > nowUtcMs &&
+        !ready.has(event.eventId),
+    )
+    .sort((left, right) => Date.parse(left.startUtc) - Date.parse(right.startUtc));
 }

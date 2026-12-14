@@ -6,6 +6,9 @@
  * verbatim copy of the previous uncached engine across representative
  * fixtures and a dense sweep of timestamps, including repeated calls
  * that hit the caches, and prove the outputs are identical.
+ *
+ * A program without a usable lineup is left out: it now falls back to the
+ * default rotation on purpose (see radioTimeline.test.ts).
  * ============================================================ */
 
 import { describe, expect, it } from 'vitest';
@@ -149,16 +152,6 @@ const scenarios: Record<string, TimelineInput> = {
     scheduleEvents: [
       playlistEvent('ok', EPOCH + 2 * HOUR, EPOCH + 3 * HOUR),
       { ...playlistEvent('bad', EPOCH + 4 * HOUR, EPOCH + 5 * HOUR), endUtc: 'not-a-date' },
-    ],
-  }),
-  'active program with an unavailable version': input({
-    scheduleEvents: [
-      playlistEvent('missing', EPOCH + 2 * HOUR, EPOCH + 3 * HOUR, 'x-playlist', 'missing-version'),
-    ],
-  }),
-  'program whose version belongs to another playlist': input({
-    scheduleEvents: [
-      playlistEvent('mismatch', EPOCH + 2 * HOUR, EPOCH + 3 * HOUR, 'wrong-playlist'),
     ],
   }),
   'invalid default version': input({

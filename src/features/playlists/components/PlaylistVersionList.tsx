@@ -17,11 +17,13 @@ type PlaylistVersionListProps = {
   references: ReadonlyMap<string, PlaylistVersionReference[]>;
   /** Until the schedule is known, nothing may be deleted. */
   scheduleLoaded: boolean;
-  /** `delete:<versionId>` or `restore:<versionId>` while that action runs. */
+  /** `delete:`, `restore:` or `on-air:` and the version ID while that action runs. */
   busy: string | null;
   result: string | null;
   onRestore: (versionId: string) => void;
   onDelete: (versionId: string) => void;
+  /** Absent until a station exists to play the version. */
+  onPutOnAir?: (versionId: string) => void;
 };
 
 export const PlaylistVersionList = memo(function PlaylistVersionList({
@@ -34,6 +36,7 @@ export const PlaylistVersionList = memo(function PlaylistVersionList({
   result,
   onRestore,
   onDelete,
+  onPutOnAir,
 }: PlaylistVersionListProps) {
   return (
     <div className="playlist-editor__versions">
@@ -75,6 +78,17 @@ export const PlaylistVersionList = memo(function PlaylistVersionList({
               </div>
 
               <div className="playlist-editor__version-item__actions">
+                {!isDefault && onPutOnAir && (
+                  <button
+                    className="button button--secondary"
+                    type="button"
+                    onClick={() => onPutOnAir(v.versionId)}
+                    disabled={busy !== null}
+                    title="Replaces the current default rotation of the station."
+                  >
+                    Put on Air
+                  </button>
+                )}
                 {!isLatest && (
                   <button
                     className="button button--secondary"
@@ -104,6 +118,7 @@ export const PlaylistVersionList = memo(function PlaylistVersionList({
                 )}
                 {busy === `delete:${v.versionId}` && <span>Deleting…</span>}
                 {busy === `restore:${v.versionId}` && <span>Restoring…</span>}
+                {busy === `on-air:${v.versionId}` && <span>Putting on air…</span>}
               </div>
             </div>
           );

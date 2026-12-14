@@ -49,7 +49,7 @@ export default function PlaylistEditorPage() {
   const { playlistId } = useParams<{ playlistId: string }>();
   const navigate = useNavigate();
   const { ownerAddress } = useStationIdentity();
-  const { station } = useStation();
+  const { station, saveStation } = useStation();
   const {
     events: scheduleEvents,
     recurrences: scheduleRecurrences,
@@ -443,6 +443,41 @@ export default function PlaylistEditorPage() {
     ],
   );
 
+  const handlePutOnAir = useCallback(
+    async (versionId: string) => {
+      if (!playlist || versionActionBusy) return;
+
+      setVersionActionBusy(`on-air:${versionId}`);
+      setVersionActionResult(null);
+      setError(null);
+      beginTransaction('Put on Air', 'Use this version as the default rotation');
+
+      try {
+        await saveStation({
+          defaultRotationPlaylistId: playlist.playlistId,
+          defaultRotationPlaylistVersionId: versionId,
+        });
+        const message =
+          'This version is now the default rotation. Listeners hear it once the change has spread.';
+        finishTransactionSuccess(message);
+        setVersionActionResult(message);
+        setPublishResult(null);
+      } catch (err) {
+        setError(finishTransactionError(err, 'Failed to put this version on air.'));
+      } finally {
+        setVersionActionBusy(null);
+      }
+    },
+    [
+      beginTransaction,
+      finishTransactionError,
+      finishTransactionSuccess,
+      playlist,
+      saveStation,
+      versionActionBusy,
+    ],
+  );
+
   const handleRestoreVersion = useCallback(
     async (versionId: string) => {
       if (!playlist || versionActionBusy) return;
@@ -594,6 +629,18 @@ export default function PlaylistEditorPage() {
 
         {error && <p className="form-error">{error}</p>}
         {publishResult && <p className="form-success">{publishResult}</p>}
+        {publishResult &&
+          station &&
+          latestVersion &&
+          latestVersion.versionId !== station.defaultRotationPlaylistVersionId && (
+            <p className="form-hint">
+              The station does not play a new version by itself. Press Put on Air under Published
+              Versions to make it the default rotation, or choose it for a scheduled program.
+            </p>
+          )}
+        <p className="form-hint">
+          The default rotation is always shuffled. A scheduled program can keep the order below.
+        </p>
 
         <div className="playlist-editor__stats">
           <span>{draftTracks.length} tracks</span>
@@ -696,6 +743,7 @@ export default function PlaylistEditorPage() {
             result={versionActionResult}
             onRestore={handleRestoreVersion}
             onDelete={handleDeleteVersion}
+            onPutOnAir={station ? handlePutOnAir : undefined}
           />
         )}
       </div>

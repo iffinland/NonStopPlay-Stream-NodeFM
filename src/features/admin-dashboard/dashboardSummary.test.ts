@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getPendingSubmissionCount,
   getPublishedPlaylistCount,
+  getRequestShowsWithoutLineup,
   resolveDashboardCount,
 } from './dashboardSummary';
 import type { Playlist } from '../../types/domain';
@@ -103,4 +104,27 @@ describe('dashboard summary selectors', () => {
       ]),
     ).toBe(2);
   });
+});
+
+it('lists current and future Request Shows without a lineup, the first one first', () => {
+  const now = Date.parse('2026-01-02T00:00:00.000Z');
+  const event = (eventId: string, day: number, type: 'dynamic-program' | 'playlist') =>
+    ({
+      eventId,
+      startUtc: `2026-01-0${day}T10:00:00.000Z`,
+      endUtc: `2026-01-0${day}T11:00:00.000Z`,
+      source: { type },
+    }) as never;
+  const missing = getRequestShowsWithoutLineup(
+    [
+      event('later', 5, 'dynamic-program'),
+      event('next', 3, 'dynamic-program'),
+      event('ready', 4, 'dynamic-program'),
+      event('past', 1, 'dynamic-program'),
+      event('playlist', 3, 'playlist'),
+    ],
+    [{ scheduleEventId: 'ready' } as never],
+    now,
+  );
+  expect(missing.map(({ eventId }) => eventId)).toEqual(['next', 'later']);
 });

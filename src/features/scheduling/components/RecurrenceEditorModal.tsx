@@ -1,3 +1,4 @@
+import { PlaybackOrderField } from './PlaybackOrderField';
 import { ProgramPeriodDialog } from './ProgramPeriodDialog';
 import { Spinner } from '../../../components/Spinner';
 /* ============================================================
@@ -21,7 +22,7 @@ import { compileScheduleRecurrence, recurrencePeriodEnd } from '../services/recu
 import { createScheduleRecurrence } from '../services/scheduleService';
 import { formatZonedDateInput } from '../services/timezone';
 import { getNowUtcMs } from '../../radio/timeline';
-import type { ScheduleRecurrence, Track } from '../../../types/domain';
+import type { ScheduleEventSource, ScheduleRecurrence, Track } from '../../../types/domain';
 import { isValidDurationMs } from '../../../utils/duration';
 
 const DAY_OPTIONS = [
@@ -79,6 +80,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
   const [sourceType, setSourceType] = useState<'playlist' | 'dynamic-program'>('playlist');
   const [playlistId, setPlaylistId] = useState('');
   const [versionId, setVersionId] = useState('');
+  const [listedOrder, setListedOrder] = useState(false);
   const [programDefinitionId, setProgramDefinitionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +117,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
       if (recurrence.source.type === 'playlist') {
         setPlaylistId(recurrence.source.playlistId);
         setVersionId(recurrence.source.playlistVersionId);
+        setListedOrder(recurrence.source.playbackOrder === 'listed');
         setProgramDefinitionId('');
       } else {
         setPlaylistId('');
@@ -142,6 +145,16 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
       current.includes(day) ? current.filter((value) => value !== day) : [...current, day],
     );
   };
+
+  const source: ScheduleEventSource =
+    sourceType === 'playlist'
+      ? {
+          type: 'playlist',
+          playlistId,
+          playlistVersionId: versionId,
+          ...(listedOrder ? { playbackOrder: 'listed' as const } : {}),
+        }
+      : { type: 'dynamic-program', programDefinitionId };
 
   const requestShowPlan = () => {
     const definition = definitions.find(
@@ -263,10 +276,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
       const input = {
         ownerAddress,
         title: title.trim(),
-        source:
-          sourceType === 'playlist'
-            ? ({ type: 'playlist', playlistId, playlistVersionId: versionId } as const)
-            : ({ type: 'dynamic-program', programDefinitionId } as const),
+        source,
         timezone: timeZone,
         frequency,
         localStartTime: startTime,
@@ -304,10 +314,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
         input={{
           ownerAddress: ownerAddress ?? '',
           title: title.trim(),
-          source:
-            sourceType === 'playlist'
-              ? { type: 'playlist', playlistId, playlistVersionId: versionId }
-              : { type: 'dynamic-program', programDefinitionId },
+          source,
           timezone: timeZone,
           frequency,
           localStartTime: startTime,
@@ -459,6 +466,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
                 ))}
               </select>
             </label>
+            <PlaybackOrderField listed={listedOrder} onChange={setListedOrder} />
           </>
         ) : (
           <label className="form-field">

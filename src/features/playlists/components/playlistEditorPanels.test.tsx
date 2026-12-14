@@ -68,3 +68,23 @@ it('offers deleting only for versions that nothing uses', () => {
   view.rerender(<PlaylistVersionList {...props} scheduleLoaded={false} />);
   expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
+
+it('offers every version except the one already on air for the default rotation', () => {
+  const onPutOnAir = vi.fn();
+  const props = {
+    versions: [1, 2].map(version),
+    latestVersionId: 'v2',
+    defaultRotationVersionId: 'v1',
+    references: new Map(),
+    scheduleLoaded: true,
+    busy: null,
+    result: null,
+    onRestore: vi.fn(),
+    onDelete: vi.fn(),
+  };
+  const view = render(<PlaylistVersionList {...props} onPutOnAir={onPutOnAir} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Put on Air' }));
+  expect(onPutOnAir).toHaveBeenCalledExactlyOnceWith('v2');
+  view.rerender(<PlaylistVersionList {...props} />);
+  expect(screen.queryByRole('button', { name: 'Put on Air' })).toBeNull();
+});

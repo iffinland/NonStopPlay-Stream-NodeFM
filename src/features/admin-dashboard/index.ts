@@ -1,6 +1,7 @@
 export {
   getPendingSubmissionCount,
   getPublishedPlaylistCount,
+  getRequestShowsWithoutLineup,
   resolveDashboardCount,
 } from './dashboardSummary';
 export type { DashboardCountResolution, DashboardCountStatus } from './dashboardSummary';

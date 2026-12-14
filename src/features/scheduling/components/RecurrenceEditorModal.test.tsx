@@ -12,7 +12,10 @@ vi.mock('../../station', () => ({
   useStationIdentity: () => ({ publisherName: 'Station', ownerAddress: 'Q-owner' }),
 }));
 vi.mock('../../../hooks/usePlaylists', () => ({
-  usePlaylists: () => ({ playlists: [], getVersions: () => [] }),
+  usePlaylists: () => ({
+    playlists: [{ playlistId: 'p', title: 'Evening' }],
+    getVersions: () => [{ versionId: 'v', versionNumber: 1, tracks: [] }],
+  }),
 }));
 vi.mock('../../../hooks/useLibrary', () => ({
   useLibrary: () => ({ tracks: mocks.tracks, loaded: true, loading: false }),
@@ -193,4 +196,52 @@ it('restores the actual ending calendar date when editing an overnight program',
   );
   expect(mocks.save).not.toHaveBeenCalled();
   expect(mocks.single).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['single', true],
+  ['recurring', false],
+])('publishes the listed order of a %s program only when it is chosen', async (_, main) => {
+  setup(main);
+  const save = main ? mocks.single : mocks.save;
+  fireEvent.change(screen.getByLabelText('Source type'), { target: { value: 'playlist' } });
+  fireEvent.change(screen.getByLabelText('Playlist'), { target: { value: 'p' } });
+  fireEvent.change(screen.getByLabelText('Immutable playlist version'), { target: { value: 'v' } });
+  const order = screen.getByLabelText('Playback order') as HTMLSelectElement;
+  expect(order.value).toBe('shuffled');
+  fireEvent.change(order, { target: { value: 'listed' } });
+  fireEvent.click(
+    screen.getByRole('button', { name: main ? 'Schedule Program' : 'Create Recurrence' }),
+  );
+  if (!main) fireEvent.click(screen.getByRole('button', { name: 'Continue to Hub approval' }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][0].source).toEqual({
+    type: 'playlist',
+    playlistId: 'p',
+    playlistVersionId: 'v',
+    playbackOrder: 'listed',
+  });
+});
+it('keeps the listed order when an existing program is edited', () => {
+  render(
+    <ScheduleEventEditorModal
+      mode="edit"
+      event={{
+        schemaVersion: 1,
+        eventId: 'e',
+        startUtc: '2026-11-24T10:00:00.000Z',
+        endUtc: '2026-11-24T11:00:00.000Z',
+        source: {
+          type: 'playlist',
+          playlistId: 'p',
+          playlistVersionId: 'v',
+          playbackOrder: 'listed',
+        },
+        createdAt: '2026-11-22T00:00:00.000Z',
+        updatedAt: '2026-11-22T00:00:00.000Z',
+      }}
+      onClose={vi.fn()}
+    />,
+  );
+  expect((screen.getByLabelText('Playback order') as HTMLSelectElement).value).toBe('listed');
 });

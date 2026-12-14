@@ -1393,3 +1393,84 @@ it('shows the actual failed physical-resource reason while keeping the whole sta
     request.mock.calls.filter(([p]) => p.action === 'PUBLISH_MULTIPLE_QDN_RESOURCES'),
   ).toHaveLength(1);
 });
+describe('a change after reopening the app, before the node shows the previous one', () => {
+  const second = () => publishResource(input('nodefm-track-second', { title: 'Second' }));
+  const read = (identifier: string) =>
+    fetchQdnResourceData({ service: 'JSON', name: 'Station', identifier });
+  /** The node accepts the transaction, but still returns the older document. */
+  async function publishUnseen() {
+    const before = new Map(data);
+    await publishResource(input());
+    const newest = data;
+    data = before;
+    return { appear: () => (data = newest) };
+  }
+  function reopen() {
+    resetCollaboration();
+    initializeCollaboration();
+  }
+  function withStorage() {
+    const entries = new Map<string, string>();
+    const localStorage = {
+      getItem: (id: string) => entries.get(id) ?? null,
+      setItem: (id: string, value: string) => void entries.set(id, value),
+      removeItem: (id: string) => void entries.delete(id),
+    };
+    Object.assign(window, { localStorage });
+    return entries;
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it('is refused until the node shows the previous change, and then keeps both', async () => {
+    const entries = withStorage();
+    await publishResource(input('nodefm-track-first', { title: 'First' }));
+    const { appear } = await publishUnseen();
+    reopen();
+    const sent = writes.length;
+    await expect(second()).rejects.toThrow(/not visible on this node yet/);
+    await expect(updateAdmins([{ name: 'Editor', address: 'Q-editor' }])).rejects.toThrow(
+      /not visible on this node yet/,
+    );
+    expect(writes).toHaveLength(sent);
+    expect([...entries.values()].join()).not.toContain('Shared song');
+
+    appear();
+    await second();
+    reopen();
+    expect(await read('nodefm-track-song')).toMatchObject({ title: 'Shared song' });
+    expect(await read('nodefm-track-second')).toMatchObject({ title: 'Second' });
+  });
+  it('goes on at once while the app stays open', async () => {
+    withStorage();
+    await publishUnseen();
+    await second();
+    expect(await read('nodefm-track-song')).toMatchObject({ title: 'Shared song' });
+  });
+  it('waits for a changed administrator list too', async () => {
+    withStorage();
+    const before = new Map(data);
+    await updateAdmins([{ name: 'Editor', address: 'Q-editor' }]);
+    const newest = data;
+    data = before;
+    reopen();
+    await expect(second()).rejects.toThrow(/not visible on this node yet/);
+    data = newest;
+    await second();
+  });
+  it('does not block for ever when the transaction was lost', async () => {
+    withStorage();
+    await publishUnseen();
+    reopen();
+    const later = Date.now() + 2 * 60 * 60_000 + 1;
+    vi.useFakeTimers({ toFake: ['Date'], now: later });
+    await second();
+    expect(await read('nodefm-track-second')).toMatchObject({ title: 'Second' });
+  });
+  it('ignores a damaged marker', async () => {
+    const entries = withStorage();
+    await publishUnseen();
+    for (const id of entries.keys()) entries.set(id, '{"at":');
+    reopen();
+    await second();
+  });
+});

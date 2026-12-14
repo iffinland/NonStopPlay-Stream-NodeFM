@@ -365,15 +365,19 @@ function resolvePlaylistSource(
   }
 
   const occurrenceStartUtcMs = parseUtcTimestampMs(scheduleEvent.startUtc)!;
-  const playbackTracks = permuteTracksCached(
-    version.tracks,
-    buildScheduledPlaylistPermutationSeed(
-      stationId,
-      version.versionId,
-      scheduleEvent.eventId,
-      occurrenceStartUtcMs,
-    ),
-  );
+  const keepsListedOrder =
+    scheduleEvent.source.type === 'playlist' && scheduleEvent.source.playbackOrder === 'listed';
+  const playbackTracks = keepsListedOrder
+    ? version.tracks
+    : permuteTracksCached(
+        version.tracks,
+        buildScheduledPlaylistPermutationSeed(
+          stationId,
+          version.versionId,
+          scheduleEvent.eventId,
+          occurrenceStartUtcMs,
+        ),
+      );
 
   return {
     status: 'ok',
@@ -604,14 +608,21 @@ function resolveActiveSource(nowUtcMs: number, input: TimelineInput): SourceReso
 
   if (eventResolution.status === 'ok') {
     const event = eventResolution.event;
-    return event.source.type === 'playlist'
-      ? resolvePlaylistSource(
-          event.source.playlistVersionId,
-          input.playlistVersions,
-          event,
-          station.stationId,
-        )
-      : resolveDynamicSource(event, input.dynamicOccurrences);
+    const scheduled =
+      event.source.type === 'playlist'
+        ? resolvePlaylistSource(
+            event.source.playlistVersionId,
+            input.playlistVersions,
+            event,
+            station.stationId,
+          )
+        : resolveDynamicSource(event, input.dynamicOccurrences);
+    if (scheduled.status === 'ok') return scheduled;
+
+    // A program without a usable lineup must not silence the station. The
+    // default rotation continues; its failure is reported only if both fail.
+    const fallback = resolveDefaultSource(nowUtcMs, station, input);
+    return fallback.status === 'ok' ? fallback : scheduled;
   }
 
   return resolveDefaultSource(nowUtcMs, station, input);

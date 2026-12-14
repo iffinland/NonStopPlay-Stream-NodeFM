@@ -377,7 +377,7 @@ describe('radio timeline data resilience (A-01)', () => {
     expect(liveAt(NOW)).toMatchObject({ status: 'ready', live: { mode: 'default-rotation' } });
   });
 
-  it('reports a clear unavailable state for an active event whose version fails', async () => {
+  it('plays the default rotation during an event whose version fails', async () => {
     const active = playlistEvent(
       'active',
       '2026-03-10T11:00:00.000Z',
@@ -393,7 +393,8 @@ describe('radio timeline data resilience (A-01)', () => {
     await loadRadioTimelineData(station, 'Owner');
 
     expect(getRadioTimelineDataLoaded()).toBe(true);
-    expect(liveAt(NOW)).toMatchObject({ status: 'error', code: 'playlist-version-unavailable' });
+    expect(getRadioTimelineData()?.unavailablePlaylistVersionIds).toEqual(['version-broken']);
+    expect(liveAt(NOW)).toMatchObject({ status: 'ready', live: { mode: 'default-rotation' } });
     // After the program ends, default rotation resumes from the same data.
     expect(liveAt(Date.parse('2026-03-10T13:30:00.000Z')).status).toBe('ready');
   });

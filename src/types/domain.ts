@@ -162,6 +162,8 @@ export type ScheduleEventSourcePlaylist = {
   type: 'playlist';
   playlistId: string;
   playlistVersionId: string;
+  /** `listed` keeps the order of the version. Without it the order is shuffled. */
+  playbackOrder?: 'listed';
 };
 
 export type ScheduleEventSourceDynamic = {

@@ -25,6 +25,7 @@ import type { Track } from '../../types/domain';
 import { TrackEditModal } from '../../features/library/components/TrackEditModal';
 import { UploadFlow } from '../../features/library/components/UploadFlow';
 import { AddQdnFlow } from '../../features/library/components/AddQdnFlow';
+import { RemoveTrackDialog } from '../../features/library/components/RemoveTrackDialog';
 import { TrackCover } from '../../features/library/components/TrackCover';
 import { ListenerUploadsAdminPanel } from '../../features/listener-submissions/components/ListenerUploadsAdminPanel';
 import { BulkImportWorkspace } from '../../features/bulk-import';
@@ -55,6 +56,7 @@ export default function LibraryPage() {
   const [showAddQdn, setShowAddQdn] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [editingTrack, setEditingTrack] = useState<Track | null>(null);
+  const [removingTrack, setRemovingTrack] = useState<Track | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [transaction, setTransaction] = useState<QdnTransactionState | null>(null);
   const { ownerAddress, publisherName } = useStationIdentity();
@@ -278,7 +280,7 @@ export default function LibraryPage() {
                     key={track.trackId}
                     track={track}
                     onEdit={() => setEditingTrack(track)}
-                    onDelete={() => handleDeleteTrack(track.trackId, track.title)}
+                    onDelete={() => setRemovingTrack(track)}
                   />
                 ))}
               </div>
@@ -316,6 +318,17 @@ export default function LibraryPage() {
 
       {editingTrack && (
         <TrackEditModal track={editingTrack} onClose={() => setEditingTrack(null)} />
+      )}
+
+      {removingTrack && (
+        <RemoveTrackDialog
+          track={removingTrack}
+          onClose={() => setRemovingTrack(null)}
+          onConfirm={() => {
+            setRemovingTrack(null);
+            void handleDeleteTrack(removingTrack.trackId, removingTrack.title);
+          }}
+        />
       )}
 
       {transaction ? (

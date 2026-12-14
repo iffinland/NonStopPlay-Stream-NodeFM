@@ -217,26 +217,20 @@ export default function RadioPage() {
                         Track Details
                       </button>
                     )}
-                    {station && (
+                    {station?.messagingEnabled && (
                       <button
                         className="button button--secondary"
                         type="button"
                         onClick={() => setMessageOpen(true)}
-                        title={
-                          station.messagingEnabled ? undefined : 'Station messaging is disabled.'
-                        }
                       >
                         Message Owner
                       </button>
                     )}
-                    {station && (
+                    {station?.tipsEnabled && (
                       <button
                         className="button button--secondary"
                         type="button"
                         onClick={() => setTipOpen(true)}
-                        title={
-                          station.tipsEnabled ? undefined : 'Station tips/donations are disabled.'
-                        }
                       >
                         Tip Station
                       </button>

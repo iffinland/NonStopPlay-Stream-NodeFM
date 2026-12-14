@@ -13,12 +13,15 @@ import { useLiveRadioTimelineState } from '../../features/radio/player';
 import { useStation } from '../../features/station';
 import { useLibrary } from '../../hooks/useLibrary';
 import { usePlaylists } from '../../hooks/usePlaylists';
+import { useScheduler } from '../../features/scheduling';
+import { useRequestShow } from '../../features/dynamic-programs/request-show/useRequestShow';
 import { useListenerSubmissions } from '../../features/listener-submissions';
 import {
   DASHBOARD_QUICK_ACTIONS,
   getDashboardQuickActionHref,
   getPendingSubmissionCount,
   getPublishedPlaylistCount,
+  getRequestShowsWithoutLineup,
   resolveDashboardCount,
 } from '../../features/admin-dashboard';
 import { formatUtcDateTime } from '../../utils/utcTime';
@@ -47,6 +50,13 @@ export default function AdminDashboard() {
     error: submissionsError,
     incomplete: submissionsIncomplete,
   } = useListenerSubmissions();
+
+  const schedule = useScheduler();
+  const requestShow = useRequestShow();
+  const missingLineups =
+    schedule.loaded && requestShow.loaded
+      ? getRequestShowsWithoutLineup(schedule.events, requestShow.occurrences, timeline.nowUtcMs)
+      : [];
 
   const liveState = timeline.liveState;
   const nextEvent = timeline.scheduleEvents
@@ -120,6 +130,16 @@ export default function AdminDashboard() {
   return (
     <PageShell title={station?.name ?? 'Dashboard'}>
       <div className="admin-dashboard">
+        {missingLineups.length > 0 && (
+          <p className="form-error" role="alert">
+            {missingLineups.length === 1
+              ? '1 Request Show has no track lineup.'
+              : `${missingLineups.length} Request Shows have no track lineup.`}{' '}
+            The first starts {formatUtcDateTime(missingLineups[0].startUtc)}. Until the lineup is
+            published, the default rotation plays instead.{' '}
+            <Link to="/admin/schedule">Open Schedule</Link>
+          </p>
+        )}
         <div className="admin-dashboard__grid">
           <div className="admin-dashboard__card">
             <h3>On Air</h3>

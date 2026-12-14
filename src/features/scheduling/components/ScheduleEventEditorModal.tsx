@@ -23,8 +23,9 @@ import { useLikes } from '../../likes/useLikes';
 import { useRequestShow } from '../../dynamic-programs/request-show/useRequestShow';
 import { useScheduler } from '../hooks/useScheduler';
 import { saveScheduledProgramAction, saveRecurringProgramAction } from '../services/scheduleStore';
+import { PlaybackOrderField } from './PlaybackOrderField';
 import { ProgramPeriodDialog } from './ProgramPeriodDialog';
-import type { ScheduleEvent, Track } from '../../../types/domain';
+import type { ScheduleEvent, ScheduleEventSource, Track } from '../../../types/domain';
 import { getNowUtcMs } from '../../radio/timeline';
 import { isValidDurationMs } from '../../../utils/duration';
 import {
@@ -92,6 +93,7 @@ export function ScheduleEventEditorModal({
   const [sourceType, setSourceType] = useState<'playlist' | 'dynamic-program'>('playlist');
   const [playlistId, setPlaylistId] = useState('');
   const [versionId, setVersionId] = useState('');
+  const [listedOrder, setListedOrder] = useState(false);
   const [programDefinitionId, setProgramDefinitionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +129,7 @@ export function ScheduleEventEditorModal({
       if (event.source.type === 'playlist') {
         setPlaylistId(event.source.playlistId);
         setVersionId(event.source.playlistVersionId);
+        setListedOrder(event.source.playbackOrder === 'listed');
         setProgramDefinitionId('');
       } else {
         setPlaylistId('');
@@ -150,6 +153,16 @@ export function ScheduleEventEditorModal({
     () => (playlistId ? getVersions(playlistId) : []),
     [getVersions, playlistId],
   );
+
+  const source: ScheduleEventSource =
+    sourceType === 'playlist'
+      ? {
+          type: 'playlist',
+          playlistId,
+          playlistVersionId: versionId,
+          ...(listedOrder ? { playbackOrder: 'listed' as const } : {}),
+        }
+      : { type: 'dynamic-program', programDefinitionId };
 
   const requestShowPlan = () => {
     const definition = definitions.find(
@@ -216,11 +229,6 @@ export function ScheduleEventEditorModal({
         setError('End date and time must be later than the start.');
         return;
       }
-
-      const source =
-        sourceType === 'playlist'
-          ? ({ type: 'playlist', playlistId, playlistVersionId: versionId } as const)
-          : ({ type: 'dynamic-program', programDefinitionId } as const);
 
       const input = {
         title: title.trim() || undefined,
@@ -358,10 +366,7 @@ export function ScheduleEventEditorModal({
           localStartTime: startTime,
           durationMs,
           activeFromLocalDate: date,
-          source:
-            sourceType === 'playlist'
-              ? { type: 'playlist', playlistId, playlistVersionId: versionId }
-              : { type: 'dynamic-program', programDefinitionId },
+          source,
         }}
         endDate={endDate || undefined}
         busy={saving}
@@ -538,6 +543,7 @@ export function ScheduleEventEditorModal({
                   ))}
                 </select>
               </label>
+              <PlaybackOrderField listed={listedOrder} onChange={setListedOrder} />
             </>
           ) : (
             <label className="form-field">

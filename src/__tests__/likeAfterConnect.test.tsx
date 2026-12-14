@@ -10,6 +10,7 @@ import { AuthContext, type AuthContextValue } from '../app/providers/authContext
 
 const toggleLike = vi.fn(async () => undefined);
 let likedBy: string[] = [];
+let station: { messagingEnabled: boolean; tipsEnabled: boolean } | null = null;
 vi.mock('../features/likes/useLikes', async () => {
   const { useAuth } = await import('../app/providers/authContext');
   return {
@@ -49,7 +50,7 @@ vi.mock('../features/radio/components/LiveRadioLoadingIndicator', () => ({
 vi.mock('../features/notices/components', () => ({ StationNotices: () => null }));
 vi.mock('../features/station', () => ({
   StationMusicScopeBadge: () => null,
-  useStation: () => ({ station: null, loading: false, refresh: vi.fn() }),
+  useStation: () => ({ station, loading: false, refresh: vi.fn() }),
 }));
 vi.mock('../audio', () => ({ usePlayerStateSelector: () => null }));
 
@@ -79,6 +80,7 @@ const me = { status: 'authenticated', address: 'Q-me', name: 'Listener' } as con
 
 beforeEach(() => {
   likedBy = [];
+  station = null;
   connect.mockReset();
   toggleLike.mockClear();
 });
@@ -110,5 +112,15 @@ describe('Like without a connected account (U-04)', () => {
     pressLikeAndAnswer({ status: 'error', message: 'Declined' });
     expect(toggleLike).not.toHaveBeenCalled();
     expect(screen.getByText('Connect your Qortal account to Like tracks.')).toBeTruthy();
+  });
+});
+
+describe('station contact buttons', () => {
+  it('are shown only for what the station has enabled', () => {
+    station = { messagingEnabled: false, tipsEnabled: true };
+    render(<App />);
+    expect(screen.queryByRole('button', { name: 'Message Owner' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tip Station' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
 });

@@ -473,15 +473,57 @@ describe('scheduled playlist events', () => {
     });
   });
 
-  it('reports missing referenced playlist versions', () => {
+  it('continues the default rotation when the scheduled version is missing', () => {
     const ctx = scheduledCtx({
       playlistVersions: { 'default-version': defaultVersion },
     });
+    const withoutEvent = scheduledCtx({ ...ctx, scheduleEvents: [] });
 
     expect(resolveLiveState(EPOCH + 1_500_000, ctx)).toMatchObject({
-      status: 'error',
-      code: 'playlist-version-unavailable',
+      status: 'ready',
+      live: { mode: 'default-rotation' },
     });
+    expect(resolveLiveState(EPOCH + 1_500_000, ctx)).toEqual(
+      resolveLiveState(EPOCH + 1_500_000, withoutEvent),
+    );
+    expect(getUpcomingTracks(EPOCH + 999_000, 5, ctx).status).toBe('ready');
+  });
+
+  it('reports the missing version when there is no default rotation either', () => {
+    expect(
+      resolveLiveState(EPOCH + 1_500_000, scheduledCtx({ playlistVersions: {} })),
+    ).toMatchObject({ status: 'error', code: 'playlist-version-unavailable' });
+  });
+
+  it('keeps the playlist order only when the program asks for it', () => {
+    const tracks = Array.from({ length: 12 }, (_, index) => ({
+      trackId: `S-${index}`,
+      durationMs: 30_000,
+    }));
+    const order = (playbackOrder?: 'listed') => {
+      const ctx = scheduledCtx({
+        scheduleEvents: [
+          scheduleEvent({
+            source: {
+              type: 'playlist',
+              playlistId: 'scheduled-playlist',
+              playlistVersionId: 'scheduled-version',
+              ...(playbackOrder ? { playbackOrder } : {}),
+            },
+          }),
+        ],
+        playlistVersions: {
+          'default-version': defaultVersion,
+          'scheduled-version': version('scheduled-playlist', 'scheduled-version', tracks),
+        },
+      });
+      const result = resolvePlaybackTrackOrder(EPOCH + 1_000_000, ctx);
+      return result.status === 'ready' ? result.order.tracks.map((track) => track.trackId) : null;
+    };
+    const listed = tracks.map((track) => track.trackId);
+    expect(order('listed')).toEqual(listed);
+    expect(order()).not.toEqual(listed);
+    expect([...order()!].sort()).toEqual([...listed].sort());
   });
 
   it('reports malformed schedule intervals', () => {
@@ -497,7 +539,7 @@ describe('scheduled playlist events', () => {
     });
   });
 
-  it('reports a scheduled version that belongs to a different playlist', () => {
+  it('never plays a scheduled version that belongs to a different playlist', () => {
     const wrongVersion = version('other-playlist', 'scheduled-version', [
       { trackId: 'S-A', durationMs: 300_000 },
     ]);
@@ -509,8 +551,8 @@ describe('scheduled playlist events', () => {
     });
 
     expect(resolveLiveState(EPOCH + 1_500_000, ctx)).toMatchObject({
-      status: 'error',
-      code: 'invalid-playlist-version',
+      status: 'ready',
+      live: { mode: 'default-rotation' },
     });
   });
 });
@@ -564,6 +606,23 @@ describe('dynamic program occurrence timeline', () => {
     expect(resolveLiveState(EPOCH + 1_500_000, ctx)).toMatchObject({
       status: 'error',
       code: 'dynamic-occurrence-unavailable',
+    });
+  });
+
+  it('continues the default rotation when the lineup was never published', () => {
+    const ctx = input({
+      scheduleEvents: [event],
+      playlistVersions: {
+        'default-version': version('default-playlist', 'default-version', [
+          { trackId: 'D-A', durationMs: 200_000 },
+          { trackId: 'D-B', durationMs: 200_000 },
+        ]),
+      },
+    });
+
+    expect(resolveLiveState(EPOCH + 1_500_000, ctx)).toMatchObject({
+      status: 'ready',
+      live: { mode: 'default-rotation' },
     });
   });
 

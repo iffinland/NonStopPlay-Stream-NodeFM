@@ -6,6 +6,7 @@ import { getCanonicalNodeFmAppIdentity } from '../../qortium/navigation';
 import { generateId } from '../../utils/id';
 import { QdnResourceReadError } from '../../qortium/qdnReadError';
 import { utf8ToBase64 } from '../../utils/base64';
+import { forgetUnseenWrite, readUnseenWrite, rememberUnseenWrite } from './unseenWrite';
 
 const ACL = 'nodefm-station-admins-v1';
 const ACCESS_DOCUMENT = 'nodefm-station-access-v2';
@@ -388,6 +389,30 @@ async function readManifest(registry: Registry, member: Member): Promise<Manifes
     if (!records[id] || record.sequence > records[id].sequence) records[id] = record;
   return { ...value, records } as Manifest;
 }
+/**
+ * Refuse a change built on station data that misses this account's previous
+ * one; publishing it would erase the previous change.
+ */
+async function assertPreviousWriteVisible(registry: Registry, member: Member): Promise<void> {
+  const unseen = readUnseenWrite(registry.station, member.address);
+  if (!unseen) return;
+  if (registry.epoch >= unseen.epoch) {
+    const isCurrent = registry.epoch === unseen.epoch && member.grantId === unseen.grantId;
+    const own = isCurrent ? (await readManifest(registry, member))?.records : null;
+    if (
+      !isCurrent ||
+      Object.entries(unseen.revisions).every(
+        ([id, revision]) => (own?.[id]?.sequence ?? -1) >= revision,
+      )
+    ) {
+      forgetUnseenWrite(registry.station, member.address);
+      return;
+    }
+  }
+  throw new Error(
+    'Your previous station change is not visible on this node yet. Wait a few minutes, reload the station and try again. Nothing was published.',
+  );
+}
 async function materialize(registry: Registry, fresh = false): Promise<Records> {
   const viewId = viewKey(registry);
   if (
@@ -611,6 +636,7 @@ export async function updateAdmins(admins: Omit<Member, 'grantId'>[]): Promise<R
     const actor = await account();
     if (actor !== registry.owner)
       throw new Error('Only the APP owner may add or remove administrators.');
+    await assertPreviousWriteVisible(registry, memberFor(registry, actor)!);
     const checked = await Promise.all(
       admins.map(async (member) => {
         if ((await ownerOf(member.name)) !== member.address)
@@ -655,6 +681,11 @@ export async function updateAdmins(admins: Omit<Member, 'grantId'>[]): Promise<R
       identifier: ACCESS_DOCUMENT,
       data64: documentBase64({ schemaVersion: 2, registry: next, records: snapshot.records }),
       filename: 'station-access.json',
+    });
+    rememberUnseenWrite(registry.station, actor, {
+      epoch: next.epoch,
+      grantId: 'owner',
+      revisions: {},
     });
     const accepted = { ...next, inlineRecords: snapshot.records };
     cached = { at: Date.now(), registry: accepted };
@@ -741,10 +772,12 @@ async function intercept(
         throw new Error('Station management permission was revoked.');
       if (resources.some((r) => r.name !== registry.station || !managed(r.service, r.identifier)))
         throw new Error('Do not mix station and personal resources in one publication.');
+      await assertPreviousWriteVisible(registry, member);
       const current = await materialize(registry, true);
       const own = await readManifest(registry, member);
       const records = { ...own?.records };
       const physical: Record<string, unknown>[] = [];
+      const revisions: Record<string, number> = {};
       for (const r of resources) {
         const service = String(r.service),
           identifier = String(r.identifier);
@@ -778,6 +811,7 @@ async function intercept(
           record.data = JSON.parse(text);
         }
         records[key(service, identifier)] = record;
+        revisions[key(service, identifier)] = sequence;
       }
       const manifest: Manifest = {
         schemaVersion: 1,
@@ -844,6 +878,11 @@ async function intercept(
         )
       )
         throw new Error('Station update outcome is unknown. Verify it before repeating.');
+      rememberUnseenWrite(registry.station, actor, {
+        epoch: registry.epoch,
+        grantId: member.grantId,
+        revisions,
+      });
       if ((await loadRegistry(true)).epoch !== registry.epoch)
         throw new Error(
           'Station permissions changed during publication. Reload the station to check its result.',
