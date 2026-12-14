@@ -39,6 +39,10 @@ event.startUtc <= nowUtc < event.endUtc
 3. If none exists, use default rotation.
 4. Overlaps are invalid configuration and must be prevented in admin UI.
 5. Runtime must still fail safely if malformed overlap data exists.
+6. If the active event has no usable lineup (missing or mismatched playlist
+   version or Request Show occurrence), the default rotation continues as if the
+   event did not exist. The error is reported only if the default rotation is
+   unusable too.
 
 ## 4. Static scheduled playlist
 
@@ -82,7 +86,12 @@ current track = D
 offset = 680 - 650 = 30 seconds
 ```
 
+The tracks play in a deterministic shuffled order that is derived from the event.
+An event with `source.playbackOrder: 'listed'` keeps the order of the version.
+
 ## 5. Default rotation
+
+The default rotation is always shuffled, with a new order after each program.
 
 Default rotation is anchored to `stationEpochUtc`.
 

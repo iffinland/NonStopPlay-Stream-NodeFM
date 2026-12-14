@@ -39,6 +39,22 @@ See [user/station guide](docs/USER-GUIDE.md),
 Keep Hub/the APP open for supported playback; Android background operation is
 outside this release's scope. Update/reopen all working APP tabs.
 
+## After RC.9 (not released yet)
+
+Prepared on local branches and not part of the release above:
+
+- the radio starts without long waits, continues while a track downloads and
+  opens from the last known station data;
+- playlists open quickly, and the Hub account is asked for only when needed;
+- track length is measured from the file;
+- a program without a lineup no longer silences the station;
+- scheduled programs can keep the playlist order, and **Put on Air** sets a
+  playlist version as the default rotation;
+- a station change can no longer erase the previous one from the same browser.
+
+Details, checks and limits: the 2026-12-13 and 2026-12-14 reports in
+[docs/claude](docs/claude/).
+
 ## Build and publish
 
 ```bash
@@ -92,7 +108,7 @@ Durable specifications:
 
 ## Verification and workflow
 
-**119 test files / 993 tests passed**, with TypeScript/Vite production build,
+RC.9: **119 test files / 993 tests passed**, with TypeScript/Vite production build,
 ESLint, formatting and whitespace checks. Owner RC.9 native runtime passed.
 See [acceptance and release provenance](reports/QORTAL-RC9-ACCEPTANCE.md).
 Controlled host fixtures supplement that runtime result; tests send no live

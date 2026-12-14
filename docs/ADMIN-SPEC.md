@@ -211,6 +211,9 @@ Changing default rotation should be an explicit admin operation.
 
 Avoid accidental timeline changes from merely editing a playlist draft.
 
+**Put on Air** in the playlist editor sets a published version as the default
+rotation. Publishing a version alone does not change what the station plays.
+
 ## 9. Request Show admin configuration
 
 Initial configuration:

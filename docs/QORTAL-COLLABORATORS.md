@@ -104,6 +104,12 @@ Legacy external checkpoints retain their hash checks. Current frozen records
 and grants share one owner-controlled DOCUMENT resource. Registry rollback protection is in-memory for the current app session;
 clients still depend on their node to supply the current QDN registry.
 
+After a change, the browser remembers its revision numbers (no station data) for
+up to two hours. If the app is reopened before the node shows that change, the
+next change by the same account is refused, because it would erase the previous
+one. This works per browser: wait for propagation before one account continues on
+another device.
+
 Manifests/checkpoints use DOCUMENT, avoiding JSON's 25 KiB per-resource limit.
 Personal/listener JSON and legacy registry resources retain that limit; the
 current access document uses DOCUMENT with the same 16 MiB bound.

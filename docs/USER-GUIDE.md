@@ -17,8 +17,9 @@ public playlists can appear in public browsing; private playlists stay out of
 that list. Submit music through **Submit Music**; the station team reviews it
 before adding it to the station library. Audio Preview plays inside the app.
 
-If enabled by the station, **Message the Station Owner** sends encrypted native
-Hub Chat. The owner reads/replies in Hub's Chat panel. **Tip the Station Owner**
+The message and tip buttons appear only when the station has enabled them.
+**Message Owner** sends encrypted native
+Hub Chat. The owner reads/replies in Hub's Chat panel. **Tip Station**
 opens Hub's QORT approval. Review the recipient, amount and fee there. These
 features always target the station owner, including when a collaborator is on
 duty. Hub applies its normal balance/public-key requirements.
@@ -35,7 +36,10 @@ A typical station setup is:
 2. Create a playlist, add tracks and publish a version.
 3. Select the default rotation/version in station settings, choose the station
    timezone/epoch and save.
-4. Schedule playlist programs or recurring daily/weekly shows. Request Shows
+   Later versions are not played by themselves: press **Put on Air** next to the
+   version in the playlist editor. The default rotation is always shuffled.
+4. Schedule playlist programs or recurring daily/weekly shows. **Playback order**
+   decides whether a program is shuffled or keeps the playlist order. Request Shows
    generate a published lineup from likes with deterministic library fallback.
 
 Local files stay in the browser until your Publish/Submit action. Bulk work lets
@@ -69,7 +73,13 @@ future station updates from that grant. It does not transfer their wallet or
 private messages. Reopen the current app on every working device after updates.
 See [collaborator details](QORTAL-COLLABORATORS.md).
 
+If a Request Show has no published lineup, the default rotation plays instead and
+the Admin dashboard shows a warning.
+
 ## Remove content
+
+**Remove** in the library first lists where the track is used: the default
+rotation, upcoming programs and playlists.
 
 Library tracks, notices, schedule entries/recurrences and unused historical
 playlist versions have removal actions. Hub approves a durable station update.
@@ -98,6 +108,11 @@ JSON limit. Playlist references continue to work through NodeFM.
 **Why did a new item not appear on another device immediately?** QDN indexing,
 download and building take time. Refresh after propagation; an already signed
 transaction should not be sent again just because indexing is slow.
+
+**Why is a change refused because the previous one is not visible yet?** The node
+does not show your last change yet, and a new one would erase it. Wait a few
+minutes, reload and try again. Do not continue on another device before your last
+change is visible there.
 
 **What should I do with an unknown publication result?** Keep the source/journal,
 use **Check pending publications** where available and check exact saved resources.
