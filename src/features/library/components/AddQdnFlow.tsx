@@ -51,6 +51,7 @@ type State = {
   searchError: string | null;
   selected: QdnResourceInfo | null;
   durationMs: number | null;
+  durationEstimated: boolean;
   durationResolving: boolean;
   manualDuration: string;
   title: string;
@@ -65,6 +66,9 @@ type State = {
   coverWarning: string | null;
   error: string | null;
 };
+
+const ESTIMATED_DURATION_WARNING =
+  'This length is an estimate, because the whole file could not be measured. Check it, and enter the correct duration below if it is wrong.';
 
 export function AddQdnFlow({
   onClose,
@@ -89,6 +93,7 @@ export function AddQdnFlow({
     searchError: null,
     selected: null,
     durationMs: null,
+    durationEstimated: false,
     durationResolving: false,
     manualDuration: '',
     title: '',
@@ -143,6 +148,7 @@ export function AddQdnFlow({
       selected: resource,
       durationResolving: true,
       durationMs: null,
+      durationEstimated: false,
       manualDuration: '',
       coverFile: null,
       coverBytesBase64: null,
@@ -158,9 +164,15 @@ export function AddQdnFlow({
       await ensureQdnResourceReady(ref);
       if (request.signal.aborted) return;
       const url = await getQdnResourceUrl(ref);
-      const durationMs = await resolveQdnAudioDuration(url, request.signal);
+      const { durationMs, estimated } = await resolveQdnAudioDuration(url, request.signal);
       if (!request.signal.aborted)
-        setState((s) => ({ ...s, durationMs, durationResolving: false, error: null }));
+        setState((s) => ({
+          ...s,
+          durationMs,
+          durationEstimated: estimated,
+          durationResolving: false,
+          error: null,
+        }));
     } catch {
       if (!request.signal.aborted)
         setState((s) => ({
@@ -178,6 +190,7 @@ export function AddQdnFlow({
       ...s,
       manualDuration: value,
       durationMs: parseManualAudioDuration(value),
+      durationEstimated: false,
       durationResolving: false,
       error: null,
     }));
@@ -497,6 +510,11 @@ export function AddQdnFlow({
               <p className="form-hint">{LARGE_AUDIO_WARNING}</p>
             )}
             {state.error && <p className="form-error">{state.error}</p>}
+            {state.durationEstimated && (
+              <p className="form-hint" role="status">
+                {ESTIMATED_DURATION_WARNING}
+              </p>
+            )}
             <label className="form-field">
               Duration (m:ss or h:mm:ss)
               <input
@@ -551,6 +569,11 @@ export function AddQdnFlow({
                 ? formatDurationMs(state.durationMs)
                 : 'Unknown — enter the correct duration to publish.'}
             </p>
+            {state.durationEstimated && (
+              <p className="form-hint" role="status">
+                {ESTIMATED_DURATION_WARNING}
+              </p>
+            )}
             <label className="form-field">
               Duration (m:ss or h:mm:ss)
               <input

@@ -1,12 +1,11 @@
-import { parseBlob } from 'music-metadata';
 import { resolveAudioDurationFromUrl } from './duration';
+import { readAudioDurationMs } from './fileAudioDuration';
 
 /** Inspect the actual selected file before creating any QDN transaction. */
 export async function resolvePublishAudioDuration(file: File): Promise<number> {
   try {
-    const metadata = await parseBlob(file, { duration: true, skipCovers: true });
-    const ms = Math.round((metadata.format.duration ?? 0) * 1000);
-    if (Number.isSafeInteger(ms) && ms > 0) return ms;
+    const ms = await readAudioDurationMs(file);
+    if (ms !== null) return ms;
   } catch {
     /* A playable format may still be understood by the host audio element. */
   }

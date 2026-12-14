@@ -47,22 +47,25 @@ afterEach(() => {
   AudioFixture.duration = 12.345;
 });
 describe('QDN duration without full WebAudio decode', () => {
-  it('uses native metadata without fetching or creating an AudioContext', async () => {
-    vi.stubGlobal('Audio', AudioFixture);
-    const fetch = vi.fn();
-    vi.stubGlobal('fetch', fetch);
-    await expect(resolveQdnAudioDuration('/media', new AbortController().signal)).resolves.toBe(
-      12345,
-    );
-    expect(fetch).not.toHaveBeenCalled();
-  });
-  it('parses actual audio bytes when native metadata fails', async () => {
-    AudioFixture.fail = true;
+  it('measures the media bytes and ignores the estimate of the browser', async () => {
     vi.stubGlobal('Audio', AudioFixture);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(wav())));
-    await expect(resolveQdnAudioDuration('/media', new AbortController().signal)).resolves.toBe(
-      1000,
-    );
+    await expect(resolveQdnAudioDuration('/media', new AbortController().signal)).resolves.toEqual({
+      durationMs: 1000,
+      estimated: false,
+    });
+  });
+  it.each([
+    ['too large', new Response('x', { headers: { 'content-length': String(100 * 1024 * 1024) } })],
+    ['not readable as audio', new Response('not audio')],
+    ['missing', new Response('', { status: 404 })],
+  ])('marks the value of the browser as estimated when the bytes are %s', async (_, response) => {
+    vi.stubGlobal('Audio', AudioFixture);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    await expect(resolveQdnAudioDuration('/media', new AbortController().signal)).resolves.toEqual({
+      durationMs: 12345,
+      estimated: true,
+    });
   });
   it('refuses an oversized download instead of loading arbitrary amounts into memory', async () => {
     AudioFixture.fail = true;

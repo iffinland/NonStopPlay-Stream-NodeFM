@@ -8,6 +8,7 @@
 
 import { parseBlob } from 'music-metadata';
 import type { IAudioMetadata, IPicture } from 'music-metadata';
+import { exactDurationMs } from '../../../utils/fileAudioDuration';
 import { isValidReleaseDateValue } from '../../metadata-intelligence/releaseDate';
 import {
   MAX_TAXONOMY_VALUE_LENGTH,
@@ -126,5 +127,8 @@ export function metadataFromMusicMetadata(parsed: IAudioMetadata): EmbeddedAudio
  */
 export async function extractEmbeddedAudioMetadata(file: File): Promise<EmbeddedAudioMetadata> {
   const parsed = await parseBlob(file);
-  return metadataFromMusicMetadata(parsed);
+  const metadata = metadataFromMusicMetadata(parsed);
+  // An unmeasurable length must not discard the title, artist and cover.
+  const durationMs = await exactDurationMs(file, parsed.format).catch(() => null);
+  return { ...metadata, durationMs };
 }

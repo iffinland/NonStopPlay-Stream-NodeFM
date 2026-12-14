@@ -107,12 +107,27 @@ describe('adding QDN audio without a browser-decoded duration', () => {
     const duration = screen.getByRole('textbox', { name: 'Duration (m:ss or h:mm:ss)' });
     fireEvent.change(duration, { target: { value: '3:99' } });
     expect(publishNewTrackWithCover).not.toHaveBeenCalled();
-    vi.mocked(resolveQdnAudioDuration).mockResolvedValueOnce(123000);
+    vi.mocked(resolveQdnAudioDuration).mockResolvedValueOnce({
+      durationMs: 123000,
+      estimated: false,
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Retry automatic duration' }));
     await screen.findByText('2:03');
+    expect(screen.queryByText(/This length is an estimate/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add Metadata' }));
     expect(
       (screen.getByRole('button', { name: 'Add to Library' }) as HTMLButtonElement).disabled,
     ).toBe(false);
+  });
+  it('asks the owner to check an estimated duration until one is entered', async () => {
+    vi.mocked(resolveQdnAudioDuration).mockResolvedValue({ durationMs: 123000, estimated: true });
+    await select();
+    await screen.findByText(/This length is an estimate/);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Metadata' }));
+    expect(screen.getByText(/This length is an estimate/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Duration (m:ss or h:mm:ss)' }), {
+      target: { value: '3:45' },
+    });
+    expect(screen.queryByText(/This length is an estimate/)).toBeNull();
   });
 });
