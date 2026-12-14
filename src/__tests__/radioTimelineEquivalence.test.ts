@@ -8,7 +8,9 @@
  * that hit the caches, and prove the outputs are identical.
  *
  * A program without a usable lineup is left out: it now falls back to the
- * default rotation on purpose (see radioTimeline.test.ts).
+ * default rotation on purpose (see radioTimeline.test.ts). Upcoming tracks
+ * are checked against the live state instead: the previous version left out
+ * the first track after a program, and ignored a program start.
  * ============================================================ */
 
 import { describe, expect, it } from 'vitest';
@@ -178,7 +180,6 @@ function outputs(engine: typeof optimized, nowUtcMs: number, ctx: TimelineInput)
   return {
     live: engine.resolveLiveState(nowUtcMs, ctx),
     order: engine.resolvePlaybackTrackOrder(nowUtcMs, ctx),
-    upcoming: engine.getUpcomingTracks(nowUtcMs, 5, ctx),
     upcomingNone: engine.getUpcomingTracks(nowUtcMs, 0, ctx),
     current: engine.getCurrentScheduleEvent(nowUtcMs, ctx),
   };
@@ -198,6 +199,27 @@ describe('optimized radio timeline engine equivalence (B-05)', () => {
       }
     });
   }
+
+  it('lists exactly the tracks that will be live next', () => {
+    const ctx = scenarios['past, active and future programs with a dynamic show'];
+    for (const nowUtcMs of sweep()) {
+      const upcoming = optimized.getUpcomingTracks(nowUtcMs, 5, ctx);
+      if (upcoming.status !== 'ready') throw new Error('Expected upcoming tracks.');
+      expect(upcoming.tracks).toHaveLength(5);
+      let previous = optimized.resolveLiveState(nowUtcMs, ctx);
+      for (const track of upcoming.tracks) {
+        // Nothing changes until just before, and then this track starts.
+        const before = optimized.resolveLiveState(track.expectedStartUtcMs - 1, ctx);
+        const at = optimized.resolveLiveState(track.expectedStartUtcMs, ctx);
+        if (before.status !== 'ready' || at.status !== 'ready' || previous.status !== 'ready') {
+          throw new Error('Expected a live track.');
+        }
+        expect(before.live.trackStartUtcMs).toBe(previous.live.trackStartUtcMs);
+        expect(at.live).toMatchObject({ trackId: track.trackId, offsetMs: 0 });
+        previous = at;
+      }
+    }
+  });
 
   it('produces identical output for a structurally equal but new input object', () => {
     const ctx = scenarios['past, active and future programs with a dynamic show'];

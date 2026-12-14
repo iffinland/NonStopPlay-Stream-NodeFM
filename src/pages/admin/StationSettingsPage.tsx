@@ -19,7 +19,13 @@ import {
 import { useStation } from '../../features/station';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { NoticeAdminPanel } from '../../features/notices/components';
-import type { StationMusicScope } from '../../types/domain';
+import type { StationJingles, StationMusicScope } from '../../types/domain';
+import {
+  MAX_JINGLES,
+  MAX_SONGS_BETWEEN_JINGLES,
+} from '../../features/station/services/stationService';
+
+const DEFAULT_SONGS_BETWEEN_JINGLES = 4;
 
 function toLocalDateTimeInputValue(utcIso: string): string {
   const date = new Date(utcIso);
@@ -49,6 +55,10 @@ export default function StationSettingsPage() {
   const [messagingEnabled, setMessagingEnabled] = useState(false);
   const [tipsEnabled, setTipsEnabled] = useState(false);
   const [musicScope, setMusicScope] = useState<StationMusicScope | ''>('');
+  const [jinglePlaylistId, setJinglePlaylistId] = useState('');
+  const [songsBetweenJingles, setSongsBetweenJingles] = useState(
+    String(DEFAULT_SONGS_BETWEEN_JINGLES),
+  );
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -91,6 +101,8 @@ export default function StationSettingsPage() {
     setMessagingEnabled(station?.messagingEnabled ?? false);
     setTipsEnabled(station?.tipsEnabled ?? false);
     setMusicScope(station?.musicScope ?? '');
+    setJinglePlaylistId(station?.jingles?.playlistId ?? '');
+    setSongsBetweenJingles(String(station?.jingles?.everyTracks ?? DEFAULT_SONGS_BETWEEN_JINGLES));
     setInitialized(true);
   }, [getVersions, initialized, loaded, playlists, playlistsLoaded, station]);
 
@@ -104,6 +116,42 @@ export default function StationSettingsPage() {
     if (Number.isNaN(epochDate.getTime())) {
       setSaveError('Station epoch is not a valid date/time.');
       return;
+    }
+
+    let jingles: StationJingles | undefined;
+    if (jinglePlaylistId) {
+      const everyTracks = Number(songsBetweenJingles);
+      if (
+        !Number.isInteger(everyTracks) ||
+        everyTracks < 1 ||
+        everyTracks > MAX_SONGS_BETWEEN_JINGLES
+      ) {
+        setSaveError(
+          `The number of songs between jingles must be 1 to ${MAX_SONGS_BETWEEN_JINGLES}.`,
+        );
+        return;
+      }
+      if (jinglePlaylistId === playlistId) {
+        setSaveError('Use a separate playlist for the jingles.');
+        return;
+      }
+      const latestId = playlists.find(
+        (playlist) => playlist.playlistId === jinglePlaylistId,
+      )?.latestVersionId;
+      const latest = getVersions(jinglePlaylistId).find(
+        (version) => version.versionId === latestId,
+      );
+      // Keep the jingles in use when their playlist cannot be read now.
+      const tracks =
+        latest?.tracks.map(({ trackId, durationMs }) => ({ trackId, durationMs })) ??
+        (station?.jingles?.playlistId === jinglePlaylistId ? station.jingles.tracks : []);
+      if (tracks.length === 0 || tracks.length > MAX_JINGLES) {
+        setSaveError(
+          `The jingle playlist needs a published version with 1 to ${MAX_JINGLES} tracks.`,
+        );
+        return;
+      }
+      jingles = { playlistId: jinglePlaylistId, everyTracks, tracks };
     }
 
     setSaving(true);
@@ -135,6 +183,7 @@ export default function StationSettingsPage() {
         messagingEnabled,
         tipsEnabled,
         musicScope: musicScope || undefined,
+        jingles,
       });
       setSaveSuccess(true);
       setTransaction((current) =>
@@ -176,6 +225,10 @@ export default function StationSettingsPage() {
     messagingEnabled,
     tipsEnabled,
     musicScope,
+    jinglePlaylistId,
+    songsBetweenJingles,
+    playlists,
+    getVersions,
     saveStation,
     station,
   ]);
@@ -272,6 +325,42 @@ export default function StationSettingsPage() {
               ))}
             </select>
           </label>
+
+          <label className="form-field">
+            Jingle playlist
+            <select
+              value={jinglePlaylistId}
+              onChange={(event) => setJinglePlaylistId(event.target.value)}
+            >
+              <option value="">No jingles</option>
+              {jinglePlaylistId &&
+                !playlists.some((playlist) => playlist.playlistId === jinglePlaylistId) && (
+                  <option value={jinglePlaylistId}>Current jingles (playlist not found)</option>
+                )}
+              {playlists.map((playlist) => (
+                <option key={playlist.playlistId} value={playlist.playlistId}>
+                  {playlist.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {jinglePlaylistId && (
+            <label className="form-field">
+              Songs between jingles
+              <input
+                type="number"
+                min={1}
+                max={MAX_SONGS_BETWEEN_JINGLES}
+                value={songsBetweenJingles}
+                onChange={(event) => setSongsBetweenJingles(event.target.value)}
+              />
+            </label>
+          )}
+          <p className="form-field__hint">
+            Put short station tracks in their own private playlist. They play between the songs of
+            the default rotation and of shuffled programs, not in Request Shows or in programs
+            played as listed. After changing that playlist, save the station again.
+          </p>
 
           <label className="form-field">
             AutoDJ timeline start

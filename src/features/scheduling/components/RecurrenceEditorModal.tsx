@@ -23,7 +23,7 @@ import { createScheduleRecurrence } from '../services/scheduleService';
 import { formatZonedDateInput } from '../services/timezone';
 import { getNowUtcMs } from '../../radio/timeline';
 import type { ScheduleEventSource, ScheduleRecurrence, Track } from '../../../types/domain';
-import { isValidDurationMs } from '../../../utils/duration';
+import { getRequestShowTracks } from '../../dynamic-programs/request-show/eligibleTracks';
 
 const DAY_OPTIONS = [
   { value: 0, label: 'Sun' },
@@ -88,8 +88,8 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
   const writeStartedRef = useRef(false);
 
   const eligibleTracks = useMemo(
-    () => libraryTracks.filter((track) => isValidDurationMs(track.durationMs)),
-    [libraryTracks],
+    () => getRequestShowTracks(libraryTracks, station),
+    [libraryTracks, station],
   );
   const trackIds = useMemo(() => eligibleTracks.map((track) => track.trackId), [eligibleTracks]);
   const {

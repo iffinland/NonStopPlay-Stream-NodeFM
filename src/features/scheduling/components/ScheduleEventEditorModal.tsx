@@ -27,7 +27,7 @@ import { PlaybackOrderField } from './PlaybackOrderField';
 import { ProgramPeriodDialog } from './ProgramPeriodDialog';
 import type { ScheduleEvent, ScheduleEventSource, Track } from '../../../types/domain';
 import { getNowUtcMs } from '../../radio/timeline';
-import { isValidDurationMs } from '../../../utils/duration';
+import { getRequestShowTracks } from '../../dynamic-programs/request-show/eligibleTracks';
 import {
   parseLocalDateInput,
   formatZonedDateInput,
@@ -102,8 +102,8 @@ export function ScheduleEventEditorModal({
   const [transaction, setTransaction] = useState<QdnTransactionState | null>(null);
 
   const eligibleTracks = useMemo(
-    () => libraryTracks.filter((track) => isValidDurationMs(track.durationMs)),
-    [libraryTracks],
+    () => getRequestShowTracks(libraryTracks, station),
+    [libraryTracks, station],
   );
   const trackIds = useMemo(() => eligibleTracks.map((track) => track.trackId), [eligibleTracks]);
   const {

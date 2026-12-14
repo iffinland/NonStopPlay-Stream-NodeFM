@@ -47,6 +47,12 @@ export type UpcomingTrack = {
   programTitle?: string;
 };
 
+export type RecentTrack = {
+  trackId: string;
+  startedUtcMs: number;
+  programTitle?: string;
+};
+
 export type TimelineErrorCode =
   | 'no-station-config'
   | 'no-default-playlist-version'

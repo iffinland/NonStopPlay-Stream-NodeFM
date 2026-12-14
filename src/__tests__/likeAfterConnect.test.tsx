@@ -37,6 +37,7 @@ vi.mock('../features/radio/player', () => ({
       liveState: null,
       currentTrack: track,
       upcoming: [],
+      recent: [],
       scheduleEvents: [],
       nowUtcMs: 0,
     },

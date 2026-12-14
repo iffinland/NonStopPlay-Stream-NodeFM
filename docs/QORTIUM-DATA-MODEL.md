@@ -61,6 +61,13 @@ type Station = {
   defaultRotationPlaylistVersionId: string;
   stationEpochUtc: string;
 
+  // Copied from a playlist version when the settings are saved.
+  jingles?: {
+    playlistId: string;
+    everyTracks: number;
+    tracks: { trackId: string; durationMs: number }[];
+  };
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
@@ -73,7 +80,8 @@ Rules:
 
 - timestamps stored in UTC;
 - station timezone is presentation/admin scheduling context;
-- `stationEpochUtc` anchors deterministic fallback rotation.
+- `stationEpochUtc` anchors deterministic fallback rotation;
+- invalid `jingles` are ignored; they never make the station invalid.
 
 ## 3. Track
 

@@ -143,6 +143,23 @@ If the current program ends before all requested tracks are filled, traversal co
 - the next event; or
 - default rotation.
 
+A program start or end cuts the current track short. The list continues with the
+track that starts there.
+
+### Jingles
+
+`station.jingles` adds one jingle after every `everyTracks` songs to the shuffled
+order of the default rotation and of scheduled playlists. The jingles have their
+own order from the same seed. A shorter playlist gets one jingle at its end.
+Programs played as listed and Request Shows get none. Lists for the listener
+leave jingles out.
+
+### Recently played
+
+`getRecentTracks` calculates backwards from the start of the current track. Nothing
+is recorded. It stops where the result could be wrong: before the last change of
+the station or of that program, and where an earlier playlist is not loaded.
+
 ## 8. Client playback synchronization
 
 On entering `LIVE` mode:

@@ -726,9 +726,9 @@ describe('upcoming track resolution', () => {
     if (result.status !== 'ready') return;
 
     expect(result.tracks).toMatchObject([
+      { trackId: boundaryPlaybackTracks[0].trackId, expectedStartUtcMs: eventEnd },
       { trackId: boundaryPlaybackTracks[1].trackId, expectedStartUtcMs: eventEnd + 60_000 },
       { trackId: boundaryPlaybackTracks[2].trackId, expectedStartUtcMs: eventEnd + 120_000 },
-      { trackId: boundaryPlaybackTracks[0].trackId, expectedStartUtcMs: eventEnd + 180_000 },
     ]);
   });
 

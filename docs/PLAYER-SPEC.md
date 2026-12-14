@@ -87,7 +87,12 @@ Initial implementation:
 - move to next deterministic track;
 - resync on transitions.
 
-Crossfade is future scope unless implementation is simple and does not alter timeline semantics.
+The next track loads in a second media element up to 30 seconds before the change,
+if its audio is already on the node. It starts at the timeline boundary. A
+previous live track that is still audible then, because the listener is slightly
+behind or a program cut it short, fades out under it for two seconds. The
+timeline itself has no overlap. A browser that refuses sound from the second
+element continues with the first one, without preparing tracks.
 
 ## 6. Audio resource readiness
 

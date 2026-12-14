@@ -16,13 +16,13 @@ import {
   markQdnTransactionChunkActive,
   type QdnTransactionState,
 } from '../../../components/qdnTransactionFlow';
-import { useStationIdentity } from '../../station';
+import { useStation, useStationIdentity } from '../../station';
 import { useLibrary } from '../../../hooks/useLibrary';
 import { useLikes } from '../../likes/useLikes';
 import { useRequestShow } from './useRequestShow';
 import { materializeRequestShowOccurrenceBatchForDefinitions } from './requestShowStore';
 import type { ScheduleEvent, Track } from '../../../types/domain';
-import { isValidDurationMs } from '../../../utils/duration';
+import { getRequestShowTracks } from './eligibleTracks';
 import { formatUtcDateTime } from '../../../utils/utcTime';
 
 export type RequestShowAdminPanelProps = {
@@ -50,6 +50,7 @@ function rankFromAggregates(
 }
 
 export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
+  const { station } = useStation();
   const { publisherName } = useStationIdentity();
   const { tracks: libraryTracks, loading: libraryLoading } = useLibrary();
   const {
@@ -72,8 +73,8 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
   const [transaction, setTransaction] = useState<QdnTransactionState | null>(null);
 
   const eligibleTracks = useMemo(
-    () => libraryTracks.filter((track) => isValidDurationMs(track.durationMs)),
-    [libraryTracks],
+    () => getRequestShowTracks(libraryTracks, station),
+    [libraryTracks, station],
   );
   const trackIds = useMemo(() => eligibleTracks.map((track) => track.trackId), [eligibleTracks]);
   const {

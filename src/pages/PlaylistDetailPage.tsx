@@ -204,7 +204,7 @@ export default function PlaylistDetailPage() {
     mode === 'PLAYLIST'
       ? tracks.find((item) => item.track.trackId === currentTrack?.trackId)?.track
       : undefined;
-  const cover = playingTrack?.cover ?? tracks.find((item) => item.track.cover)?.track.cover;
+  const cover = (playingTrack ?? tracks.find((item) => item.track.cover)?.track)?.cover;
 
   return (
     <PageShell title={playlist.title}>

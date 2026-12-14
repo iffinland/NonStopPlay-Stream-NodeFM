@@ -214,6 +214,10 @@ Avoid accidental timeline changes from merely editing a playlist draft.
 **Put on Air** in the playlist editor sets a published version as the default
 rotation. Publishing a version alone does not change what the station plays.
 
+Station settings can also select a jingle playlist and the number of songs
+between jingles (1–50). The tracks of its latest published version are copied
+into the station configuration when the settings are saved, at most 50.
+
 ## 9. Request Show admin configuration
 
 Initial configuration:
@@ -255,6 +259,9 @@ or station-configured timezone.
 Storage and timeline calculations must use UTC.
 
 UI conversion must handle daylight saving time through proper timezone-aware date utilities, not fixed UTC offsets.
+
+The public radio page shows times in the listener's device timezone. The station
+time appears below when it differs.
 
 ## 12. Conflict handling
 

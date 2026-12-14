@@ -36,6 +36,9 @@ export function findTrackUsage(args: {
   if (station && versionsWithTrack.has(station.defaultRotationPlaylistVersionId))
     usage.add('Default rotation, on air whenever no program is scheduled');
 
+  if (station?.jingles?.tracks.some((track) => track.trackId === trackId))
+    usage.add('Station jingles, played between the songs');
+
   for (const event of args.scheduleEvents) {
     if (Date.parse(event.endUtc) <= args.nowUtcMs) continue;
     const isUsed =

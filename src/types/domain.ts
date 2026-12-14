@@ -49,11 +49,25 @@ export type Station = {
   defaultRotationPlaylistVersionId: string;
   stationEpochUtc: string;
 
+  /** Short station tracks that play between the songs. */
+  jingles?: StationJingles;
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
   createdAt: string;
   updatedAt: string;
+};
+
+/**
+ * The tracks are copied from the chosen playlist when the settings are saved,
+ * so every listener has the same list with the station configuration.
+ */
+export type StationJingles = {
+  playlistId: string;
+  /** One jingle plays after this many songs. */
+  everyTracks: number;
+  tracks: { trackId: string; durationMs: number }[];
 };
 
 export type StationMusicScope = 'INTERNATIONAL' | 'REGIONAL' | 'MIXED';

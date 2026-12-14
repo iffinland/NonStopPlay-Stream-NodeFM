@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
     refresh: vi.fn(),
   },
 }));
-vi.mock('../../station', () => ({ useStationIdentity: () => ({ publisherName: 'Station' }) }));
+vi.mock('../../station', () => ({
+  useStation: () => ({ station: null }),
+  useStationIdentity: () => ({ publisherName: 'Station' }),
+}));
 vi.mock('../../../hooks/useLibrary', () => ({
   useLibrary: () => ({ tracks: [{ trackId: 't', durationMs: 60_000 }], loading: false }),
 }));

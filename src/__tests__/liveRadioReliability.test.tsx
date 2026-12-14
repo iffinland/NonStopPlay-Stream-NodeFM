@@ -274,6 +274,52 @@ describe('live radio reliability', () => {
     expect(FakeAudio.last.paused).toBe(false);
   });
 
+  it('starts a prepared next track at the change without asking the node again', async () => {
+    isReady.mockReturnValue(true);
+    const view = render(app());
+    await flush();
+    const first = FakeAudio.last;
+    act(() => first.emit('playing'));
+    const next = others[0];
+    const soon = timelineNow();
+    timeline = {
+      ...soon,
+      upcoming: [
+        { ...soon.upcoming[0], expectedStartUtcMs: Date.now() + 20_000 },
+        ...soon.upcoming.slice(1),
+      ],
+    };
+    view.rerender(app());
+    await flush();
+    const second = FakeAudio.last;
+    expect(second).not.toBe(first);
+    expect(second.src).toBe('http://node/next-1-audio');
+    expect(second.paused).toBe(true);
+    expect(first.paused).toBe(false);
+
+    const changed = timelineNow();
+    timeline = {
+      ...changed,
+      currentTrack: next,
+      liveState: {
+        ...changed.liveState!,
+        trackId: 'next-1',
+        offsetMs: 8,
+        trackStartUtcMs: Date.now() - 8,
+        trackEndUtcMs: Date.now() + 600_000,
+      },
+      playbackCandidates: [{ ...candidates[0], trackId: 'next-1', metadata: next }],
+    };
+    view.rerender(app());
+    await flush();
+    expect(resolveTrackPlayback).toHaveBeenCalledTimes(1);
+    expect(second.paused).toBe(false);
+    expect(second.seeks).toEqual([]);
+    expect(player.playerState.currentTrack?.trackId).toBe('next-1');
+    await act(async () => void vi.advanceTimersByTime(2_500));
+    expect(first.paused).toBe(true);
+  });
+
   it('exposes download progress and clears it when the track is loaded (U-03)', async () => {
     let finish!: (value: { audioUrl: string }) => void;
     let report!: ResolveOptions['onProgress'];

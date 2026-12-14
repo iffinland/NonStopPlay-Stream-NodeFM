@@ -6,13 +6,15 @@
  * control the audio element.
  * ============================================================ */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { PlaylistVersionTrack, ScheduleEvent, Station, Track } from '../../../types/domain';
 import {
+  getRecentTracks,
   getUpcomingTracks,
   resolvePlaybackTrackOrder,
   resolveLiveState,
   type LiveState,
+  type RecentTrack,
   type TimelineInput,
   type TimelineResult,
   type UpcomingTrack,
@@ -29,7 +31,11 @@ export type UpcomingTrackWithMetadata = UpcomingTrack & {
   artist?: string;
   durationMs: number;
   track?: Track;
+  /** Station jingles are played, but not listed for the listener. */
+  isJingle: boolean;
 };
+
+export type RecentTrackWithMetadata = RecentTrack & { track: Track };
 
 export type UseRadioTimelineResult = {
   /** Station behind the timeline; from an earlier visit until verified. Display only. */
@@ -47,14 +53,18 @@ export type UseRadioTimelineResult = {
   playbackCandidates: LivePlaybackCandidate[];
   missingTrackIds: string[];
   upcoming: UpcomingTrackWithMetadata[];
-  /** Every loaded station track, for the filler while live audio downloads. */
+  /** Songs that were on air before the current track, newest first. */
+  recent: RecentTrackWithMetadata[];
+  /** Every loaded song, for the filler while live audio downloads. */
   stationTracks: readonly Track[];
   upcomingResult: ReturnType<typeof getUpcomingTracks>;
   scheduleEvents: ScheduleEvent[];
   refreshData: () => Promise<void>;
 };
 
-const UPCOMING_COUNT = 5;
+export const LISTED_TRACK_COUNT = 5;
+/** Up to every second track can be a jingle. */
+const COUNT_WITH_JINGLES = LISTED_TRACK_COUNT * 2 + 1;
 const EMPTY_IDS: string[] = [];
 const EMPTY_TRACKS: readonly Track[] = [];
 const EMPTY_EVENTS: ScheduleEvent[] = [];
@@ -75,7 +85,8 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       : getStartupSnapshot(getCanonicalNodeFmAppIdentity().name);
   const timelineData = dataState.data ?? snapshot;
   const timelineStation = snapshot?.station ?? station;
-  const clockNow = useNowUtcMs(1_000);
+  const nextChangeUtcMsRef = useRef<number | null>(null);
+  const clockNow = useNowUtcMs(1_000, nextChangeUtcMsRef);
   const nowUtcMs = nowOverride ?? clockNow;
 
   const timelineInput: TimelineInput = useMemo(
@@ -88,6 +99,13 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
     [timelineStation, timelineData],
   );
 
+  const jingles = timelineStation?.jingles;
+  const jingleIds = useMemo(
+    () => new Set(jingles?.tracks.map((track) => track.trackId)),
+    [jingles],
+  );
+  const listedCount = jingles ? COUNT_WITH_JINGLES : LISTED_TRACK_COUNT;
+
   const liveResult = useMemo(
     () => resolveLiveState(nowUtcMs, timelineInput),
     [nowUtcMs, timelineInput],
@@ -99,9 +117,17 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
   );
 
   const upcomingResult = useMemo(
-    () => getUpcomingTracks(nowUtcMs, UPCOMING_COUNT, timelineInput),
-    [nowUtcMs, timelineInput],
+    () => getUpcomingTracks(nowUtcMs, listedCount, timelineInput),
+    [nowUtcMs, listedCount, timelineInput],
   );
+
+  const nextChangeUtcMs =
+    upcomingResult.status === 'ready'
+      ? (upcomingResult.tracks[0]?.expectedStartUtcMs ?? null)
+      : null;
+  useEffect(() => {
+    nextChangeUtcMsRef.current = nextChangeUtcMs;
+  }, [nextChangeUtcMs]);
 
   const liveState = liveResult.status === 'ready' ? liveResult.live : null;
   const currentTrack =
@@ -157,13 +183,28 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
         artist: track?.artist,
         track,
         durationMs: item.durationMs,
+        isJingle: jingleIds.has(item.trackId),
       };
     });
-  }, [upcomingResult, timelineData]);
+  }, [upcomingResult, timelineData, jingleIds]);
+
+  const liveTrackStartUtcMs = liveState?.trackStartUtcMs;
+  const recent = useMemo(() => {
+    if (liveTrackStartUtcMs === undefined || !timelineData) return [];
+    return getRecentTracks(liveTrackStartUtcMs, listedCount, timelineInput)
+      .flatMap((item) => {
+        const track = timelineData.tracks[item.trackId];
+        return track && !jingleIds.has(item.trackId) ? [{ ...item, track }] : [];
+      })
+      .slice(0, LISTED_TRACK_COUNT);
+  }, [liveTrackStartUtcMs, listedCount, timelineInput, timelineData, jingleIds]);
 
   const stationTracks = useMemo(
-    () => (timelineData ? Object.values(timelineData.tracks) : EMPTY_TRACKS),
-    [timelineData],
+    () =>
+      timelineData
+        ? Object.values(timelineData.tracks).filter((track) => !jingleIds.has(track.trackId))
+        : EMPTY_TRACKS,
+    [timelineData, jingleIds],
   );
   const missingTrackIds = timelineData?.unavailableTrackIds ?? EMPTY_IDS;
   const scheduleEvents = timelineData?.scheduleEvents ?? EMPTY_EVENTS;
@@ -186,6 +227,7 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       playbackCandidates,
       missingTrackIds,
       upcoming,
+      recent,
       stationTracks,
       upcomingResult,
       scheduleEvents,
@@ -208,6 +250,7 @@ export function useRadioTimeline(nowOverride?: number): UseRadioTimelineResult {
       playbackCandidates,
       missingTrackIds,
       upcoming,
+      recent,
       stationTracks,
       upcomingResult,
       scheduleEvents,

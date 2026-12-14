@@ -252,6 +252,9 @@ async function buildTimelineData(
       trackIds.add(track.trackId);
     }
   }
+  for (const jingle of station.jingles?.tracks ?? []) {
+    trackIds.add(jingle.trackId);
+  }
 
   const orderedTrackIds = [...trackIds];
   const trackResults = await mapWithConcurrency(

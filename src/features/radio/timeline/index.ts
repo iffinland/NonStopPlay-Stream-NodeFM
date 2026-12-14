@@ -2,6 +2,7 @@ export {
   resolveLiveState,
   resolvePlaybackTrackOrder,
   getUpcomingTracks,
+  getRecentTracks,
 } from './RadioTimelineEngine';
 export { getNowUtcMs, setNowUtcMsProviderForTests } from './clock';
 export { floorMod, parseUtcTimestampMs, locateTrackAtPosition } from './timelineMath';
@@ -15,6 +16,7 @@ export {
 export type {
   LiveState,
   UpcomingTrack,
+  RecentTrack,
   TimelineInput,
   TimelineResult,
   TimelineFailure,

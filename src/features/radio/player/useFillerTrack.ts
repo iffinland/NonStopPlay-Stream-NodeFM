@@ -9,6 +9,7 @@ import { isPlaybackActive, type AudioTrack, type PlayerState } from '../../../au
 import type { useAudioEngine } from '../../../audio';
 import { getQdnResourceStreamUrl, isQdnResourceReady } from '../../../qortium/qdn';
 import type { Track } from '../../../types/domain';
+import { resolveTrackCoverUrl } from './resolveTrackPlayback';
 import { findFillerTrack } from './fillerTrack';
 
 /** Normal track changes are shorter than this and need no filler. */
@@ -73,8 +74,12 @@ export function useFillerTrack(options: {
       };
       optionsRef.current.onStart();
       setFiller(audioTrack);
-      optionsRef.current.engine.load(audioTrack, 0);
-      optionsRef.current.engine.play();
+      const { engine } = optionsRef.current;
+      engine.load(audioTrack, 0);
+      engine.play();
+      void resolveTrackCoverUrl(track).then((coverUrl) => {
+        if (coverUrl) engine.updateTrackCover(track.trackId, coverUrl);
+      });
       nextSearchMs = 0;
     };
 

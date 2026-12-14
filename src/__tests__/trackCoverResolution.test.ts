@@ -164,13 +164,13 @@ describe('track cover resolution', () => {
     });
   });
 
-  it('returns undefined for tracks without a cover reference', async () => {
+  it('gives tracks without a cover the station picture', async () => {
     const track = {
       ...trackWithCover(),
       cover: undefined,
     };
 
-    await expect(resolveTrackCoverUrl(track)).resolves.toBeUndefined();
+    await expect(resolveTrackCoverUrl(track)).resolves.toMatch(/default-cover/);
     expect(mockedSend).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@
  * timeline engine.
  * ============================================================ */
 
+import defaultCoverUrl from '../../../assets/default-cover.webp';
 import type { Track } from '../../../types/domain';
 import type { QdnResourceRef } from '../../../types/domain';
 import {
@@ -96,10 +97,13 @@ async function resolveCover(cover: QdnResourceRef, cacheKey: string): Promise<st
   }
 }
 
-/** For the current track: the URL at once; CoverImage handles a late download. */
+/**
+ * For the current track: the URL at once; CoverImage handles a late download.
+ * A track without its own cover gets the station picture.
+ */
 export async function resolveTrackCoverUrl(track: Track): Promise<string | undefined> {
   if (!track.cover) {
-    return undefined;
+    return defaultCoverUrl;
   }
 
   return getQdnResourceStreamUrl(track.cover).catch(() => undefined);

@@ -17,12 +17,14 @@ import { StationMusicScopeBadge, useStation } from '../features/station';
 import { useAuth } from '../app/providers/authContext';
 import { useLikes } from '../features/likes/useLikes';
 import { formatDurationMs } from '../utils/duration';
-import { formatUtcTime } from '../utils/utcTime';
+import { formatStationTimeInput } from '../utils/stationTime';
 import {
-  formatScheduleTimeDisplay,
-  formatStationTimeContext,
-  formatStationTimeInput,
-} from '../utils/stationTime';
+  formatListenerSchedule,
+  formatListenerTimeContext,
+  formatOtherClocks,
+  getListenerTimeZone,
+} from '../utils/listenerTime';
+import { LISTED_TRACK_COUNT } from '../features/radio/hooks/useRadioTimeline';
 import { useEffect, useMemo, useState } from 'react';
 import type { Track } from '../types/domain';
 import { MessageOwnerModal } from '../features/messaging';
@@ -44,6 +46,8 @@ export default function RadioPage() {
   const { auth, refresh: connect } = useAuth();
   const { displayStation } = timeline;
   const stationTimeZone = displayStation?.timezone ?? '';
+  const listenerTimeZone = getListenerTimeZone(stationTimeZone);
+  const comingUp = timeline.upcoming.filter((item) => !item.isJingle).slice(0, LISTED_TRACK_COUNT);
   const liveState = timeline.liveState;
   const currentTrack = timeline.currentTrack;
   const displayTitle = currentTrack?.title ?? playerTrack?.title ?? '—';
@@ -311,14 +315,14 @@ export default function RadioPage() {
           <h3>
             Coming Up
             <span className="radio-page__section-context">
-              {formatStationTimeContext(stationTimeZone)}
+              {formatListenerTimeContext(listenerTimeZone)}
             </span>
           </h3>
           {timeline.dataLoading ? (
             <p className="radio-page__placeholder">Loading upcoming tracks…</p>
-          ) : timeline.upcoming.length > 0 ? (
+          ) : comingUp.length > 0 ? (
             <ol className="radio-page__upcoming-list">
-              {timeline.upcoming.map((item, index) => (
+              {comingUp.map((item, index) => (
                 <li key={`${item.expectedStartUtcMs}-${item.trackId}-${index}`}>
                   <span className="radio-page__upcoming-track">
                     {item.title ?? item.trackId}
@@ -326,9 +330,9 @@ export default function RadioPage() {
                   </span>
                   <span
                     className="radio-page__upcoming-time"
-                    title={`UTC ${formatUtcTime(item.expectedStartUtcMs)}`}
+                    title={formatOtherClocks(item.expectedStartUtcMs, stationTimeZone)}
                   >
-                    {formatStationTimeInput(item.expectedStartUtcMs, stationTimeZone)}
+                    {formatStationTimeInput(item.expectedStartUtcMs, listenerTimeZone)}
                   </span>
                 </li>
               ))}
@@ -337,6 +341,38 @@ export default function RadioPage() {
             <p className="radio-page__placeholder">No upcoming tracks available.</p>
           )}
         </section>
+
+        {/* Recently Played Section */}
+        {timeline.recent.length > 0 && (
+          <section className="radio-page__recent">
+            <h3>
+              Recently Played
+              <span className="radio-page__section-context">
+                {formatListenerTimeContext(listenerTimeZone)}
+              </span>
+            </h3>
+            <ol className="radio-page__upcoming-list">
+              {timeline.recent.map((item) => (
+                <li key={item.startedUtcMs}>
+                  <button
+                    className="radio-page__recent-track"
+                    type="button"
+                    onClick={() => setDetailTrack(item.track)}
+                  >
+                    {item.track.title}
+                    {item.track.artist ? ` — ${item.track.artist}` : ''}
+                  </button>
+                  <span
+                    className="radio-page__upcoming-time"
+                    title={formatOtherClocks(item.startedUtcMs, stationTimeZone)}
+                  >
+                    {formatStationTimeInput(item.startedUtcMs, listenerTimeZone)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         {/* Schedule Section */}
         <section className="radio-page__schedule">
@@ -350,9 +386,10 @@ export default function RadioPage() {
                 .sort((left, right) => Date.parse(left.startUtc) - Date.parse(right.startUtc))
                 .slice(0, 6)
                 .map((event) => {
-                  const display = formatScheduleTimeDisplay(
+                  const display = formatListenerSchedule(
                     event.startUtc,
                     event.endUtc,
+                    listenerTimeZone,
                     stationTimeZone,
                   );
 
@@ -363,12 +400,13 @@ export default function RadioPage() {
                       </span>
                       <span className="radio-page__upcoming-time radio-page__upcoming-time--stacked">
                         <span className="radio-page__upcoming-time-main">
-                          {display.stationDate} · {display.stationTimeRange} ·{' '}
-                          {display.durationMinutes}
+                          {display.date} · {display.timeRange} · {display.duration}
                         </span>
-                        <span className="radio-page__upcoming-time-utc">
-                          {display.utcTimeRange}
-                        </span>
+                        {display.station && (
+                          <span className="radio-page__upcoming-time-station">
+                            {display.station}
+                          </span>
+                        )}
                       </span>
                     </li>
                   );

@@ -17,11 +17,13 @@ import type {
   PlaylistVersionTrack,
   ScheduleEvent,
   Station,
+  StationJingles,
 } from '../../../types/domain';
 import type {
   LiveState,
   PlaybackSourceTimeline,
   PlaybackTrackOrderResult,
+  RecentTrack,
   TimelineFailure,
   TimelineInput,
   TimelineResult,
@@ -154,6 +156,42 @@ function avoidImmediateTrackRepeatCached(
     byPrevious.set(key, adjusted);
   }
   return adjusted;
+}
+
+const ordersWithJingles = new WeakMap<
+  readonly PlaylistVersionTrack[],
+  WeakMap<StationJingles, PlaylistVersionTrack[]>
+>();
+
+/**
+ * Put one jingle after every `everyTracks` songs. A shorter playlist gets one
+ * at its end. Memoized so the playback order keeps one identity (B-07).
+ */
+function addJingles(
+  order: PlaylistVersionTrack[],
+  jingles: StationJingles | undefined,
+  seed: string,
+): PlaylistVersionTrack[] {
+  if (!jingles || jingles.tracks.length === 0) return order;
+
+  let byJingles = ordersWithJingles.get(order);
+  if (!byJingles) {
+    byJingles = new WeakMap();
+    ordersWithJingles.set(order, byJingles);
+  }
+  let result = byJingles.get(jingles);
+  if (!result) {
+    const jingleOrder = permuteTracksCached(jingles.tracks, seed);
+    const interval = Math.min(Math.max(1, jingles.everyTracks), order.length);
+    let used = 0;
+    result = Object.freeze(
+      order.flatMap((track, index) =>
+        (index + 1) % interval === 0 ? [track, jingleOrder[used++ % jingleOrder.length]] : [track],
+      ),
+    ) as PlaylistVersionTrack[];
+    byJingles.set(jingles, result);
+  }
+  return result;
 }
 
 type SourceResolution =
@@ -324,7 +362,7 @@ function resolvePlaylistSource(
   versionId: string,
   playlistVersions: TimelineInput['playlistVersions'],
   scheduleEvent: ScheduleEvent,
-  stationId: string,
+  station: Station,
 ): SourceResolution {
   const version = playlistVersions[versionId];
 
@@ -367,17 +405,16 @@ function resolvePlaylistSource(
   const occurrenceStartUtcMs = parseUtcTimestampMs(scheduleEvent.startUtc)!;
   const keepsListedOrder =
     scheduleEvent.source.type === 'playlist' && scheduleEvent.source.playbackOrder === 'listed';
+  const seed = buildScheduledPlaylistPermutationSeed(
+    station.stationId,
+    version.versionId,
+    scheduleEvent.eventId,
+    occurrenceStartUtcMs,
+  );
+  // A listed order is a finished program; nothing is added to it.
   const playbackTracks = keepsListedOrder
     ? version.tracks
-    : permuteTracksCached(
-        version.tracks,
-        buildScheduledPlaylistPermutationSeed(
-          stationId,
-          version.versionId,
-          scheduleEvent.eventId,
-          occurrenceStartUtcMs,
-        ),
-      );
+    : addJingles(permuteTracksCached(version.tracks, seed), station.jingles, seed);
 
   return {
     status: 'ok',
@@ -394,14 +431,14 @@ function resolvePlaylistSource(
   };
 }
 
-function resolvePreviousScheduledFinalTrackId(
+function findLatestEndedEvent(
   nowUtcMs: number,
-  input: TimelineInput,
-): string | null {
+  events: readonly ScheduleEvent[],
+): { event: ScheduleEvent; endUtcMs: number } | null {
   let latestEvent: ScheduleEvent | null = null;
   let latestEndUtcMs: number | null = null;
 
-  for (const event of input.scheduleEvents) {
+  for (const event of events) {
     const endUtcMs = parseUtcTimestampMs(event.endUtc);
 
     if (endUtcMs === null || endUtcMs > nowUtcMs) {
@@ -414,9 +451,20 @@ function resolvePreviousScheduledFinalTrackId(
     }
   }
 
-  if (!latestEvent || latestEndUtcMs === null || !input.station) {
+  return latestEvent && latestEndUtcMs !== null
+    ? { event: latestEvent, endUtcMs: latestEndUtcMs }
+    : null;
+}
+
+function resolvePreviousScheduledFinalTrackId(
+  nowUtcMs: number,
+  input: TimelineInput,
+): string | null {
+  const latest = findLatestEndedEvent(nowUtcMs, input.scheduleEvents);
+  if (!latest || !input.station) {
     return null;
   }
+  const { event: latestEvent, endUtcMs: latestEndUtcMs } = latest;
 
   const previousNowUtcMs = latestEndUtcMs - 1;
   const sourceResolution =
@@ -425,7 +473,7 @@ function resolvePreviousScheduledFinalTrackId(
           latestEvent.source.playlistVersionId,
           input.playlistVersions,
           latestEvent,
-          input.station.stationId,
+          input.station,
         )
       : resolveDynamicSource(latestEvent, input.dynamicOccurrences);
 
@@ -573,12 +621,18 @@ function resolveDefaultSource(
     parseUtcTimestampMs(station.stationEpochUtc)!,
     input.scheduleEvents,
   );
-  const basePlaybackTracks = permuteTracksCached(
-    version.tracks,
-    buildAutoDjSessionPermutationSeed(station.stationId, version.versionId, sessionBoundaryUtcMs),
+  const seed = buildAutoDjSessionPermutationSeed(
+    station.stationId,
+    version.versionId,
+    sessionBoundaryUtcMs,
   );
+  const basePlaybackTracks = permuteTracksCached(version.tracks, seed);
   const previousTrackId = resolvePreviousScheduledFinalTrackId(nowUtcMs, input);
-  const playbackTracks = avoidImmediateTrackRepeatCached(basePlaybackTracks, previousTrackId);
+  const playbackTracks = addJingles(
+    avoidImmediateTrackRepeatCached(basePlaybackTracks, previousTrackId),
+    station.jingles,
+    seed,
+  );
 
   return {
     status: 'ok',
@@ -614,7 +668,7 @@ function resolveActiveSource(nowUtcMs: number, input: TimelineInput): SourceReso
             event.source.playlistVersionId,
             input.playlistVersions,
             event,
-            station.stationId,
+            station,
           )
         : resolveDynamicSource(event, input.dynamicOccurrences);
     if (scheduled.status === 'ok') return scheduled;
@@ -759,31 +813,16 @@ export function getCurrentScheduleEvent(
   return resolution.status === 'ok' ? resolution.event : null;
 }
 
-function upcomingTrackFromSource(
-  source: PlaybackSourceTimeline,
-  startUtcMs: number,
-): UpcomingTrack | null {
-  const totalDurationMs = playlistDurationMs(source.tracks);
-  if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
-    return null;
+/** The next program start or end after `nowUtcMs`; the source can change there. */
+function nextScheduleBoundaryUtcMs(nowUtcMs: number, events: readonly ScheduleEvent[]): number {
+  const prepared = prepareSchedule(events);
+  if (prepared.status === 'error') return Number.POSITIVE_INFINITY;
+  let boundary = Number.POSITIVE_INFINITY;
+  for (const { startUtcMs, endUtcMs } of prepared.events) {
+    if (startUtcMs > nowUtcMs) boundary = Math.min(boundary, startUtcMs);
+    if (endUtcMs > nowUtcMs) boundary = Math.min(boundary, endUtcMs);
   }
-
-  const positionMs = floorMod(startUtcMs - source.sourceStartUtcMs, totalDurationMs);
-  const located = locateTrackAtPosition(source.tracks, positionMs);
-  if (!located) {
-    return null;
-  }
-
-  return {
-    trackId: located.track.trackId,
-    durationMs: located.track.durationMs,
-    expectedStartUtcMs: startUtcMs,
-    mode: source.sourceEndUtcMs === undefined ? 'default-rotation' : 'scheduled',
-    scheduleEventId: source.scheduleEventId,
-    playlistVersionId: source.playlistVersionId,
-    dynamicOccurrenceId: source.dynamicOccurrenceId,
-    programTitle: source.programTitle,
-  };
+  return boundary;
 }
 
 export function getUpcomingTracks(
@@ -808,10 +847,15 @@ export function getUpcomingTracks(
   }
 
   const tracks: UpcomingTrack[] = [];
+  if (count === 0) return { status: 'ready', tracks };
+
+  let current = resolveLiveState(nowUtcMs, input);
   let cursorUtcMs = nowUtcMs;
   let iterations = 0;
 
   while (tracks.length < count) {
+    if (current.status !== 'ready') return current;
+
     iterations += 1;
     if (iterations > Math.max(count * 2 + 100, 1000)) {
       return {
@@ -821,56 +865,85 @@ export function getUpcomingTracks(
       };
     }
 
-    const sourceResolution = resolveActiveSource(cursorUtcMs, input);
-    if (sourceResolution.status === 'error') {
-      return sourceResolution.failure;
+    // A program start or end cuts the current track short.
+    cursorUtcMs = Math.min(
+      current.live.trackEndUtcMs,
+      nextScheduleBoundaryUtcMs(cursorUtcMs, input.scheduleEvents),
+    );
+    const next = resolveLiveState(cursorUtcMs, input);
+    if (next.status !== 'ready') return next;
+
+    const { live } = next;
+    // The default rotation goes on through a program without a lineup.
+    const isSameTrack =
+      live.trackStartUtcMs === current.live.trackStartUtcMs &&
+      live.trackId === current.live.trackId;
+    if (!isSameTrack) {
+      tracks.push({
+        trackId: live.trackId,
+        durationMs: live.trackEndUtcMs - live.trackStartUtcMs,
+        expectedStartUtcMs: cursorUtcMs,
+        mode: live.mode,
+        scheduleEventId: live.scheduleEventId,
+        playlistVersionId: live.playlistVersionId,
+        dynamicOccurrenceId: live.dynamicOccurrenceId,
+        programTitle: live.programTitle,
+      });
     }
-
-    const source = sourceResolution.source;
-    const totalDurationMs = playlistDurationMs(source.tracks);
-    if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
-      return {
-        status: 'error',
-        code: 'invalid-playlist-version',
-        message: 'Playback source has no valid playable duration.',
-      };
-    }
-
-    const positionMs = floorMod(cursorUtcMs - source.sourceStartUtcMs, totalDurationMs);
-    const located = locateTrackAtPosition(source.tracks, positionMs);
-    if (!located) {
-      return {
-        status: 'error',
-        code: 'invalid-playlist-version',
-        message: 'Unable to locate a playable track while resolving upcoming tracks.',
-      };
-    }
-
-    const loopIndex = Math.floor((cursorUtcMs - source.sourceStartUtcMs) / totalDurationMs);
-    const cycleStartUtcMs = source.sourceStartUtcMs + loopIndex * totalDurationMs;
-    const trackEndUtcMs = cycleStartUtcMs + located.trackEndWithinSourceMs;
-    const nextStartUtcMs =
-      source.sourceEndUtcMs === undefined
-        ? trackEndUtcMs
-        : Math.min(trackEndUtcMs, source.sourceEndUtcMs);
-
-    if (source.sourceEndUtcMs !== undefined && nextStartUtcMs === source.sourceEndUtcMs) {
-      cursorUtcMs = source.sourceEndUtcMs;
-      continue;
-    }
-
-    const upcoming = upcomingTrackFromSource(source, nextStartUtcMs);
-    if (!upcoming) {
-      return {
-        status: 'error',
-        code: 'invalid-playlist-version',
-        message: 'Unable to resolve an upcoming track from the active source.',
-      };
-    }
-
-    tracks.push(upcoming);
-    cursorUtcMs = nextStartUtcMs;
+    current = next;
   }
 
   return { status: 'ready', tracks };
+}
+
+/**
+ * Tracks that played before `beforeUtcMs` (the start of the current track),
+ * newest first. The history is calculated, not recorded. It therefore stops
+ * where the data in use may differ from what was on air: at a later change
+ * of the station or program, or where an earlier playlist is not loaded.
+ */
+export function getRecentTracks(
+  beforeUtcMs: number,
+  count: number,
+  input: TimelineInput,
+): RecentTrack[] {
+  const { station } = input;
+  const tracks: RecentTrack[] = [];
+  if (!station || !Number.isInteger(beforeUtcMs)) return tracks;
+
+  const knownSinceUtcMs = Math.max(
+    parseUtcTimestampMs(station.stationEpochUtc) ?? Number.POSITIVE_INFINITY,
+    parseUtcTimestampMs(station.updatedAt) ?? Number.POSITIVE_INFINITY,
+  );
+  let cursorUtcMs = beforeUtcMs;
+
+  while (tracks.length < count) {
+    const atUtcMs = cursorUtcMs - 1;
+    const result = resolveLiveState(atUtcMs, input);
+    if (result.status !== 'ready') break;
+    const { live } = result;
+    const event = getCurrentScheduleEvent(atUtcMs, input);
+    if (event && live.scheduleEventId !== event.eventId) break;
+
+    // The order after a program depends on that program's last track.
+    const basis = event ?? findLatestEndedEvent(atUtcMs, input.scheduleEvents)?.event;
+    if (
+      basis?.source.type === 'playlist' &&
+      !input.playlistVersions[basis.source.playlistVersionId]
+    ) {
+      break;
+    }
+
+    const changedUtcMs = basis ? (parseUtcTimestampMs(basis.updatedAt) ?? 0) : 0;
+    if (live.trackStartUtcMs < Math.max(knownSinceUtcMs, changedUtcMs)) break;
+
+    tracks.push({
+      trackId: live.trackId,
+      startedUtcMs: live.trackStartUtcMs,
+      programTitle: live.programTitle,
+    });
+    cursorUtcMs = live.trackStartUtcMs;
+  }
+
+  return tracks;
 }

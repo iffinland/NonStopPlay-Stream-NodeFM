@@ -6,7 +6,8 @@
  * isolated in the store below.
  * ============================================================ */
 
-import type { Station, StationMusicScope } from '../../../types/domain';
+import type { Station, StationJingles, StationMusicScope } from '../../../types/domain';
+import { isValidDurationMs } from '../../../utils/duration';
 import { generateId } from '../../../utils/id';
 import { isRecord } from '../../../utils/record';
 import { isNonEmptyTrimmedString } from '../../../utils/validation';
@@ -18,6 +19,29 @@ export const STATION_MUSIC_SCOPES = ['INTERNATIONAL', 'REGIONAL', 'MIXED'] as co
 
 export function isStationMusicScope(value: unknown): value is StationMusicScope {
   return typeof value === 'string' && STATION_MUSIC_SCOPES.includes(value as StationMusicScope);
+}
+
+export const MAX_JINGLES = 50;
+export const MAX_SONGS_BETWEEN_JINGLES = 50;
+
+export function isStationJingles(value: unknown): value is StationJingles {
+  if (!isRecord(value)) return false;
+  const { playlistId, everyTracks, tracks } = value;
+  return (
+    isNonEmptyTrimmedString(playlistId) &&
+    Number.isInteger(everyTracks) &&
+    (everyTracks as number) >= 1 &&
+    (everyTracks as number) <= MAX_SONGS_BETWEEN_JINGLES &&
+    Array.isArray(tracks) &&
+    tracks.length > 0 &&
+    tracks.length <= MAX_JINGLES &&
+    tracks.every(
+      (track) =>
+        isRecord(track) &&
+        isNonEmptyTrimmedString(track.trackId) &&
+        isValidDurationMs(track.durationMs),
+    )
+  );
 }
 
 export type CreateStationInput = {
@@ -33,6 +57,7 @@ export type CreateStationInput = {
   messagingEnabled: boolean;
   tipsEnabled: boolean;
   musicScope?: StationMusicScope;
+  jingles?: StationJingles;
 };
 
 export type EditStationInput = Partial<
@@ -47,6 +72,7 @@ export type EditStationInput = Partial<
     | 'messagingEnabled'
     | 'tipsEnabled'
     | 'musicScope'
+    | 'jingles'
   >
 >;
 
@@ -120,6 +146,10 @@ export function createStation(input: CreateStationInput): Station {
     throw new Error('Station epoch must be a valid UTC timestamp.');
   }
 
+  if (input.jingles !== undefined && !isStationJingles(input.jingles)) {
+    throw new Error('Station jingles are invalid.');
+  }
+
   const now = new Date().toISOString();
 
   return {
@@ -137,6 +167,7 @@ export function createStation(input: CreateStationInput): Station {
     messagingEnabled: input.messagingEnabled,
     tipsEnabled: input.tipsEnabled,
     ...(input.musicScope ? { musicScope: input.musicScope } : {}),
+    ...(input.jingles ? { jingles: input.jingles } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -173,6 +204,10 @@ export function editStation(station: Station, input: EditStationInput): Station 
     throw new Error('Station music scope is invalid.');
   }
 
+  if (input.jingles !== undefined && !isStationJingles(input.jingles)) {
+    throw new Error('Station jingles are invalid.');
+  }
+
   return {
     ...station,
     ...input,
@@ -204,6 +239,13 @@ export function deserializeStationFromQdn(value: unknown): Station | null {
 
   if (!isStationConfigRecord(parsed)) {
     return null;
+  }
+
+  // Unusable jingles must not take the station off the air.
+  if (parsed.jingles !== undefined && !isStationJingles(parsed.jingles)) {
+    const withoutJingles = { ...parsed };
+    delete withoutJingles.jingles;
+    return withoutJingles;
   }
 
   return parsed;

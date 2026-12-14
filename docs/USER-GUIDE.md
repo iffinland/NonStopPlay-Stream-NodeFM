@@ -7,6 +7,11 @@ current broadcast position. The station follows its published UTC schedule;
 opening another device does not restart the broadcast. Keep Hub/the app open
 for supported foreground playback.
 
+Times on the radio page are on your own clock. The station time is shown below a
+program when it differs. **Recently Played** lists the last songs that were on
+air; press a song for its details. The list is short after the station or its
+program was changed.
+
 Open **Playlists** to choose a public station or listener playlist. Playlist
 controls operate on your personal listening queue. **Return to Live** joins the
 station's current track and offset. Sharing copies a `qortal://` APP/playlist
@@ -38,7 +43,11 @@ A typical station setup is:
    timezone/epoch and save.
    Later versions are not played by themselves: press **Put on Air** next to the
    version in the playlist editor. The default rotation is always shuffled.
-4. Schedule playlist programs or recurring daily/weekly shows. **Playback order**
+4. Optional: add jingles. Upload short station tracks, put them in their own
+   private playlist and publish a version. In Station settings choose it under
+   **Jingle playlist** and set **Songs between jingles**. After changing that
+   playlist, save the station settings again.
+5. Schedule playlist programs or recurring daily/weekly shows. **Playback order**
    decides whether a program is shuffled or keeps the playlist order. Request Shows
    generate a published lineup from likes with deterministic library fallback.
 
@@ -100,6 +109,9 @@ current program from published metadata and plays QDN audio.
 
 **Why does the phone stop after Hub is suspended?** This port supports
 foreground playback; screen-lock/background execution is outside its scope.
+
+**Where does the picture of the DJ come from?** A track or playlist without its own
+cover shows this station picture. Add a cover in the library to replace it.
 
 **Why is a larger station playlist published as DOCUMENT?** Station metadata is
 stored in bounded documents so longer records do not exceed the 25 KiB physical

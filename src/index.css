@@ -958,6 +958,7 @@ select {
 }
 
 .radio-page__upcoming h3,
+.radio-page__recent h3,
 .radio-page__schedule h3 {
   display: flex;
   align-items: center;
@@ -969,6 +970,7 @@ select {
 }
 
 .radio-page__upcoming h3::before,
+.radio-page__recent h3::before,
 .radio-page__schedule h3::before {
   content: '';
   width: 0.5rem;
@@ -1020,6 +1022,24 @@ select {
   white-space: nowrap;
 }
 
+.radio-page__recent-track {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nf-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-page__recent-track:hover {
+  text-decoration: underline;
+}
+
 .radio-page__upcoming-time {
   color: var(--nf-cyan-soft);
   font-variant-numeric: tabular-nums;
@@ -1038,7 +1058,7 @@ select {
   color: var(--nf-text);
 }
 
-.radio-page__upcoming-time-utc {
+.radio-page__upcoming-time-station {
   color: var(--nf-text-muted);
   font-size: 0.72rem;
 }

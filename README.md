@@ -52,6 +52,14 @@ outside this release's scope. Update/reopen all working APP tabs.
 Details, checks and limits: the 2026-12-13 and 2026-12-14 reports in
 [docs/claude](docs/claude/).
 
+## After RC.10 (not released yet)
+
+- the next track starts without a gap, and the end of the previous one fades out;
+- station jingles between the songs (Station settings);
+- **Recently Played** on the radio page;
+- program times on the listener's own clock, with the station time below;
+- tracks and playlists without a cover show the station picture.
+
 ## Build and publish
 
 ```bash

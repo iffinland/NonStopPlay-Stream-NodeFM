@@ -27,6 +27,7 @@ import { resolveTrackCoverUrl, resolveTrackPlayback } from './resolveTrackPlayba
 import { shouldResyncLive } from './liveResync';
 import { useFillerTrack } from './useFillerTrack';
 import { useMediaSession } from './useMediaSession';
+import { PREPARE_LEAD_MS, usePrepareNext, type NextAudio } from './usePrepareNext';
 import { useWarmUpcoming, WARM_TRACK_COUNT } from './useWarmUpcoming';
 import { getUpcomingPlaylistTracks } from '../../../audio/playlistQueue';
 import { retryBackoffMs } from '../../../hooks/useBackoffRetry';
@@ -130,6 +131,26 @@ export type LiveRadioPlayer = {
   retry: () => void;
 };
 
+/** The next track, once the current one is about to end. */
+function nextAudioSoon(
+  playerState: PlayerState,
+  timeline: ReturnType<typeof useRadioTimeline>,
+): NextAudio | null {
+  if (playerState.mode === 'PLAYLIST') {
+    const remainingMs =
+      (playerState.currentTrack?.durationMs ?? Infinity) - playerState.currentOffsetSec * 1000;
+    const [next] = getUpcomingPlaylistTracks(playerState.playlistQueue, 1);
+    return remainingMs <= PREPARE_LEAD_MS && next?.resource
+      ? { resource: next.resource, url: next.url }
+      : null;
+  }
+
+  const next = timeline.upcoming[0];
+  return next?.track && next.expectedStartUtcMs - timeline.nowUtcMs <= PREPARE_LEAD_MS
+    ? { resource: next.track.audio }
+    : null;
+}
+
 export function useLiveRadioPlayer(): LiveRadioPlayer {
   const timeline = useRadioTimeline();
   const engine = useAudioEngine();
@@ -194,6 +215,14 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
     },
   });
 
+  const isDownloadingLive = filler !== null || preparation !== null;
+  const getPreparedUrl = usePrepareNext(
+    engine,
+    playerState.playbackState === 'playing' && !isDownloadingLive
+      ? nextAudioSoon(playerState, timeline)
+      : null,
+  );
+
   const resolveLiveContext = useCallback(
     async (
       live: LiveState,
@@ -205,8 +234,10 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         const resolution = await resolveLivePlaybackCandidate(candidates, {
           startIndex: live.trackIndex,
           sourceEndUtcMs: live.sourceEndUtcMs,
-          resolveTrack: (track) =>
-            resolveTrackPlayback(track, {
+          resolveTrack: async (track) => {
+            const preparedUrl = getPreparedUrl(track.audio);
+            if (preparedUrl) return { audioUrl: preparedUrl };
+            return resolveTrackPlayback(track, {
               isCancelled: () => generation !== resolutionGenerationRef.current,
               onProgress: ({ localChunkCount, totalChunkCount }: QdnReadinessProgress) => {
                 if (generation !== resolutionGenerationRef.current) return;
@@ -217,7 +248,8 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
                     : { localChunkCount, totalChunkCount },
                 );
               },
-            }),
+            });
+          },
         });
 
         if (generation !== resolutionGenerationRef.current) {
@@ -298,7 +330,7 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
         }
       }
     },
-    [clearFiller, engine, playIfAllowed],
+    [clearFiller, engine, getPreparedUrl, playIfAllowed],
   );
 
   const startResolution = useCallback(
@@ -493,7 +525,6 @@ export function useLiveRadioPlayer(): LiveRadioPlayer {
   // Prepare the next tracks once the current one is audible. Never while the
   // live track itself is downloading, and not for a paused listener.
   const [soundStarted, setSoundStarted] = useState(false);
-  const isDownloadingLive = filler !== null || preparation !== null;
   useEffect(() => {
     if (playerState.playbackState === 'playing' && !isDownloadingLive) setSoundStarted(true);
   }, [playerState.playbackState, isDownloadingLive]);
