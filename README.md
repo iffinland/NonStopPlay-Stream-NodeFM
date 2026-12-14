@@ -8,18 +8,19 @@ Working repository: <https://github.com/iffinland/NonStopPlay-Stream-NodeFM>.
 
 ## Runtime-accepted Qortal release
 
-**0.1.0-qortal-rc.10 — tested and accepted by the owner in Qortal Hub (2026-12-14).**
+**0.1.0-qortal-rc.11 — released on the owner's instruction (2026-12-14).**
 
-- [Release page](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/tag/v0.1.0-qortal-rc.10)
-- [Runtime APP ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.10/NodeFM_0.1.0-qortal-rc.10.zip)
-- [Release source ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.10/NodeFM_0.1.0-qortal-rc.10_release-source.zip)
-- [SHA256SUMS](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.10/SHA256SUMS)
+- [Release page](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/tag/v0.1.0-qortal-rc.11)
+- [Runtime APP ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.11/NodeFM_0.1.0-qortal-rc.11.zip)
+- [Release source ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.11/NodeFM_0.1.0-qortal-rc.11_release-source.zip)
+- [SHA256SUMS](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.11/SHA256SUMS)
 
-The runtime ZIP is exactly the tested archive, with index.html and LICENSE at
-root. Publish it as the existing default-identifier APP, `qortal://APP/NodeFM/`.
+The owner tested this version in Qortal Hub, except the separation of songs by the
+same artist, which was added afterwards. The runtime ZIP has index.html and LICENSE
+at root. Publish it as the existing default-identifier APP, `qortal://APP/NodeFM/`.
 The source ZIP contains the release commit, documentation and a file checksum
-snapshot. See [release notes](docs/RELEASE-NOTES-RC10.md) and
-[owner acceptance](reports/QORTAL-RC10-ACCEPTANCE.md).
+snapshot. See [release notes](docs/RELEASE-NOTES-RC11.md) and
+[owner acceptance](reports/QORTAL-RC11-ACCEPTANCE.md).
 
 Implemented and accepted:
 
@@ -38,27 +39,17 @@ See [user/station guide](docs/USER-GUIDE.md),
 Keep Hub/the APP open for supported playback; Android background operation is
 outside this release's scope. Update/reopen all working APP tabs.
 
-## New in RC.10
-
-- the radio starts without long waits, continues while a track downloads and
-  opens from the last known station data;
-- playlists open quickly, and the Hub account is asked for only when needed;
-- track length is measured from the file;
-- a program without a lineup no longer silences the station;
-- scheduled programs can keep the playlist order, and **Put on Air** sets a
-  playlist version as the default rotation;
-- a station change can no longer erase the previous one from the same browser.
-
-Details, checks and limits: the 2026-12-13 and 2026-12-14 reports in
-[docs/claude](docs/claude/).
-
-## After RC.10 (not released yet)
+## New in RC.11
 
 - the next track starts without a gap, and the end of the previous one fades out;
+- songs of the same artist are kept apart in shuffled playback;
 - station jingles between the songs (Station settings);
 - **Recently Played** on the radio page;
 - program times on the listener's own clock, with the station time below;
 - tracks and playlists without a cover show the station picture.
+
+Earlier versions: [RC.10](docs/RELEASE-NOTES-RC10.md), [RC.9](docs/RELEASE-NOTES-RC9.md).
+Details, checks and limits: the reports in [docs/claude](docs/claude/).
 
 ## Build and publish
 

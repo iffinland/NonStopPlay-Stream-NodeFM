@@ -2,10 +2,11 @@
 
 ## Current accepted release
 
-`0.1.0-qortal-rc.10` was tested and accepted by the owner in Qortal Hub on 2026-12-14. See
-[acceptance/provenance](../reports/QORTAL-RC10-ACCEPTANCE.md) and
-[release notes](RELEASE-NOTES-RC10.md). The previous release is
-[RC.9](RELEASE-NOTES-RC9.md).
+`0.1.0-qortal-rc.11` was accepted for release by the owner on 2026-12-14. One
+function was not tested in Qortal Hub first; see
+[acceptance/provenance](../reports/QORTAL-RC11-ACCEPTANCE.md) and
+[release notes](RELEASE-NOTES-RC11.md). The previous release is
+[RC.10](RELEASE-NOTES-RC10.md).
 
 The runtime release ZIP is byte-identical to the accepted archive. The source
 release ZIP is generated from the final release commit and includes the docs.

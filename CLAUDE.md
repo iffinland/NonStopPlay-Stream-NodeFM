@@ -6,7 +6,7 @@ AGENTS.md; read it first and follow it. This file only adds practical notes.
 ## Read first
 
 - AGENTS.md (workflow, owner-authorization rules, release constraints)
-- README.md (current accepted release: 0.1.0-qortal-rc.10)
+- README.md (current accepted release: 0.1.0-qortal-rc.11)
 - docs/QORTAL-PORT-AUDIT.md before any Qortal-related change
 
 ## Commands
