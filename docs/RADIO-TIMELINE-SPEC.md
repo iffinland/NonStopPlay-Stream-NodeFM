@@ -146,6 +146,17 @@ If the current program ends before all requested tracks are filled, traversal co
 A program start or end cuts the current track short. The list continues with the
 track that starts there.
 
+### Songs of the same artist
+
+`PlaylistVersionTrack.artist` is stored when a version is published. The shuffled
+order of the default rotation and of scheduled playlists then keeps songs of one
+artist apart, also where the loop starts again. The first named artist counts, so
+guests do not matter. An artist with more than half of the songs cannot be kept
+apart completely. A version without artists keeps its plain shuffled order.
+Later artist edits in the library do not change a published version, because all
+listeners must calculate the same order. Programs played as listed and Request
+Shows are not changed.
+
 ### Jingles
 
 `station.jingles` adds one jingle after every `everyTracks` songs to the shuffled

@@ -44,6 +44,7 @@ import {
   buildScheduledPlaylistPermutationSeed,
   permutePlaylistVersionTracks,
   resolveAutoDjSessionBoundaryUtcMs,
+  separateArtists,
 } from './playbackPermutation';
 
 type ActiveEventResolution =
@@ -123,6 +124,24 @@ function permuteTracksCached(
     bySeed.set(seed, order);
   }
   return order;
+}
+
+const separatedOrders = new WeakMap<readonly PlaylistVersionTrack[], PlaylistVersionTrack[]>();
+
+/** The shuffled order on air. A version without artists keeps its plain order. */
+function shuffleForAirCached(
+  tracks: readonly PlaylistVersionTrack[],
+  seed: string,
+): PlaylistVersionTrack[] {
+  const shuffled = permuteTracksCached(tracks, seed);
+  let separated = separatedOrders.get(shuffled);
+  if (!separated) {
+    separated = shuffled.some((track) => track.artist)
+      ? (Object.freeze(separateArtists(shuffled)) as PlaylistVersionTrack[])
+      : shuffled;
+    separatedOrders.set(shuffled, separated);
+  }
+  return separated;
 }
 
 const repeatAdjustedOrders = new WeakMap<
@@ -414,7 +433,7 @@ function resolvePlaylistSource(
   // A listed order is a finished program; nothing is added to it.
   const playbackTracks = keepsListedOrder
     ? version.tracks
-    : addJingles(permuteTracksCached(version.tracks, seed), station.jingles, seed);
+    : addJingles(shuffleForAirCached(version.tracks, seed), station.jingles, seed);
 
   return {
     status: 'ok',
@@ -626,7 +645,7 @@ function resolveDefaultSource(
     version.versionId,
     sessionBoundaryUtcMs,
   );
-  const basePlaybackTracks = permuteTracksCached(version.tracks, seed);
+  const basePlaybackTracks = shuffleForAirCached(version.tracks, seed);
   const previousTrackId = resolvePreviousScheduledFinalTrackId(nowUtcMs, input);
   const playbackTracks = addJingles(
     avoidImmediateTrackRepeatCached(basePlaybackTracks, previousTrackId),

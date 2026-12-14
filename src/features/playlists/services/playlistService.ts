@@ -191,12 +191,12 @@ export function isPlaylistPublishable(tracks: PlaylistVersionTrack[]): {
 
 /**
  * Create an ordered track snapshot from track data.
- * Preserves exact order and captures trackId + durationMs.
+ * Preserves exact order and captures trackId, durationMs and the artist.
  */
 export function createTrackSnapshot(
-  tracks: Array<{ trackId: string; durationMs: number }>,
+  tracks: Array<{ trackId: string; durationMs: number; artist?: string }>,
 ): PlaylistVersionTrack[] {
-  return tracks.map(({ trackId, durationMs }) => {
+  return tracks.map(({ trackId, durationMs, artist }) => {
     if (!isNonEmptyTrimmedString(trackId)) {
       throw new Error('Playlist track snapshot requires a non-empty trackId.');
     }
@@ -204,6 +204,7 @@ export function createTrackSnapshot(
     return {
       trackId,
       durationMs,
+      ...(isNonEmptyTrimmedString(artist) ? { artist: artist.trim() } : {}),
     };
   });
 }

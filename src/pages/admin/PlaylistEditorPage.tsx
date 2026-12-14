@@ -203,7 +203,12 @@ export default function PlaylistEditorPage() {
   const isDirty = useMemo(() => {
     if (!latestVersion) return draftTracks.length > 0;
     if (draftTracks.length !== latestVersion.tracks.length) return true;
-    return draftTracks.some((dt, i) => dt.trackId !== latestVersion.tracks[i].trackId);
+    return draftTracks.some((dt, i) => {
+      const published = latestVersion.tracks[i];
+      return (
+        dt.trackId !== published.trackId || (dt.artist?.trim() ?? '') !== (published.artist ?? '')
+      );
+    });
   }, [draftTracks, latestVersion]);
 
   const publishableCheck = useMemo(
@@ -639,7 +644,8 @@ export default function PlaylistEditorPage() {
             </p>
           )}
         <p className="form-hint">
-          The default rotation is always shuffled. A scheduled program can keep the order below.
+          The default rotation is always shuffled, and songs of the same artist are kept apart when
+          possible. A scheduled program can keep the order below.
         </p>
 
         <div className="playlist-editor__stats">

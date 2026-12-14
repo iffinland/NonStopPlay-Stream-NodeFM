@@ -75,6 +75,60 @@ export function permutePlaylistVersionTracks(
   return shuffleDeterministic(tracks, seed);
 }
 
+/** The first named artist, so "A" and "A feat. B" count as the same. */
+function artistKey(track: PlaylistVersionTrack): string | null {
+  if (typeof track.artist !== 'string') return null;
+  const name = track.artist.normalize('NFC').toLowerCase().trim();
+  const [first] = name.split(/\s*[,;]\s*|\s+(?:&|feat\.?|ft\.?|featuring|vs\.?)\s+/);
+  return first || name || null;
+}
+
+/**
+ * Keep songs of one artist apart, also where the loop starts again. The order
+ * changes as little as possible. An artist with more than half of the songs
+ * cannot be kept apart completely. Tracks without an artist fit anywhere.
+ * Every listener must get the same result: do not depend on anything else.
+ */
+export function separateArtists(order: readonly PlaylistVersionTrack[]): PlaylistVersionTrack[] {
+  const remaining = order.map((track) => ({ track, artist: artistKey(track) }));
+  const counts = new Map<string, number>();
+  for (const { artist } of remaining) {
+    if (artist) counts.set(artist, (counts.get(artist) ?? 0) + 1);
+  }
+
+  const result: typeof remaining = [];
+  let previous: string | null = null;
+  while (remaining.length > 0) {
+    // An artist with over half of the remaining songs must come now.
+    let pressing: string | null = null;
+    for (const [artist, count] of counts) {
+      if (count * 2 > remaining.length) pressing = artist;
+    }
+    const index: number =
+      pressing && pressing !== previous
+        ? remaining.findIndex((item) => item.artist === pressing)
+        : remaining.findIndex((item) => item.artist === null || item.artist !== previous);
+    const [next] = remaining.splice(Math.max(0, index), 1);
+    if (next.artist) counts.set(next.artist, counts.get(next.artist)! - 1);
+    result.push(next);
+    previous = next.artist;
+  }
+
+  // The last song is followed by the first one.
+  const last = result[result.length - 1];
+  if (result.length > 2 && last.artist && last.artist === result[0].artist) {
+    const fits = (item: { artist: string | null }) => item.artist !== last.artist;
+    const before = result[result.length - 2];
+    const target = result.findIndex(
+      (item, index) =>
+        index > 0 && index < result.length - 1 && fits(item) && fits(result[index - 1]),
+    );
+    if (fits(before) && target > 0) result.splice(target, 0, result.pop()!);
+  }
+
+  return result.map((item) => item.track);
+}
+
 /**
  * Prevent the immediately previous scheduled track from being repeated as
  * the first AutoDJ track when an alternative exists. The adjustment is a

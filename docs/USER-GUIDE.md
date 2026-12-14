@@ -43,6 +43,8 @@ A typical station setup is:
    timezone/epoch and save.
    Later versions are not played by themselves: press **Put on Air** next to the
    version in the playlist editor. The default rotation is always shuffled.
+   Songs of the same artist are kept apart when possible. A playlist published
+   before version RC.11 needs a new version for this.
 4. Optional: add jingles. Upload short station tracks, put them in their own
    private playlist and publish a version. In Station settings choose it under
    **Jingle playlist** and set **Songs between jingles**. After changing that

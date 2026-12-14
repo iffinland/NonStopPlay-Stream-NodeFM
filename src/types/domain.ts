@@ -141,6 +141,11 @@ export type PlaylistVersionTrack = {
   trackId: string;
   durationMs: number;
   /**
+   * The artist when the version was published. It belongs to the version, so
+   * every listener calculates the same order. Older versions do not have it.
+   */
+  artist?: string;
+  /**
    * Identifies whether this immutable reference resolves through the station
    * Track service or through the playlist owner's listener Track submission.
    *

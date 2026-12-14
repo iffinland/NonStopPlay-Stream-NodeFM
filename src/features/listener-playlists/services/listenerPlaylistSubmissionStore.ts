@@ -472,6 +472,7 @@ async function loadExactListenerVersion(
       stationTracks.push({
         trackId: track.trackId,
         durationMs: track.durationMs,
+        ...(stationTrack.artist ? { artist: stationTrack.artist } : {}),
         kind: 'STATION_TRACK',
       });
       continue;
@@ -539,6 +540,7 @@ async function loadExactListenerVersion(
       stationTracks.push({
         trackId: stationTrack.trackId,
         durationMs: track.durationMs,
+        ...(stationTrack.artist ? { artist: stationTrack.artist } : {}),
         kind: 'STATION_TRACK',
       });
       continue;

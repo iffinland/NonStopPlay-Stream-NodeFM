@@ -159,6 +159,7 @@ type PlaylistVersion = {
   tracks: Array<{
     trackId: string;
     durationMs: number;
+    artist?: string; // when published; keeps songs of one artist apart
   }>;
 
   totalDurationMs: number;
