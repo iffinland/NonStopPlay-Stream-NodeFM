@@ -52,6 +52,12 @@ export type Station = {
   /** Short station tracks that play between the songs. */
   jingles?: StationJingles;
 
+  /**
+   * Accounts whose submissions and Likes the station ignores. Qortal cannot
+   * stop anyone from publishing; the station only stops reading them.
+   */
+  blockedSenders?: BlockedSender[];
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
@@ -68,6 +74,14 @@ export type StationJingles = {
   /** One jingle plays after this many songs. */
   everyTracks: number;
   tracks: { trackId: string; durationMs: number }[];
+};
+
+export type BlockedSender = {
+  /** The wallet address: a new name on the same account stays blocked. */
+  address: string;
+  /** The name shown when it was blocked, for the admin list only. */
+  name?: string;
+  blockedAt: string;
 };
 
 export type StationMusicScope = 'INTERNATIONAL' | 'REGIONAL' | 'MIXED';
@@ -269,6 +283,11 @@ export type DynamicProgramDefinition = {
   title: string;
 
   targetDurationMs: number;
+  /**
+   * Longer tracks are left out, so one long DJ set cannot fill the show.
+   * Missing in definitions saved before this field: the default (10 min).
+   */
+  maxTrackDurationMs?: number;
 
   ranking: DynamicProgramRanking;
   fallback: DynamicProgramFallback;

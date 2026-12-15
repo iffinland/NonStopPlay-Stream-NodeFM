@@ -8,7 +8,7 @@ import { Spinner } from '../../components/Spinner';
  * resources and does not auto-schedule anything.
  * ============================================================ */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PageShell } from '../../components/PageShell';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
@@ -20,6 +20,9 @@ import {
   type QdnTransactionState,
 } from '../../components/qdnTransactionFlow';
 import { useStation } from '../../features/station';
+import { withoutBlockedPending } from '../../features/station/blockedSenders';
+import { BlockSenderButton } from '../../features/station/components/BlockSenderButton';
+import { useSenderBlocking } from '../../features/station/useSenderBlocking';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { useLibrary } from '../../hooks/useLibrary';
 import {
@@ -37,8 +40,22 @@ type ActionState = {
 
 export default function AdminPlaylistSubmissionsPage() {
   const { publisherName: stationPublisherName } = useStation();
-  const { reviews, loaded, loading, incomplete, error, accept, reject, refresh } =
-    useListenerPlaylistSubmissions();
+  const {
+    reviews: allReviews,
+    loaded,
+    loading,
+    incomplete,
+    error,
+    accept,
+    reject,
+    refresh,
+  } = useListenerPlaylistSubmissions();
+  const { isBlocked } = useSenderBlocking();
+  const { visible: reviews, hidden: hiddenBlocked } = useMemo(
+    () =>
+      withoutBlockedPending(allReviews, isBlocked, (review) => review.submission.listenerAddress),
+    [allReviews, isBlocked],
+  );
   const { refresh: refreshPlaylists } = usePlaylists();
   const { refresh: refreshLibrary } = useLibrary();
   const [action, setAction] = useState<ActionState | null>(null);
@@ -195,6 +212,13 @@ export default function AdminPlaylistSubmissionsPage() {
 
         {error && loaded ? <p className="form-error">{error}</p> : null}
 
+        {hiddenBlocked > 0 ? (
+          <p className="listener-uploads__blocked-note">
+            {hiddenBlocked} pending playlist{hiddenBlocked !== 1 ? 's' : ''} from blocked senders{' '}
+            {hiddenBlocked !== 1 ? 'are' : 'is'} hidden. Manage blocked senders in Station Settings.
+          </p>
+        ) : null}
+
         {reviews.length === 0 ? (
           <p className="listener-uploads__empty">
             No listener playlists have been submitted for review yet.
@@ -246,6 +270,14 @@ export default function AdminPlaylistSubmissionsPage() {
                     >
                       Reject
                     </button>
+                  ) : null}
+                  {review.status === 'PENDING' ? (
+                    <BlockSenderButton
+                      sender={{
+                        address: review.submission.listenerAddress,
+                        name: review.submission.listenerName,
+                      }}
+                    />
                   ) : null}
                 </div>
               </article>

@@ -56,7 +56,8 @@ export type LikeDiagnosticCode =
   | 'TARGET_MISMATCH'
   | 'IDENTIFIER_MISMATCH'
   | 'IDENTITY_UNVERIFIED'
-  | 'DUPLICATE_CONFLICT';
+  | 'DUPLICATE_CONFLICT'
+  | 'SENDER_BLOCKED';
 
 export type LikeDiagnostic = {
   code: LikeDiagnosticCode;

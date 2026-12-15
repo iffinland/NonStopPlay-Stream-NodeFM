@@ -33,6 +33,7 @@ import {
   getTrackLikeAggregate,
   loadLikeRecords,
   resetLikeStore,
+  setLikeBlockedAddresses,
   setTrackLike,
 } from '../features/likes/services/likeStore';
 
@@ -95,6 +96,29 @@ describe('Like store discovery', () => {
     );
     expect(mockedFetch).toHaveBeenCalledTimes(2);
     expect(getLikeRecords()).toHaveLength(2);
+    expect(getTrackLikeAggregate('track-1').count).toBe(2);
+  });
+
+  it('does not count Likes from an account the station blocked', async () => {
+    const alice = envelope('track-1', 'alice', 'Q-alice');
+    const bob = envelope('track-1', 'bob', 'Q-bob');
+    mockedSearch.mockResolvedValue([
+      { service: 'JSON', name: 'alice', identifier: alice.identifier, created: 1, updated: 2 },
+      { service: 'JSON', name: 'bob', identifier: bob.identifier, created: 1, updated: 2 },
+    ]);
+    mockedFetch.mockImplementation(async (ref) =>
+      ref.identifier === alice.identifier ? alice.payload : bob.payload,
+    );
+    mockedResolveName.mockImplementation(async (name) => (name === 'alice' ? 'Q-alice' : 'Q-bob'));
+    await loadLikeRecords();
+
+    setLikeBlockedAddresses(['Q-bob']);
+    expect(getTrackLikeAggregate('track-1')).toMatchObject({
+      count: 1,
+      likerAddresses: ['Q-alice'],
+    });
+
+    setLikeBlockedAddresses([]);
     expect(getTrackLikeAggregate('track-1').count).toBe(2);
   });
 

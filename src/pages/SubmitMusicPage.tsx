@@ -10,12 +10,16 @@ import { ConnectAccount } from '../components/ConnectAccount';
 import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { SubmitMusicForm } from '../features/listener-submissions/components/SubmitMusicForm';
 import { BulkImportWorkspace } from '../features/bulk-import';
+import { ErrorState } from '../components/ErrorState';
+import { BLOCKED_SENDER_MESSAGE } from '../features/station/blockedSenders';
+import { useIsSenderBlocked } from '../features/station/useSenderBlocking';
 
 type SubmitMode = 'single' | 'bulk';
 
 export default function SubmitMusicPage() {
   const [mode, setMode] = useState<SubmitMode>('single');
   const { auth, ownerName } = useAuth();
+  const senderBlocked = useIsSenderBlocked();
   useAccountRequest();
   const submitterScope = auth.status === 'authenticated' ? (auth.address ?? auth.name ?? '') : '';
 
@@ -40,6 +44,8 @@ export default function SubmitMusicPage() {
 
       {mode === 'single' ? (
         <SubmitMusicForm />
+      ) : senderBlocked ? (
+        <ErrorState message={BLOCKED_SENDER_MESSAGE} />
       ) : auth.status === 'unauthenticated' || auth.status === 'error' ? (
         <ConnectAccount message="Connect your Qortal account to submit music." />
       ) : (

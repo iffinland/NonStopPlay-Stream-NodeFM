@@ -56,6 +56,18 @@ function notify() {
   listeners.forEach((listener) => listener());
 }
 
+// Accounts the station has blocked: their Likes are not counted anywhere.
+let blockedAddresses = new Set<string>();
+
+export function setLikeBlockedAddresses(addresses: Iterable<string>): void {
+  const next = new Set([...addresses].map(normalizeWalletAddress));
+  if (next.size === blockedAddresses.size && [...next].every((a) => blockedAddresses.has(a))) {
+    return;
+  }
+  blockedAddresses = next;
+  notify();
+}
+
 function identityValidator(): LikeIdentityValidator {
   return {
     validatePublisher: (metadata, claimedPublisherName) =>
@@ -67,6 +79,9 @@ function identityValidator(): LikeIdentityValidator {
             detail: 'Like publisher name does not match the QDN resource publisher.',
           },
     validateWalletBinding: (publisherName, walletAddress) => {
+      if (blockedAddresses.has(normalizeWalletAddress(walletAddress))) {
+        return { ok: false, code: 'SENDER_BLOCKED', detail: 'The station blocked this account.' };
+      }
       const resolvedAddress = walletByName.get(normalizeName(publisherName));
       return resolvedAddress === normalizeWalletAddress(walletAddress)
         ? { ok: true }
@@ -408,6 +423,7 @@ export async function setTrackLike(
 }
 
 export function resetLikeStore(): void {
+  blockedAddresses = new Set();
   likeEpoch += 1;
   likeRecords = [];
   likeLoaded = false;

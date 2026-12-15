@@ -1,3 +1,5 @@
+import { BLOCKED_SENDER_MESSAGE } from '../features/station/blockedSenders';
+import { useIsSenderBlocked } from '../features/station/useSenderBlocking';
 import { Spinner } from '../components/Spinner';
 /* ============================================================
  * NodeFM Station — Listener Playlist Editor Page
@@ -246,10 +248,12 @@ export default function ListenerPlaylistEditorPage() {
     () => (draft ? evaluatePublication(draft, resolutions) : null),
     [draft, resolutions, evaluatePublication],
   );
-  const stationSubmission = useMemo(
-    () => (draft ? evaluateStationSubmission(draft, resolutions) : null),
-    [draft, resolutions, evaluateStationSubmission],
-  );
+  const senderBlocked = useIsSenderBlocked();
+  const stationSubmission = useMemo(() => {
+    if (!draft) return null;
+    if (senderBlocked) return { eligible: false, reason: BLOCKED_SENDER_MESSAGE };
+    return evaluateStationSubmission(draft, resolutions);
+  }, [draft, resolutions, evaluateStationSubmission, senderBlocked]);
   const playlistTitle = draft ? getListenerPlaylistDisplayTitle(draft) : '';
 
   const totalDurationMs = useMemo(

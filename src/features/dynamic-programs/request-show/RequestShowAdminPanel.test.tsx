@@ -60,7 +60,25 @@ it('saves a valid definition and refuses an invalid one before publishing', asyn
   expect(state.show.createDefinition).toHaveBeenCalledExactlyOnceWith({
     title: 'Request Show',
     targetDurationMs: 2_700_000,
+    maxTrackDurationMs: 600_000,
   });
+});
+
+it('saves the longest track chosen for the show', async () => {
+  render(<RequestShowAdminPanel events={[]} />);
+  fireEvent.change(screen.getByLabelText(/Longest track/), { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create Definition' }));
+  expect(
+    await screen.findByText('Longest track must be a positive number of minutes.'),
+  ).toBeTruthy();
+  expect(state.show.createDefinition).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText(/Longest track/), { target: { value: '240' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create Definition' }));
+  await screen.findByText('Request Show definition saved.');
+  expect(state.show.createDefinition).toHaveBeenCalledWith(
+    expect.objectContaining({ maxTrackDurationMs: 240 * 60_000 }),
+  );
 });
 
 it('publishes only missing lineups and names an event without its definition', async () => {

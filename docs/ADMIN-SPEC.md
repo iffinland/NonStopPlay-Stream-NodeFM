@@ -225,6 +225,7 @@ Initial configuration:
 ```text
 Enabled: yes
 Target duration: 30 min
+Longest track: 10 min
 Ranking: Most Liked
 Fallback: station music pool
 Fallback selection: deterministic
@@ -244,7 +245,16 @@ Owner can:
 - optionally set title;
 - set start/end UTC through local-time admin UI.
 
-Public radio page shows the currently active notice(s) in a compact box.
+Public radio page shows the currently active notice(s) beside the current song,
+about 30% of the width and no taller than the song details; long text scrolls.
+On phones the notices are a closed bar below the song.
+
+## 10a. Blocked senders
+
+Station Settings lists blocked accounts with **Unblock**. **Block sender** is on
+every pending track or playlist submission. A blocked account's pending
+submissions are hidden, its Likes are not counted, and it sees an explanation
+instead of the submit form. Accepted library tracks stay.
 
 ## 11. Time handling
 

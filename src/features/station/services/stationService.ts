@@ -6,7 +6,12 @@
  * isolated in the store below.
  * ============================================================ */
 
-import type { Station, StationJingles, StationMusicScope } from '../../../types/domain';
+import type {
+  BlockedSender,
+  Station,
+  StationJingles,
+  StationMusicScope,
+} from '../../../types/domain';
 import { isValidDurationMs } from '../../../utils/duration';
 import { generateId } from '../../../utils/id';
 import { isRecord } from '../../../utils/record';
@@ -44,6 +49,22 @@ export function isStationJingles(value: unknown): value is StationJingles {
   );
 }
 
+export const MAX_BLOCKED_SENDERS = 1000;
+
+export function isBlockedSenderList(value: unknown): value is BlockedSender[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_BLOCKED_SENDERS &&
+    value.every(
+      (sender) =>
+        isRecord(sender) &&
+        isNonEmptyTrimmedString(sender.address) &&
+        (sender.name === undefined || typeof sender.name === 'string') &&
+        typeof sender.blockedAt === 'string',
+    )
+  );
+}
+
 export type CreateStationInput = {
   name: string;
   description?: string;
@@ -73,6 +94,7 @@ export type EditStationInput = Partial<
     | 'tipsEnabled'
     | 'musicScope'
     | 'jingles'
+    | 'blockedSenders'
   >
 >;
 
@@ -208,6 +230,10 @@ export function editStation(station: Station, input: EditStationInput): Station 
     throw new Error('Station jingles are invalid.');
   }
 
+  if (input.blockedSenders !== undefined && !isBlockedSenderList(input.blockedSenders)) {
+    throw new Error(`Up to ${MAX_BLOCKED_SENDERS} blocked senders are supported.`);
+  }
+
   return {
     ...station,
     ...input,
@@ -241,12 +267,13 @@ export function deserializeStationFromQdn(value: unknown): Station | null {
     return null;
   }
 
-  // Unusable jingles must not take the station off the air.
-  if (parsed.jingles !== undefined && !isStationJingles(parsed.jingles)) {
-    const withoutJingles = { ...parsed };
-    delete withoutJingles.jingles;
-    return withoutJingles;
-  }
-
-  return parsed;
+  // Unusable jingles or block lists must not take the station off the air.
+  const badJingles = parsed.jingles !== undefined && !isStationJingles(parsed.jingles);
+  const badBlocks =
+    parsed.blockedSenders !== undefined && !isBlockedSenderList(parsed.blockedSenders);
+  if (!badJingles && !badBlocks) return parsed;
+  const station = { ...parsed };
+  if (badJingles) delete station.jingles;
+  if (badBlocks) delete station.blockedSenders;
+  return station;
 }

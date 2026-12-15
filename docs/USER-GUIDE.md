@@ -11,7 +11,12 @@ Times on the radio page are on your own clock. The station time is shown below a
 program when it differs. **Recently Played** lists the last songs that were on
 air; press a song for its details. The list is short after the station or its
 program was changed. In **Upcoming Schedule** the next program shows the time
-left until it starts, in hours and minutes, and its length.
+left until it starts, in hours and minutes, and its length. A program that is on
+air now shows only **ON AIR**.
+
+On a wide screen **Station Notices** are shown beside the current song. Scroll
+them when the text is long. On a phone they are a closed **Station Notices** bar
+below the song; press it to read them.
 
 **Auto / Light / Dark** in the header sets the color theme; the admin pages
 use the same choice. Auto follows the device's light or dark setting. The
@@ -58,6 +63,9 @@ A typical station setup is:
 5. Schedule playlist programs or recurring daily/weekly shows. **Playback order**
    decides whether a program is shuffled or keeps the playlist order. Request Shows
    generate a published lineup from likes with deterministic library fallback.
+   **Longest track** (10 min by default) keeps long tracks, such as DJ sets, out
+   of a Request Show, also from the fallback. A lineup that is already
+   published does not change; it applies to lineups made after the change.
 
 Local files stay in the browser until your Publish/Submit action. Bulk work lets
 you edit metadata before **Publish selected** or **Submit selected**. Hub approves
@@ -92,6 +100,23 @@ See [collaborator details](QORTAL-COLLABORATORS.md).
 
 If a Request Show has no published lineup, the default rotation plays instead and
 the Admin dashboard shows a warning.
+
+## Block a sender
+
+Submitted tracks and playlists wait for review. **Block sender** on a pending
+submission (Library → Listener Uploads, or Playlist Submissions) stops that
+account:
+
+- its pending submissions are hidden from the review lists;
+- its Likes are not counted, also not for Request Shows;
+- the account sees "This station does not accept submissions from your
+  account." instead of the submit form.
+
+Tracks that were accepted before stay in the library. The blocked list is in
+**Station settings → Blocked Senders**; **Unblock** removes an account from it.
+Blocking and unblocking are a station update that Hub approves. Qortal cannot
+stop anyone from publishing on QDN; NodeFM only ignores what a blocked account
+sends.
 
 ## Remove content
 

@@ -312,7 +312,7 @@ export default function RadioPage() {
           </div>
 
           <div className="radio-page__notices">
-            <StationNotices nowUtcMs={timeline.nowUtcMs} />
+            <StationNotices nowUtcMs={timeline.nowUtcMs} variant="aside" />
           </div>
         </section>
 
@@ -396,6 +396,22 @@ export default function RadioPage() {
                   listenerTimeZone,
                   stationTimeZone,
                 );
+
+                if (Date.parse(event.startUtc) <= timeline.nowUtcMs) {
+                  return (
+                    <li key={event.eventId} className="radio-page__upcoming-on-air">
+                      <span className="radio-page__upcoming-track">
+                        {event.title ?? 'Scheduled program'}
+                      </span>
+                      <span
+                        className="radio-page__on-air-badge"
+                        title={`${display.date} · ${display.timeRange} · ${display.duration}`}
+                      >
+                        ON AIR
+                      </span>
+                    </li>
+                  );
+                }
 
                 if (event.eventId === nextEventId) {
                   return (

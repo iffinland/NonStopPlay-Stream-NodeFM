@@ -44,7 +44,15 @@ outside this release's scope. Update/reopen all working APP tabs.
 - light, dark and automatic color theme, for the public and admin pages;
 - wider pages: the library, playlists and radio lists use the screen width;
 - the playlist editors show the library and the playlist side by side;
-- the next program in Upcoming Schedule counts down to its start.
+- the next program in Upcoming Schedule counts down to its start; a program on
+  air shows only **ON AIR**;
+- Station Notices sit beside the song on wide screens and fold into a bar on
+  phones;
+- a Request Show leaves out tracks longer than its **Longest track** (10 min by
+  default);
+- the station team can block an account from sending tracks and playlists; its
+  Likes are not counted either;
+- the default station picture has a transparent background again.
 
 ## New in RC.11
 

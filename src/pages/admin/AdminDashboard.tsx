@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom';
 import { PageShell } from '../../components/PageShell';
 import { useLiveRadioTimelineState } from '../../features/radio/player';
 import { useStation } from '../../features/station';
+import { withoutBlockedPending } from '../../features/station/blockedSenders';
+import { useSenderBlocking } from '../../features/station/useSenderBlocking';
 import { useLibrary } from '../../hooks/useLibrary';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { useScheduler } from '../../features/scheduling';
@@ -44,12 +46,18 @@ export default function AdminDashboard() {
     incomplete: playlistsIncomplete,
   } = usePlaylists();
   const {
-    reviews,
+    reviews: allReviews,
     loaded: submissionsLoaded,
     loading: submissionsLoading,
     error: submissionsError,
     incomplete: submissionsIncomplete,
   } = useListenerSubmissions();
+  const { isBlocked } = useSenderBlocking();
+  const reviews = withoutBlockedPending(
+    allReviews,
+    isBlocked,
+    (review) => review.submission.submitterAddress,
+  ).visible;
 
   const schedule = useScheduler();
   const requestShow = useRequestShow();

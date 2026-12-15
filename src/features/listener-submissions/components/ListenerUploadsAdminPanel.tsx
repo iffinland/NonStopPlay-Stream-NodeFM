@@ -8,7 +8,7 @@ import { Spinner } from '../../../components/Spinner';
  * preview actually starts playing.
  * ============================================================ */
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { LoadingState } from '../../../components/LoadingState';
 import { ErrorState } from '../../../components/ErrorState';
 import { Modal } from '../../../components/Modal';
@@ -26,6 +26,9 @@ import { useLibrary } from '../../../hooks/useLibrary';
 import { PaginationControls, paginateItems, usePagination } from '../../pagination';
 import type { ListenerSubmissionReview } from '../services/submissionStore';
 import { useListenerSubmissions } from '../useListenerSubmissions';
+import { withoutBlockedPending } from '../../station/blockedSenders';
+import { BlockSenderButton } from '../../station/components/BlockSenderButton';
+import { useSenderBlocking } from '../../station/useSenderBlocking';
 
 type ActionState = {
   review: ListenerSubmissionReview;
@@ -33,8 +36,23 @@ type ActionState = {
 };
 
 export function ListenerUploadsAdminPanel() {
-  const { reviews, diagnostics, loaded, loading, incomplete, error, accept, reject, refresh } =
-    useListenerSubmissions();
+  const {
+    reviews: allReviews,
+    diagnostics,
+    loaded,
+    loading,
+    incomplete,
+    error,
+    accept,
+    reject,
+    refresh,
+  } = useListenerSubmissions();
+  const { isBlocked } = useSenderBlocking();
+  const { visible: reviews, hidden: hiddenBlocked } = useMemo(
+    () =>
+      withoutBlockedPending(allReviews, isBlocked, (review) => review.submission.submitterAddress),
+    [allReviews, isBlocked],
+  );
   const { refresh: refreshLibrary } = useLibrary();
   const [action, setAction] = useState<ActionState | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -169,6 +187,13 @@ export function ListenerUploadsAdminPanel() {
       ) : null}
 
       {error && loaded ? <p className="form-error">{error}</p> : null}
+
+      {hiddenBlocked > 0 ? (
+        <p className="listener-uploads__blocked-note">
+          {hiddenBlocked} pending submission{hiddenBlocked !== 1 ? 's' : ''} from blocked senders{' '}
+          {hiddenBlocked !== 1 ? 'are' : 'is'} hidden. Manage blocked senders in Station Settings.
+        </p>
+      ) : null}
 
       {reviews.length === 0 ? (
         <p className="listener-uploads__empty">No listener submissions have been published yet.</p>
@@ -328,6 +353,11 @@ function SubmissionReviewCard({
           <button className="button button--secondary" type="button" onClick={onReject}>
             Reject
           </button>
+        ) : null}
+        {review.status === 'PENDING' ? (
+          <BlockSenderButton
+            sender={{ address: submission.submitterAddress, name: submission.submitterName }}
+          />
         ) : null}
       </div>
     </article>

@@ -89,7 +89,9 @@ describe('Upcoming Schedule countdown', () => {
     ];
     renderPage();
 
-    expect(screen.getByText('On Air Now').closest('li')?.textContent).not.toContain('Starts in');
+    const onAir = screen.getByText('On Air Now').closest('li');
+    expect(onAir?.textContent).toBe('On Air NowON AIR');
+    expect(onAir?.className).toContain('radio-page__upcoming-on-air');
     expect(screen.getByText('Up Next').closest('li')?.textContent).toContain('Starts in 0:50');
   });
 

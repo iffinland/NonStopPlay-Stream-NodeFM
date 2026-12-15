@@ -21,6 +21,8 @@ import { useStableAccountIdentity } from '../../../hooks/useStableAccountIdentit
 import { generateId } from '../../../utils/id';
 import type { ListenerTrackSubmission } from '../../../types/domain';
 import { publishListenerSubmission } from '../services/submissionStore';
+import { BLOCKED_SENDER_MESSAGE } from '../../station/blockedSenders';
+import { useIsSenderBlocked } from '../../station/useSenderBlocking';
 import { TaxonomyInput, useTaxonomy, getCanonicalTaxonomyValues } from '../../taxonomy';
 import {
   AlbumInput,
@@ -71,6 +73,7 @@ export function SubmitMusicForm({
   embedded?: boolean;
 } = {}) {
   const { auth } = useAuth();
+  const senderBlocked = useIsSenderBlocked();
   const { remember, genres: genreSuggestions, tags: tagSuggestions } = useTaxonomy();
   const submissionIdRef = useRef(generateId());
   const [state, setState] = useState<FormState>(initialFormState);
@@ -325,6 +328,10 @@ export function SubmitMusicForm({
 
   if (auth.status === 'unauthenticated' || (auth.status === 'error' && !identity)) {
     return <ConnectAccount message="Connect your Qortal account to submit music." />;
+  }
+
+  if (senderBlocked) {
+    return <ErrorState message={BLOCKED_SENDER_MESSAGE} />;
   }
 
   if (!submitterName) {

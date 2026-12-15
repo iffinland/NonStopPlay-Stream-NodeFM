@@ -17,6 +17,7 @@ import {
   type QdnTransactionState,
 } from '../../components/qdnTransactionFlow';
 import { useStation } from '../../features/station';
+import { BlockedSendersPanel } from '../../features/station/components/BlockedSendersPanel';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { NoticeAdminPanel } from '../../features/notices/components';
 import type { StationJingles, StationMusicScope } from '../../types/domain';
@@ -431,7 +432,10 @@ export default function StationSettingsPage() {
             </button>
           </div>
         </div>
-        <NoticeAdminPanel />
+        <div className="admin-station-settings__aside">
+          <NoticeAdminPanel />
+          <BlockedSendersPanel />
+        </div>
       </div>
       {transaction ? (
         <QdnTransactionFlow

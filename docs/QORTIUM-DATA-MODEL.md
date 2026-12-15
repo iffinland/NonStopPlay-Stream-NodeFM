@@ -68,6 +68,9 @@ type Station = {
     tracks: { trackId: string; durationMs: number }[];
   };
 
+  // Accounts whose submissions and Likes the station ignores. At most 1000.
+  blockedSenders?: { address: string; name?: string; blockedAt: string }[];
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
@@ -81,7 +84,10 @@ Rules:
 - timestamps stored in UTC;
 - station timezone is presentation/admin scheduling context;
 - `stationEpochUtc` anchors deterministic fallback rotation;
-- invalid `jingles` are ignored; they never make the station invalid.
+- invalid `jingles` are ignored; they never make the station invalid;
+- an invalid `blockedSenders` list is ignored the same way. Pending submissions
+  from a listed address are hidden and its Likes are not counted; accepted
+  library tracks are not changed.
 
 ## 3. Track
 
@@ -223,6 +229,10 @@ type DynamicProgramDefinition = {
   title: string;
 
   targetDurationMs: number;
+
+  // Longer tracks are left out of the lineup, also from the fallback.
+  // Missing in older definitions: 10 minutes.
+  maxTrackDurationMs?: number;
 
   ranking: {
     strategy: 'most-liked';

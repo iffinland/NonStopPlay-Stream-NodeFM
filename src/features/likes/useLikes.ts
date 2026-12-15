@@ -9,6 +9,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TrackLikeAggregate } from './services/likeService';
 import { useAuth } from '../../app/providers/authContext';
+import { BLOCKED_LIKE_MESSAGE } from '../station/blockedSenders';
+import { useIsSenderBlocked } from '../station/useSenderBlocking';
 import {
   getLikeDiagnostics,
   getLikeError,
@@ -45,6 +47,7 @@ export function useLikes(
 ): UseLikesResult {
   const { auth, ownerName } = useAuth();
   const userAddress = auth.status === 'authenticated' ? auth.address : null;
+  const senderBlocked = useIsSenderBlocked();
 
   const [loaded, setLoaded] = useState(getLikeLoaded());
   const [loading, setLoading] = useState(getLikeLoading());
@@ -105,11 +108,12 @@ export function useLikes(
       if (!ownerName || !userAddress) {
         throw new Error('A registered Qortal name and selected account are required to Like.');
       }
+      if (senderBlocked) throw new Error(BLOCKED_LIKE_MESSAGE);
 
       const currentLiked = isTrackLikedByUser(trackId, userAddress, getLikeRecords());
       await setTrackLike(trackId, currentLiked ? 'inactive' : 'active', ownerName, userAddress);
     },
-    [ownerName, userAddress],
+    [ownerName, userAddress, senderBlocked],
   );
 
   const refresh = useCallback(async () => {

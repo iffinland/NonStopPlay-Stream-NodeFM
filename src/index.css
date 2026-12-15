@@ -4865,9 +4865,232 @@ select {
     align-items: start;
   }
 
-  .admin-station-settings .notice-admin {
+  .admin-station-settings__aside {
     position: sticky;
     top: 1rem;
     margin-top: 0;
   }
+}
+
+/* ── Radio: Station Notices beside the track ──────────────────────── */
+
+.radio-page__notices:empty {
+  display: none;
+}
+
+.station-notices__scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.4rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--nf-sky-rgb), 0.5) transparent;
+}
+
+.station-notices__scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.station-notices__scroll::-webkit-scrollbar-thumb {
+  background: rgba(var(--nf-sky-rgb), 0.5);
+  border-radius: 999px;
+}
+
+.station-notices__scroll::-webkit-scrollbar-track {
+  background: rgba(var(--nf-ink-rgb), 0.04);
+  border-radius: 999px;
+}
+
+.station-notices--aside,
+.station-notices--collapsible {
+  background: rgba(var(--nf-ink-rgb), 0.03);
+  border: 1px solid rgba(var(--nf-ink-rgb), 0.08);
+  backdrop-filter: blur(2px);
+}
+
+.station-notices--aside .station-notice-card,
+.station-notices--collapsible .station-notice-card {
+  background: transparent;
+  border-left: 2px solid rgba(var(--nf-cyan-rgb), 0.55);
+  border-radius: 0;
+  padding: 0.1rem 0 0.1rem 0.75rem;
+}
+
+.station-notices--aside .station-notice-card__message,
+.station-notices--collapsible .station-notice-card__message {
+  color: var(--nf-text);
+  font-size: 0.86rem;
+}
+
+@media (min-width: 900px) {
+  .radio-page__hero:has(.station-notices--aside) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
+    column-gap: 1.5rem;
+  }
+
+  /* The notices take the height of the track details and scroll inside it. */
+  .radio-page__hero > .radio-page__notices:has(.station-notices--aside) {
+    position: relative;
+    margin-top: 0;
+    min-height: 8rem;
+  }
+
+  .station-notices--aside {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0.85rem 0.75rem 0.85rem 0.95rem;
+  }
+
+  .station-notices--aside h3 {
+    flex-shrink: 0;
+  }
+
+  .station-notices--aside .station-notices__scroll {
+    flex: 1;
+  }
+}
+
+.station-notices--collapsible {
+  padding: 0;
+}
+
+.station-notices--collapsible summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.station-notices--collapsible summary::-webkit-details-marker {
+  display: none;
+}
+
+.station-notices--collapsible summary h3 {
+  margin-bottom: 0;
+}
+
+.station-notices--collapsible summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--nf-text-muted);
+  transition: transform var(--nf-transition);
+}
+
+.station-notices--collapsible[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.station-notices__count {
+  min-width: 1.3rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgba(var(--nf-cyan-rgb), 0.16);
+  color: var(--nf-cyan-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.station-notices--collapsible .station-notices__scroll {
+  max-height: 45vh;
+  padding: 0 1rem 0.9rem;
+}
+
+.radio-page__upcoming-list li.radio-page__upcoming-on-air {
+  border-color: rgba(var(--nf-green-rgb), 0.45);
+  background: rgba(var(--nf-green-rgb), 0.07);
+}
+
+.radio-page__on-air-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(var(--nf-green-rgb), 0.16);
+  color: var(--nf-green-soft);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.radio-page__on-air-badge::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--nf-green);
+  box-shadow: 0 0 8px rgba(var(--nf-green-rgb), 0.7);
+}
+
+/* ── Blocked senders ──────────────────────────────────────────────── */
+
+.button--danger-text {
+  color: var(--nf-danger-soft);
+}
+
+.listener-uploads__blocked-note {
+  margin-bottom: 0.75rem;
+  color: var(--nf-text-muted);
+  font-size: 0.85rem;
+}
+
+.admin-station-settings__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.blocked-senders {
+  background: rgba(var(--nf-ink-rgb), 0.04);
+  border: 1px solid rgba(var(--nf-ink-rgb), 0.06);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.blocked-senders h2 {
+  font-size: 1.05rem;
+  margin-bottom: 0.35rem;
+}
+
+.blocked-senders__hint,
+.blocked-senders__empty {
+  color: var(--nf-text-muted);
+  font-size: 0.82rem;
+  margin-bottom: 0.75rem;
+}
+
+.blocked-senders__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.blocked-senders__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(var(--nf-ink-rgb), 0.07);
+  border-radius: var(--nf-radius-sm);
+}
+
+.blocked-senders__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.blocked-senders__who span {
+  color: var(--nf-text-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
