@@ -26,6 +26,7 @@ import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useStableAccountIdentity } from '../hooks/useStableAccountIdentity';
 import { useStation } from '../features/station';
 import { useLibrary } from '../hooks/useLibrary';
+import { getTrackAddedAtMs } from '../features/library/services/libraryService';
 import {
   TrackFilterBar,
   TrackMetadataLine,
@@ -55,7 +56,7 @@ export default function ListenerPlaylistEditorPage() {
   useAccountRequest();
   const { publisherName: stationPublisherName, station } = useStation();
   const { tracks: libraryTracks, loading: libraryLoading } = useLibrary();
-  const trackFiltering = useTrackFiltering(libraryTracks);
+  const trackFiltering = useTrackFiltering(libraryTracks, { addedAt: getTrackAddedAtMs });
   const trackFilteringPagination = usePagination(trackFiltering.visibleTracks.length);
   const {
     getDraft,

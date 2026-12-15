@@ -52,7 +52,11 @@ outside this release's scope. Update/reopen all working APP tabs.
   default);
 - the station team can block an account from sending tracks and playlists; its
   Likes are not counted either;
-- the default station picture has a transparent background again.
+- the default station picture has a transparent background again;
+- **Add Tracks** hides the tracks already in the playlist, shows the newest
+  first, can show only tracks added since the last version or in the last
+  day/week/month, and adds all shown tracks at once;
+- the Published Versions list of a playlist is readable again.
 
 ## New in RC.11
 

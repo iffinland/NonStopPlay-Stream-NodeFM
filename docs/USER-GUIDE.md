@@ -50,6 +50,10 @@ A typical station setup is:
 1. Add audio from local files or an existing QDN resource; verify track duration.
 2. Create a playlist, add tracks and publish a version. On a wide screen
    **Add Tracks** shows the station library and the playlist side by side.
+   It hides the tracks already in the playlist and shows the newest first.
+   **Added to station → Since vN** shows only the tracks that came after the
+   playlist's last published version; **Add all N** puts every shown track at
+   the end of the draft after a confirmation.
 3. Select the default rotation/version in station settings, choose the station
    timezone/epoch and save.
    Later versions are not played by themselves: press **Put on Air** next to the

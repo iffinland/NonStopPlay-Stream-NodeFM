@@ -3021,9 +3021,10 @@ select {
 
 .playlist-editor__version-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 0.75rem;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
   border-radius: 6px;
   font-size: 0.85rem;
   color: rgba(var(--nf-fg-rgb), 0.5);
@@ -3036,9 +3037,104 @@ select {
   color: rgba(var(--nf-fg-rgb), 0.8);
 }
 
-.playlist-editor__version-item span:last-child {
-  margin-left: auto;
+.playlist-editor__version-item__main {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1.1rem;
+  min-width: 0;
+}
+
+.playlist-editor__version-item__main > span:first-child {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--nf-text);
+}
+
+.playlist-editor__version-item__main > span:last-child {
+  flex-basis: 100%;
   font-size: 0.8rem;
+  color: var(--nf-text-muted);
+}
+
+.playlist-editor__version-badge {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgba(var(--nf-sky-rgb), 0.35);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--nf-cyan);
+  background: rgba(var(--nf-sky-rgb), 0.08);
+}
+
+.playlist-editor__version-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.playlist-editor__version-locked {
+  font-size: 0.8rem;
+  color: var(--nf-text-muted);
+}
+
+/* ── Add Tracks: quick filters ────────────────────────────────────── */
+
+.add-tracks__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(var(--nf-sky-rgb), 0.22);
+  border-radius: 8px;
+  background: rgba(var(--nf-sky-rgb), 0.05);
+}
+
+.add-tracks__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--nf-text-soft);
+  cursor: pointer;
+}
+
+.add-tracks__added {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.add-tracks__added select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--nf-border);
+  border-radius: var(--nf-radius-sm);
+  background: var(--nf-bg-inset);
+  color: var(--nf-text);
+  font-size: 0.82rem;
+  font-family: inherit;
+}
+
+.add-tracks__added span {
+  font-size: 0.85rem;
+  color: var(--nf-text-soft);
+}
+
+.add-tracks__count {
+  font-size: 0.85rem;
+  color: var(--nf-text-soft);
+}
+
+.add-tracks__quick .button {
+  margin-left: auto;
 }
 
 /* ── Toolbars ─────────────────────────────────────────────────────── */

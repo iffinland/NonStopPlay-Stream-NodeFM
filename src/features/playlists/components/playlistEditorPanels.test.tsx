@@ -30,12 +30,75 @@ afterEach(() => {
 
 it('shows one page of the library and marks the tracks already in the playlist', () => {
   const onAdd = vi.fn();
-  render(<AddTracksPanel libraryTracks={tracks} draftTracks={[tracks[0]]} onAdd={onAdd} />);
+  render(
+    <AddTracksPanel
+      libraryTracks={tracks}
+      draftTracks={[tracks[0]]}
+      onAdd={onAdd}
+      onAddMany={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText('Hide tracks already in this playlist'));
+  fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'title' } });
   const buttons = screen.getAllByRole('button', { name: /^(Add|Added)$/ });
   expect(buttons.length).toBeLessThan(tracks.length);
   expect(screen.getAllByRole('button', { name: 'Added' })).toHaveLength(1);
   fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]);
   expect(onAdd).toHaveBeenCalledTimes(1);
+});
+
+const titles = () =>
+  [...document.querySelectorAll('.playlist-editor__library-item-title')].map(
+    (node) => node.textContent ?? '',
+  );
+
+it('hides the tracks already in the playlist and adds all others after a confirmation', () => {
+  const onAddMany = vi.fn();
+  render(
+    <AddTracksPanel
+      libraryTracks={tracks.slice(0, 5)}
+      draftTracks={[tracks[0], tracks[1]]}
+      onAdd={vi.fn()}
+      onAddMany={onAddMany}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Added' })).toBeNull();
+  expect(screen.getByText('3 tracks not in this playlist')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Add all 3' }));
+  expect(onAddMany).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add 3 tracks' }));
+  expect(onAddMany).toHaveBeenCalledTimes(1);
+  expect(onAddMany.mock.calls[0][0].map((track: Track) => track.trackId).sort()).toEqual([
+    't2',
+    't3',
+    't4',
+  ]);
+});
+
+it('shows the newest tracks first and only those added since the last version', () => {
+  const at = (index: number, createdAt: string) => ({ ...tracks[index], createdAt });
+  const library = [
+    at(0, '2026-01-01T00:00:00.000Z'),
+    at(1, '2026-03-01T00:00:00.000Z'),
+    at(2, '2026-02-01T00:00:00.000Z'),
+    at(3, '2026-03-01T00:00:00.000Z'),
+  ];
+  render(
+    <AddTracksPanel
+      libraryTracks={library}
+      draftTracks={[]}
+      onAdd={vi.fn()}
+      onAddMany={vi.fn()}
+      latestVersion={{ versionNumber: 4, createdAt: '2026-01-15T00:00:00.000Z' }}
+    />,
+  );
+  // Same time (one bulk import): the one stored later comes first.
+  expect(titles()).toEqual(['Song 03', 'Song 01', 'Song 02', 'Song 00']);
+  fireEvent.change(screen.getByLabelText('Added to station'), {
+    target: { value: 'since-version' },
+  });
+  expect(titles()).toEqual(['Song 03', 'Song 01', 'Song 02']);
+  expect(screen.getByRole('button', { name: 'Add all 3' })).toBeTruthy();
 });
 
 const version = (versionNumber: number) =>

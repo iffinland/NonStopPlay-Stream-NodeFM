@@ -287,6 +287,25 @@ export default function PlaylistEditorPage() {
     );
   }, []);
 
+  const handleAddTracks = useCallback((tracks: Track[]) => {
+    setDraftTracks((prev) => {
+      const present = new Set(prev.map((dt) => dt.trackId));
+      const added = tracks
+        .filter((track) => {
+          if (present.has(track.trackId)) return false;
+          present.add(track.trackId);
+          return true;
+        })
+        .map((track) => ({
+          trackId: track.trackId,
+          durationMs: track.durationMs,
+          title: track.title,
+          artist: track.artist,
+        }));
+      return added.length === 0 ? prev : [...prev, ...added];
+    });
+  }, []);
+
   const handleRemoveTrack = useCallback((trackId: string) => {
     setDraftTracks((prev) => prev.filter((t) => t.trackId !== trackId));
   }, []);
@@ -697,6 +716,8 @@ export default function PlaylistEditorPage() {
               libraryTracks={libraryTracks}
               draftTracks={draftTracks}
               onAdd={handleAddTrack}
+              onAddMany={handleAddTracks}
+              latestVersion={latestVersion}
             />
           )}
 
