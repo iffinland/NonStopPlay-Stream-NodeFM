@@ -24,6 +24,7 @@ import { TrackDetailModal } from '../features/tracks';
 import { PageErrorBoundary } from '../components/PageErrorBoundary';
 import { recordStartupEvent } from '../services/perf/startupDiagnostics';
 import type { Track } from '../types/domain';
+import { ThemeToggle } from '../features/theme';
 
 const PUBLIC_NAV = [
   { to: '/', label: 'Radio' },
@@ -105,6 +106,7 @@ export function Layout() {
           )}
         </nav>
         <div className="layout__account">
+          <ThemeToggle />
           {auth.status === 'authenticated' ? (
             <>
               <span title={auth.address}>{auth.name ?? `${auth.address.slice(0, 8)}…`}</span>

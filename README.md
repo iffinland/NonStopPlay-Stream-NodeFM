@@ -39,6 +39,13 @@ See [user/station guide](docs/USER-GUIDE.md),
 Keep Hub/the APP open for supported playback; Android background operation is
 outside this release's scope. Update/reopen all working APP tabs.
 
+## After RC.11 (not released yet)
+
+- light, dark and automatic color theme, for the public and admin pages;
+- wider pages: the library, playlists and radio lists use the screen width;
+- the playlist editors show the library and the playlist side by side;
+- the next program in Upcoming Schedule counts down to its start.
+
 ## New in RC.11
 
 - the next track starts without a gap, and the end of the previous one fades out;

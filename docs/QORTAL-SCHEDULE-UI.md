@@ -32,6 +32,13 @@ point is required to discover recurring scheduling from Schedule Program.
 Existing occurrence edits stay single-occurrence edits; edit a series from the
 recurring-program controls when changing the whole series.
 
+## Countdown to the next program
+
+The first Upcoming Schedule program that has not started yet shows
+`Starts in h:mm · N min`: the time left, rounded up to the minute, and the
+program length. Its date and times are in the tooltip. A program already on air
+and later programs keep the date and time line.
+
 ## Mobile Upcoming Schedule
 
 At phone widths up to 600px, schedule cards show the date/time and UTC line first,

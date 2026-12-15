@@ -44,3 +44,28 @@ export function formatListenerSchedule(
       : `Station time ${isSameDate ? '' : `${station.stationDate} · `}${station.stationTimeRange}`,
   };
 }
+
+/** Time left until a start in hours and minutes, rounded up: "1:24", "0:05". */
+export function formatTimeUntil(startUtcMs: number, nowUtcMs: number): string {
+  const minutes = Math.max(0, Math.ceil((startUtcMs - nowUtcMs) / 60_000));
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+type ProgramTimes = { eventId: string; startUtc: string; endUtc: string };
+
+/**
+ * Programs that have not ended, earliest first, and the first one that has
+ * not started yet: the one the listener counts down to.
+ */
+export function pickUpcomingPrograms<T extends ProgramTimes>(
+  events: readonly T[],
+  nowUtcMs: number,
+  limit = 6,
+): { events: T[]; nextEventId: string | null } {
+  const upcoming = events
+    .filter((event) => Date.parse(event.endUtc) > nowUtcMs)
+    .sort((left, right) => Date.parse(left.startUtc) - Date.parse(right.startUtc))
+    .slice(0, limit);
+  const next = upcoming.find((event) => Date.parse(event.startUtc) > nowUtcMs);
+  return { events: upcoming, nextEventId: next?.eventId ?? null };
+}
