@@ -10,7 +10,12 @@ for supported foreground playback.
 Times on the radio page are on your own clock. The station time is shown below a
 program when it differs. **Recently Played** lists the last songs that were on
 air; press a song for its details. The list is short after the station or its
-program was changed.
+program was changed. In **Upcoming Schedule** the next program shows the time
+left until it starts, in hours and minutes, and its length.
+
+**Auto / Light / Dark** in the header sets the color theme; the admin pages
+use the same choice. Auto follows the device's light or dark setting. The
+choice is kept in this browser.
 
 Open **Playlists** to choose a public station or listener playlist. Playlist
 controls operate on your personal listening queue. **Return to Live** joins the
@@ -38,7 +43,8 @@ submissions, schedules and Request Show definitions.
 A typical station setup is:
 
 1. Add audio from local files or an existing QDN resource; verify track duration.
-2. Create a playlist, add tracks and publish a version.
+2. Create a playlist, add tracks and publish a version. On a wide screen
+   **Add Tracks** shows the station library and the playlist side by side.
 3. Select the default rotation/version in station settings, choose the station
    timezone/epoch and save.
    Later versions are not played by themselves: press **Put on Air** next to the

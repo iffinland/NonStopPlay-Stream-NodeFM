@@ -633,264 +633,276 @@ export default function ListenerPlaylistEditorPage() {
           </button>
         </div>
 
-        {activeSource === 'station-library' && (
-          <div className="playlist-editor__add-panel">
-            <h3>Station Library Tracks</h3>
-            {libraryTracks.length === 0 ? (
-              <p>No tracks in station library. Submit new music or wait for library content.</p>
-            ) : (
-              <>
-                <TrackFilterBar
-                  filters={trackFiltering.filters}
-                  sort={trackFiltering.sort}
-                  options={trackFiltering.options}
-                  resultCount={trackFiltering.visibleTracks.length}
-                  totalCount={libraryTracks.length}
-                  onFilterChange={trackFiltering.setFilter}
-                  onSortChange={trackFiltering.setSort}
-                  onClearFilters={trackFiltering.clearFilters}
-                />
-                {trackFiltering.visibleTracks.length === 0 ? (
-                  <p className="playlist-editor__empty">
-                    No library tracks match the current search or filters.
-                  </p>
-                ) : (
-                  <>
-                    <div className="playlist-editor__selection-toolbar">
-                      <span>{selectedTrackIds.size} selected</span>
-                      <button
-                        className="button button--secondary"
-                        type="button"
-                        onClick={() => setSelectedTrackIds(new Set())}
-                        disabled={selectedTrackIds.size === 0}
-                      >
-                        Clear selected
-                      </button>
-                      <button
-                        className="button button--primary"
-                        type="button"
-                        onClick={handleAddTracks}
-                        disabled={selectedTrackIds.size === 0}
-                      >
-                        Add {selectedTrackIds.size} Track{selectedTrackIds.size === 1 ? '' : 's'}
-                      </button>
-                    </div>
-                    <div className="playlist-editor__library-list">
-                      {addPanelPageTracks.map((track) => {
-                        const alreadyAdded = draft.entries.some(
-                          (entry) =>
-                            entry.kind === 'canonical-track' && entry.trackId === track.trackId,
-                        );
-                        const checked = selectedTrackIds.has(track.trackId);
+        <div
+          className={`playlist-editor__workspace${
+            activeSource === 'station-library' || activeSource === 'my-uploads'
+              ? ' playlist-editor__workspace--adding'
+              : ''
+          }`}
+        >
+          {activeSource === 'station-library' && (
+            <div className="playlist-editor__add-panel">
+              <h3>Station Library Tracks</h3>
+              {libraryTracks.length === 0 ? (
+                <p>No tracks in station library. Submit new music or wait for library content.</p>
+              ) : (
+                <>
+                  <TrackFilterBar
+                    filters={trackFiltering.filters}
+                    sort={trackFiltering.sort}
+                    options={trackFiltering.options}
+                    resultCount={trackFiltering.visibleTracks.length}
+                    totalCount={libraryTracks.length}
+                    onFilterChange={trackFiltering.setFilter}
+                    onSortChange={trackFiltering.setSort}
+                    onClearFilters={trackFiltering.clearFilters}
+                  />
+                  {trackFiltering.visibleTracks.length === 0 ? (
+                    <p className="playlist-editor__empty">
+                      No library tracks match the current search or filters.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="playlist-editor__selection-toolbar">
+                        <span>{selectedTrackIds.size} selected</span>
+                        <button
+                          className="button button--secondary"
+                          type="button"
+                          onClick={() => setSelectedTrackIds(new Set())}
+                          disabled={selectedTrackIds.size === 0}
+                        >
+                          Clear selected
+                        </button>
+                        <button
+                          className="button button--primary"
+                          type="button"
+                          onClick={handleAddTracks}
+                          disabled={selectedTrackIds.size === 0}
+                        >
+                          Add {selectedTrackIds.size} Track{selectedTrackIds.size === 1 ? '' : 's'}
+                        </button>
+                      </div>
+                      <div className="playlist-editor__library-list">
+                        {addPanelPageTracks.map((track) => {
+                          const alreadyAdded = draft.entries.some(
+                            (entry) =>
+                              entry.kind === 'canonical-track' && entry.trackId === track.trackId,
+                          );
+                          const checked = selectedTrackIds.has(track.trackId);
 
-                        return (
-                          <div key={track.trackId} className="playlist-editor__library-item">
-                            <label className="playlist-editor__library-checkbox">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={alreadyAdded}
-                                onChange={() => toggleTrackSelection(track.trackId)}
-                              />
-                            </label>
-                            <div className="playlist-editor__library-item-main">
-                              <TrackPrimaryLine
-                                track={track}
-                                className="playlist-editor__library-item-title"
-                              />
-                              <TrackMetadataLine
-                                track={track}
-                                className="playlist-editor__library-item-taxonomy"
-                              />
+                          return (
+                            <div key={track.trackId} className="playlist-editor__library-item">
+                              <label className="playlist-editor__library-checkbox">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={alreadyAdded}
+                                  onChange={() => toggleTrackSelection(track.trackId)}
+                                />
+                              </label>
+                              <div className="playlist-editor__library-item-main">
+                                <TrackPrimaryLine
+                                  track={track}
+                                  className="playlist-editor__library-item-title"
+                                />
+                                <TrackMetadataLine
+                                  track={track}
+                                  className="playlist-editor__library-item-taxonomy"
+                                />
+                              </div>
+                              <span className="playlist-editor__library-item-duration">
+                                {formatDurationMs(track.durationMs)}
+                              </span>
+                              <span className="playlist-editor__library-item-added">
+                                {alreadyAdded ? 'Added' : checked ? 'Selected' : ''}
+                              </span>
                             </div>
-                            <span className="playlist-editor__library-item-duration">
-                              {formatDurationMs(track.durationMs)}
-                            </span>
-                            <span className="playlist-editor__library-item-added">
-                              {alreadyAdded ? 'Added' : checked ? 'Selected' : ''}
+                          );
+                        })}
+                      </div>
+                      <PaginationControls
+                        totalItems={trackFiltering.visibleTracks.length}
+                        pageIndex={trackFilteringPagination.pageIndex}
+                        pageSize={trackFilteringPagination.pageSize}
+                        onPageChange={trackFilteringPagination.setPageIndex}
+                        onPageSizeChange={trackFilteringPagination.setPageSize}
+                      />
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {activeSource === 'my-uploads' && (
+            <div className="playlist-editor__add-panel">
+              <h3>My Uploads</h3>
+              {uploadsLoading && !uploadsLoaded ? (
+                <LoadingState message="Loading your uploads…" />
+              ) : filteredUploads.length === 0 ? (
+                <p className="playlist-editor__empty">
+                  No uploads yet. Use Upload New Music to publish your first listener-owned Track.
+                </p>
+              ) : (
+                <>
+                  <input
+                    className="playlist-editor__upload-search"
+                    type="search"
+                    placeholder="Search your uploads"
+                    value={uploadSearch}
+                    onChange={(event) => setUploadSearch(event.target.value)}
+                  />
+                  <div className="playlist-editor__selection-toolbar">
+                    <span>{selectedUploadIds.size} selected</span>
+                    <button
+                      className="button button--secondary"
+                      type="button"
+                      onClick={() => setSelectedUploadIds(new Set())}
+                      disabled={selectedUploadIds.size === 0}
+                    >
+                      Clear selected
+                    </button>
+                    <button
+                      className="button button--primary"
+                      type="button"
+                      onClick={handleAddUploads}
+                      disabled={selectedUploadIds.size === 0}
+                    >
+                      Add {selectedUploadIds.size} Track
+                      {selectedUploadIds.size === 1 ? '' : 's'}
+                    </button>
+                  </div>
+                  <div className="playlist-editor__library-list">
+                    {uploadPageItems.map((entry) => {
+                      const alreadyAdded = draft.entries.some(
+                        (draftEntry) =>
+                          draftEntry.kind === 'pending-submission' &&
+                          draftEntry.submissionId === entry.submission.submissionId,
+                      );
+                      const checked = selectedUploadIds.has(entry.track.trackId);
+
+                      return (
+                        <div
+                          key={entry.submission.submissionId}
+                          className="playlist-editor__library-item"
+                        >
+                          <label className="playlist-editor__library-checkbox">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={alreadyAdded}
+                              onChange={() => toggleUploadSelection(entry.track.trackId)}
+                            />
+                          </label>
+                          <div className="playlist-editor__library-item-main">
+                            <TrackPrimaryLine
+                              track={entry.track}
+                              className="playlist-editor__library-item-title"
+                            />
+                            <TrackMetadataLine
+                              track={entry.track}
+                              className="playlist-editor__library-item-taxonomy"
+                            />
+                            <span
+                              className={`submission-card__status submission-card__status--${entry.status.toLowerCase()}`}
+                            >
+                              Station: {entry.status}
                             </span>
                           </div>
-                        );
-                      })}
-                    </div>
-                    <PaginationControls
-                      totalItems={trackFiltering.visibleTracks.length}
-                      pageIndex={trackFilteringPagination.pageIndex}
-                      pageSize={trackFilteringPagination.pageSize}
-                      onPageChange={trackFilteringPagination.setPageIndex}
-                      onPageSizeChange={trackFilteringPagination.setPageSize}
-                    />
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        )}
-
-        {activeSource === 'my-uploads' && (
-          <div className="playlist-editor__add-panel">
-            <h3>My Uploads</h3>
-            {uploadsLoading && !uploadsLoaded ? (
-              <LoadingState message="Loading your uploads…" />
-            ) : filteredUploads.length === 0 ? (
-              <p className="playlist-editor__empty">
-                No uploads yet. Use Upload New Music to publish your first listener-owned Track.
-              </p>
-            ) : (
-              <>
-                <input
-                  className="playlist-editor__upload-search"
-                  type="search"
-                  placeholder="Search your uploads"
-                  value={uploadSearch}
-                  onChange={(event) => setUploadSearch(event.target.value)}
-                />
-                <div className="playlist-editor__selection-toolbar">
-                  <span>{selectedUploadIds.size} selected</span>
-                  <button
-                    className="button button--secondary"
-                    type="button"
-                    onClick={() => setSelectedUploadIds(new Set())}
-                    disabled={selectedUploadIds.size === 0}
-                  >
-                    Clear selected
-                  </button>
-                  <button
-                    className="button button--primary"
-                    type="button"
-                    onClick={handleAddUploads}
-                    disabled={selectedUploadIds.size === 0}
-                  >
-                    Add {selectedUploadIds.size} Track
-                    {selectedUploadIds.size === 1 ? '' : 's'}
-                  </button>
-                </div>
-                <div className="playlist-editor__library-list">
-                  {uploadPageItems.map((entry) => {
-                    const alreadyAdded = draft.entries.some(
-                      (draftEntry) =>
-                        draftEntry.kind === 'pending-submission' &&
-                        draftEntry.submissionId === entry.submission.submissionId,
-                    );
-                    const checked = selectedUploadIds.has(entry.track.trackId);
-
-                    return (
-                      <div
-                        key={entry.submission.submissionId}
-                        className="playlist-editor__library-item"
-                      >
-                        <label className="playlist-editor__library-checkbox">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={alreadyAdded}
-                            onChange={() => toggleUploadSelection(entry.track.trackId)}
-                          />
-                        </label>
-                        <div className="playlist-editor__library-item-main">
-                          <TrackPrimaryLine
-                            track={entry.track}
-                            className="playlist-editor__library-item-title"
-                          />
-                          <TrackMetadataLine
-                            track={entry.track}
-                            className="playlist-editor__library-item-taxonomy"
-                          />
-                          <span
-                            className={`submission-card__status submission-card__status--${entry.status.toLowerCase()}`}
-                          >
-                            Station: {entry.status}
+                          <span className="playlist-editor__library-item-duration">
+                            {formatDurationMs(entry.track.durationMs)}
+                          </span>
+                          <span className="playlist-editor__library-item-added">
+                            {alreadyAdded ? 'Added' : checked ? 'Selected' : ''}
                           </span>
                         </div>
-                        <span className="playlist-editor__library-item-duration">
-                          {formatDurationMs(entry.track.durationMs)}
-                        </span>
-                        <span className="playlist-editor__library-item-added">
-                          {alreadyAdded ? 'Added' : checked ? 'Selected' : ''}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <PaginationControls
-                  totalItems={filteredUploads.length}
-                  pageIndex={uploadPagination.pageIndex}
-                  pageSize={uploadPagination.pageSize}
-                  onPageChange={uploadPagination.setPageIndex}
-                  onPageSizeChange={uploadPagination.setPageSize}
-                />
-              </>
+                      );
+                    })}
+                  </div>
+                  <PaginationControls
+                    totalItems={filteredUploads.length}
+                    pageIndex={uploadPagination.pageIndex}
+                    pageSize={uploadPagination.pageSize}
+                    onPageChange={uploadPagination.setPageIndex}
+                    onPageSizeChange={uploadPagination.setPageSize}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="playlist-editor__track-list">
+            <h3 className="playlist-editor__track-list-title">
+              In this playlist · {resolvedEntries.length} tracks ·{' '}
+              {formatDurationMs(totalDurationMs)}
+            </h3>
+            {resolvedEntries.length === 0 ? (
+              <p className="playlist-editor__empty">
+                No tracks in this playlist yet. Add from the station library or submit new music.
+              </p>
+            ) : (
+              resolvedEntries.map((entry, index) => {
+                const title =
+                  entry.kind === 'canonical-track'
+                    ? `${entry.title}${entry.artist ? ` — ${entry.artist}` : ''}`
+                    : `${entry.title}${entry.artist ? ` — ${entry.artist}` : ''}`;
+                const statusLabel =
+                  entry.kind === 'canonical-track'
+                    ? 'Ready'
+                    : entry.stationStatus === 'ACCEPTED'
+                      ? 'Station: Approved'
+                      : entry.stationStatus === 'REJECTED'
+                        ? 'Station: Not approved'
+                        : entry.stationStatus === 'UNRESOLVED'
+                          ? 'Station: Unavailable'
+                          : 'Station: Pending';
+
+                return (
+                  <div
+                    key={entry.entryId}
+                    className={`playlist-editor__track-item ${dragEntryId === entry.entryId ? 'playlist-editor__track-item--dragging' : ''}`}
+                    draggable
+                    onDragStart={() => setDragEntryId(entry.entryId)}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      if (!draft || !dragEntryId || dragEntryId === entry.entryId) return;
+                      const next = reorderEntry(draft, dragEntryId, index);
+                      setDraft(next);
+                      saveDraft(next);
+                      setDragEntryId(entry.entryId);
+                    }}
+                    onDragEnd={() => setDragEntryId(null)}
+                  >
+                    <span className="playlist-editor__drag-handle" aria-hidden="true">
+                      ⠿
+                    </span>
+                    <span className="playlist-editor__track-num">{index + 1}</span>
+                    <div className="playlist-editor__track-info">
+                      <strong>{title}</strong>
+                      <span
+                        className={`listener-playlist-entry-status listener-playlist-entry-status--${statusLabel.toLowerCase()}`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <span className="playlist-editor__track-duration">
+                      {formatDurationMs(entry.durationMs)}
+                    </span>
+                    <button
+                      className="button button--secondary playlist-editor__remove-btn"
+                      type="button"
+                      onClick={() => {
+                        if (draft) updateDraft(removeEntry(draft, entry.entryId));
+                      }}
+                      title="Remove from playlist"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })
             )}
           </div>
-        )}
-
-        <div className="playlist-editor__track-list">
-          {resolvedEntries.length === 0 ? (
-            <p className="playlist-editor__empty">
-              No tracks in this playlist yet. Add from the station library or submit new music.
-            </p>
-          ) : (
-            resolvedEntries.map((entry, index) => {
-              const title =
-                entry.kind === 'canonical-track'
-                  ? `${entry.title}${entry.artist ? ` — ${entry.artist}` : ''}`
-                  : `${entry.title}${entry.artist ? ` — ${entry.artist}` : ''}`;
-              const statusLabel =
-                entry.kind === 'canonical-track'
-                  ? 'Ready'
-                  : entry.stationStatus === 'ACCEPTED'
-                    ? 'Station: Approved'
-                    : entry.stationStatus === 'REJECTED'
-                      ? 'Station: Not approved'
-                      : entry.stationStatus === 'UNRESOLVED'
-                        ? 'Station: Unavailable'
-                        : 'Station: Pending';
-
-              return (
-                <div
-                  key={entry.entryId}
-                  className={`playlist-editor__track-item ${dragEntryId === entry.entryId ? 'playlist-editor__track-item--dragging' : ''}`}
-                  draggable
-                  onDragStart={() => setDragEntryId(entry.entryId)}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (!draft || !dragEntryId || dragEntryId === entry.entryId) return;
-                    const next = reorderEntry(draft, dragEntryId, index);
-                    setDraft(next);
-                    saveDraft(next);
-                    setDragEntryId(entry.entryId);
-                  }}
-                  onDragEnd={() => setDragEntryId(null)}
-                >
-                  <span className="playlist-editor__drag-handle" aria-hidden="true">
-                    ⠿
-                  </span>
-                  <span className="playlist-editor__track-num">{index + 1}</span>
-                  <div className="playlist-editor__track-info">
-                    <strong>{title}</strong>
-                    <span
-                      className={`listener-playlist-entry-status listener-playlist-entry-status--${statusLabel.toLowerCase()}`}
-                    >
-                      {statusLabel}
-                    </span>
-                  </div>
-                  <span className="playlist-editor__track-duration">
-                    {formatDurationMs(entry.durationMs)}
-                  </span>
-                  <button
-                    className="button button--secondary playlist-editor__remove-btn"
-                    type="button"
-                    onClick={() => {
-                      if (draft) updateDraft(removeEntry(draft, entry.entryId));
-                    }}
-                    title="Remove from playlist"
-                  >
-                    ✕
-                  </button>
-                </div>
-              );
-            })
-          )}
         </div>
 
         {getLatestVersion(draft.playlistId) && (

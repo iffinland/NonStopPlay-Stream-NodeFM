@@ -8,7 +8,10 @@ import { App } from './app/App';
 import { installWindowStartupDiagnostics } from './services/perf/startupDiagnostics';
 import './index.css';
 import { initializeCollaboration } from './features/collaboration/collaborationService';
+import { applyTheme, readThemePreference } from './features/theme';
 
+// Before the first paint, so a light-theme listener never sees a dark flash.
+applyTheme(readThemePreference());
 installWindowStartupDiagnostics();
 initializeCollaboration();
 

@@ -14,6 +14,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { useStationIdentity } from '../../features/station';
 import { PaginationControls, paginateItems, usePagination } from '../../features/pagination';
+import { TrackCover } from '../../features/library/components/TrackCover';
 
 export default function PlaylistsAdminPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -188,17 +189,28 @@ export default function PlaylistsAdminPage() {
                 to={`/admin/playlists/${pl.playlistId}`}
                 className="playlist-list-item"
               >
+                <TrackCover
+                  cover={pl.cover}
+                  className="playlist-list-item__cover"
+                  placeholder={
+                    <div className="playlist-list-item__cover-placeholder" aria-hidden="true">
+                      <span className="signal-cover__core" />
+                    </div>
+                  }
+                />
                 <div className="playlist-list-item__info">
                   <h3>{pl.title}</h3>
                   {pl.description && <p>{pl.description}</p>}
-                  <span
-                    className={`playlist-list-item__visibility playlist-list-item__visibility--${pl.visibility}`}
-                  >
-                    {pl.visibility}
-                  </span>
-                  {pl.latestVersionId && (
-                    <span className="playlist-list-item__published">Published</span>
-                  )}
+                  <div className="playlist-list-item__badges">
+                    <span
+                      className={`playlist-list-item__visibility playlist-list-item__visibility--${pl.visibility}`}
+                    >
+                      {pl.visibility}
+                    </span>
+                    {pl.latestVersionId && (
+                      <span className="playlist-list-item__published">Published</span>
+                    )}
+                  </div>
                 </div>
               </Link>
             ))}

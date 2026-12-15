@@ -687,55 +687,66 @@ export default function PlaylistEditorPage() {
           </button>
         </div>
 
-        {showAddTracks && (
-          <AddTracksPanel
-            libraryTracks={libraryTracks}
-            draftTracks={draftTracks}
-            onAdd={handleAddTrack}
-          />
-        )}
-
-        <div className="playlist-editor__track-list">
-          {draftTracks.length === 0 ? (
-            <p className="playlist-editor__empty">
-              No tracks in this playlist yet. Add tracks from the library above.
-            </p>
-          ) : (
-            draftTracks.map((dt, index) => (
-              <div
-                key={dt.trackId}
-                className={`playlist-editor__track-item ${dragIndex === index ? 'playlist-editor__track-item--dragging' : ''}`}
-                draggable
-                onDragStart={() => handleDragStart(index)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  handleDragOver(index);
-                }}
-                onDragEnd={handleDragEnd}
-              >
-                <span className="playlist-editor__drag-handle" aria-hidden="true">
-                  ⠿
-                </span>
-                <span className="playlist-editor__track-num">{index + 1}</span>
-                <div className="playlist-editor__track-info">
-                  <strong>
-                    <TrackPrimaryLine track={dt} />
-                  </strong>
-                </div>
-                <span className="playlist-editor__track-duration">
-                  {formatDurationMs(dt.durationMs)}
-                </span>
-                <button
-                  className="button button--secondary playlist-editor__remove-btn"
-                  type="button"
-                  onClick={() => handleRemoveTrack(dt.trackId)}
-                  title="Remove from playlist"
-                >
-                  ✕
-                </button>
-              </div>
-            ))
+        <div
+          className={`playlist-editor__workspace${
+            showAddTracks ? ' playlist-editor__workspace--adding' : ''
+          }`}
+        >
+          {showAddTracks && (
+            <AddTracksPanel
+              libraryTracks={libraryTracks}
+              draftTracks={draftTracks}
+              onAdd={handleAddTrack}
+            />
           )}
+
+          <div className="playlist-editor__track-list">
+            {showAddTracks && (
+              <h3 className="playlist-editor__track-list-title">
+                In this playlist · {draftTracks.length} tracks · {formatDurationMs(totalDurationMs)}
+              </h3>
+            )}
+            {draftTracks.length === 0 ? (
+              <p className="playlist-editor__empty">
+                No tracks in this playlist yet. Add them from the station library.
+              </p>
+            ) : (
+              draftTracks.map((dt, index) => (
+                <div
+                  key={dt.trackId}
+                  className={`playlist-editor__track-item ${dragIndex === index ? 'playlist-editor__track-item--dragging' : ''}`}
+                  draggable
+                  onDragStart={() => handleDragStart(index)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    handleDragOver(index);
+                  }}
+                  onDragEnd={handleDragEnd}
+                >
+                  <span className="playlist-editor__drag-handle" aria-hidden="true">
+                    ⠿
+                  </span>
+                  <span className="playlist-editor__track-num">{index + 1}</span>
+                  <div className="playlist-editor__track-info">
+                    <strong>
+                      <TrackPrimaryLine track={dt} />
+                    </strong>
+                  </div>
+                  <span className="playlist-editor__track-duration">
+                    {formatDurationMs(dt.durationMs)}
+                  </span>
+                  <button
+                    className="button button--secondary playlist-editor__remove-btn"
+                    type="button"
+                    onClick={() => handleRemoveTrack(dt.trackId)}
+                    title="Remove from playlist"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
         {versions.length > 0 && (

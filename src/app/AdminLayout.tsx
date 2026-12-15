@@ -7,6 +7,7 @@
 
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useStation } from '../features/station';
+import { ThemeToggle } from '../features/theme';
 
 const ADMIN_NAV = [
   { to: '/admin', label: 'Dashboard', isEnd: true },
@@ -54,6 +55,7 @@ export function AdminLayout() {
           })}
         </nav>
         <div className="admin__sidebar-footer">
+          <ThemeToggle className="theme-toggle--sidebar" />
           <Link to="/" className="admin__back-link">
             ← Back to Station
           </Link>

@@ -22,7 +22,9 @@ import {
   formatListenerSchedule,
   formatListenerTimeContext,
   formatOtherClocks,
+  formatTimeUntil,
   getListenerTimeZone,
+  pickUpcomingPrograms,
 } from '../utils/listenerTime';
 import { LISTED_TRACK_COUNT } from '../features/radio/hooks/useRadioTimeline';
 import { useEffect, useMemo, useState } from 'react';
@@ -48,6 +50,10 @@ export default function RadioPage() {
   const stationTimeZone = displayStation?.timezone ?? '';
   const listenerTimeZone = getListenerTimeZone(stationTimeZone);
   const comingUp = timeline.upcoming.filter((item) => !item.isJingle).slice(0, LISTED_TRACK_COUNT);
+  const { events: upcomingEvents, nextEventId } = pickUpcomingPrograms(
+    timeline.scheduleEvents,
+    timeline.nowUtcMs,
+  );
   const liveState = timeline.liveState;
   const currentTrack = timeline.currentTrack;
   const displayTitle = currentTrack?.title ?? playerTrack?.title ?? '—';
@@ -310,107 +316,125 @@ export default function RadioPage() {
           </div>
         </section>
 
-        {/* Upcoming Section */}
-        <section className="radio-page__upcoming">
-          <h3>
-            Coming Up
-            <span className="radio-page__section-context">
-              {formatListenerTimeContext(listenerTimeZone)}
-            </span>
-          </h3>
-          {timeline.dataLoading ? (
-            <p className="radio-page__placeholder">Loading upcoming tracks…</p>
-          ) : comingUp.length > 0 ? (
-            <ol className="radio-page__upcoming-list">
-              {comingUp.map((item, index) => (
-                <li key={`${item.expectedStartUtcMs}-${item.trackId}-${index}`}>
-                  <span className="radio-page__upcoming-track">
-                    {item.title ?? item.trackId}
-                    {item.artist ? ` — ${item.artist}` : ''}
-                  </span>
-                  <span
-                    className="radio-page__upcoming-time"
-                    title={formatOtherClocks(item.expectedStartUtcMs, stationTimeZone)}
-                  >
-                    {formatStationTimeInput(item.expectedStartUtcMs, listenerTimeZone)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="radio-page__placeholder">No upcoming tracks available.</p>
-          )}
-        </section>
-
-        {/* Recently Played Section */}
-        {timeline.recent.length > 0 && (
-          <section className="radio-page__recent">
+        <div className="radio-page__lists">
+          {/* Upcoming Section */}
+          <section className="radio-page__upcoming">
             <h3>
-              Recently Played
+              Coming Up
               <span className="radio-page__section-context">
                 {formatListenerTimeContext(listenerTimeZone)}
               </span>
             </h3>
-            <ol className="radio-page__upcoming-list">
-              {timeline.recent.map((item) => (
-                <li key={item.startedUtcMs}>
-                  <button
-                    className="radio-page__recent-track"
-                    type="button"
-                    onClick={() => setDetailTrack(item.track)}
-                  >
-                    {item.track.title}
-                    {item.track.artist ? ` — ${item.track.artist}` : ''}
-                  </button>
-                  <span
-                    className="radio-page__upcoming-time"
-                    title={formatOtherClocks(item.startedUtcMs, stationTimeZone)}
-                  >
-                    {formatStationTimeInput(item.startedUtcMs, listenerTimeZone)}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            {timeline.dataLoading ? (
+              <p className="radio-page__placeholder">Loading upcoming tracks…</p>
+            ) : comingUp.length > 0 ? (
+              <ol className="radio-page__upcoming-list">
+                {comingUp.map((item, index) => (
+                  <li key={`${item.expectedStartUtcMs}-${item.trackId}-${index}`}>
+                    <span className="radio-page__upcoming-track">
+                      {item.title ?? item.trackId}
+                      {item.artist ? ` — ${item.artist}` : ''}
+                    </span>
+                    <span
+                      className="radio-page__upcoming-time"
+                      title={formatOtherClocks(item.expectedStartUtcMs, stationTimeZone)}
+                    >
+                      {formatStationTimeInput(item.expectedStartUtcMs, listenerTimeZone)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="radio-page__placeholder">No upcoming tracks available.</p>
+            )}
           </section>
-        )}
+
+          {/* Recently Played Section */}
+          {timeline.recent.length > 0 && (
+            <section className="radio-page__recent">
+              <h3>
+                Recently Played
+                <span className="radio-page__section-context">
+                  {formatListenerTimeContext(listenerTimeZone)}
+                </span>
+              </h3>
+              <ol className="radio-page__upcoming-list">
+                {timeline.recent.map((item) => (
+                  <li key={item.startedUtcMs}>
+                    <button
+                      className="radio-page__recent-track"
+                      type="button"
+                      onClick={() => setDetailTrack(item.track)}
+                    >
+                      {item.track.title}
+                      {item.track.artist ? ` — ${item.track.artist}` : ''}
+                    </button>
+                    <span
+                      className="radio-page__upcoming-time"
+                      title={formatOtherClocks(item.startedUtcMs, stationTimeZone)}
+                    >
+                      {formatStationTimeInput(item.startedUtcMs, listenerTimeZone)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
 
         {/* Schedule Section */}
         <section className="radio-page__schedule">
           <h3>Upcoming Schedule</h3>
-          {timeline.scheduleEvents.length === 0 ? (
+          {upcomingEvents.length === 0 ? (
             <p className="radio-page__placeholder">No scheduled programs available.</p>
           ) : (
             <ol className="radio-page__upcoming-list">
-              {timeline.scheduleEvents
-                .filter((event) => Date.parse(event.endUtc) > timeline.nowUtcMs)
-                .sort((left, right) => Date.parse(left.startUtc) - Date.parse(right.startUtc))
-                .slice(0, 6)
-                .map((event) => {
-                  const display = formatListenerSchedule(
-                    event.startUtc,
-                    event.endUtc,
-                    listenerTimeZone,
-                    stationTimeZone,
-                  );
+              {upcomingEvents.map((event) => {
+                const display = formatListenerSchedule(
+                  event.startUtc,
+                  event.endUtc,
+                  listenerTimeZone,
+                  stationTimeZone,
+                );
 
+                if (event.eventId === nextEventId) {
                   return (
-                    <li key={event.eventId}>
+                    <li key={event.eventId} className="radio-page__upcoming-next">
                       <span className="radio-page__upcoming-track">
                         {event.title ?? 'Scheduled program'}
                       </span>
-                      <span className="radio-page__upcoming-time radio-page__upcoming-time--stacked">
-                        <span className="radio-page__upcoming-time-main">
-                          {display.date} · {display.timeRange} · {display.duration}
-                        </span>
-                        {display.station && (
-                          <span className="radio-page__upcoming-time-station">
-                            {display.station}
-                          </span>
-                        )}
+                      <span
+                        className="radio-page__upcoming-time"
+                        title={`${display.date} · ${display.timeRange}`}
+                      >
+                        <span className="radio-page__countdown">
+                          Starts in{' '}
+                          <strong>
+                            {formatTimeUntil(Date.parse(event.startUtc), timeline.nowUtcMs)}
+                          </strong>
+                        </span>{' '}
+                        · {display.duration}
                       </span>
                     </li>
                   );
-                })}
+                }
+
+                return (
+                  <li key={event.eventId}>
+                    <span className="radio-page__upcoming-track">
+                      {event.title ?? 'Scheduled program'}
+                    </span>
+                    <span className="radio-page__upcoming-time radio-page__upcoming-time--stacked">
+                      <span className="radio-page__upcoming-time-main">
+                        {display.date} · {display.timeRange} · {display.duration}
+                      </span>
+                      {display.station && (
+                        <span className="radio-page__upcoming-time-station">{display.station}</span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </section>
