@@ -2,7 +2,12 @@
  * NodeFM Station — Bulk Import Batch Summary
  * ============================================================ */
 
-import { BULK_IMPORT_MAX_TOTAL_BYTES, BULK_IMPORT_MAX_TRACKS, formatMib } from '../limits';
+import {
+  BULK_IMPORT_MAX_TOTAL_BYTES,
+  BULK_IMPORT_MAX_TOTAL_MIB,
+  BULK_IMPORT_MAX_TRACKS,
+  formatMib,
+} from '../limits';
 import type { BulkImportBatchSummary } from '../selectors';
 
 type BulkImportSummaryProps = {
@@ -45,7 +50,9 @@ export function BulkImportSummary({
       ) : null}
 
       {limits.exceedsSizeLimit ? (
-        <p className="bulk-import__blocker">Selected audio exceeds the 100 MiB limit.</p>
+        <p className="bulk-import__blocker">
+          Selected audio exceeds the {BULK_IMPORT_MAX_TOTAL_MIB} MiB limit.
+        </p>
       ) : null}
 
       <div className="bulk-import__capability">

@@ -144,10 +144,20 @@ type Playlist = {
 
   latestVersionId: string;
 
+  // Listener playlists only: set when the publisher deleted it. The record is
+  // republished as private with this mark; NodeFM hides it everywhere.
+  deletedAt?: string;
+
   createdAt: string;
   updatedAt: string;
 };
 ```
+
+A station playlist is deleted by removing its record and all its version
+records from the station team data in one update; this is refused while a
+version is the default rotation, the playlist is the jingle playlist, or a
+schedule event that ended less than a day ago (or is still to come) or a
+recurrence uses it.
 
 ## 5. Immutable playlist version
 

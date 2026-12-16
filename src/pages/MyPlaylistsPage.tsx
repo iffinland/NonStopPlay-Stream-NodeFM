@@ -6,7 +6,7 @@
  * instead of creating unnamed drafts.
  * ============================================================ */
 
-import { useMemo } from 'react';
+import { useMemo, useReducer } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
 import { LoadingState } from '../components/LoadingState';
@@ -16,6 +16,9 @@ import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useListenerPlaylists } from '../features/listener-playlists';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
 import { formatDurationMs } from '../utils/duration';
+import type { Playlist } from '../types/domain';
+import { DeletePlaylistButton } from '../features/playlists/components/DeletePlaylistButton';
+import { deleteListenerPlaylist } from '../features/listener-playlists/services/listenerPlaylistStore';
 
 type ListenerPlaylistCardItem = {
   key: string;
@@ -33,8 +36,20 @@ export default function MyPlaylistsPage() {
   const navigate = useNavigate();
   const { auth, ownerName } = useAuth();
   useAccountRequest();
-  const { playlists, loaded, loading, error, incomplete, getDrafts, getDraft, getLatestVersion } =
-    useListenerPlaylists();
+  const {
+    playlists,
+    loaded,
+    loading,
+    error,
+    incomplete,
+    getDrafts,
+    getDraft,
+    getLatestVersion,
+    getPlaylist,
+    clearDraft,
+  } = useListenerPlaylists();
+  // Drafts live in this browser and do not announce changes; count discards.
+  const [draftRevision, draftDiscarded] = useReducer((count: number) => count + 1, 0);
 
   const items = useMemo(() => {
     const map = new Map<string, ListenerPlaylistCardItem>();
@@ -86,7 +101,7 @@ export default function MyPlaylistsPage() {
     }
 
     return [...map.values()].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-  }, [getDraft, getDrafts, getLatestVersion, playlists]);
+  }, [draftRevision, getDraft, getDrafts, getLatestVersion, playlists]); // eslint-disable-line react-hooks/exhaustive-deps -- draftRevision re-reads the drafts
 
   const pagination = usePagination(items.length);
   const pageItems = paginateItems(items, pagination.pageIndex, pagination.pageSize);
@@ -205,6 +220,15 @@ export default function MyPlaylistsPage() {
                   >
                     Edit
                   </Link>
+                  <DeleteListenerPlaylist
+                    title={item.title}
+                    published={getPlaylist(item.playlistId)}
+                    ownerName={ownerName}
+                    onDiscardDraft={() => {
+                      clearDraft(item.playlistId);
+                      draftDiscarded();
+                    }}
+                  />
                 </div>
               </li>
             ))}
@@ -222,5 +246,41 @@ export default function MyPlaylistsPage() {
         ) : null}
       </div>
     </PageShell>
+  );
+}
+
+function DeleteListenerPlaylist({
+  title,
+  published,
+  ownerName,
+  onDiscardDraft,
+}: {
+  title: string;
+  published: Playlist | undefined;
+  ownerName: string;
+  onDiscardDraft: () => void;
+}) {
+  if (!published) {
+    return (
+      <DeletePlaylistButton
+        playlistTitle={title}
+        explanation={<p>This draft was never published. It is removed from this browser.</p>}
+        onDelete={async () => onDiscardDraft()}
+      />
+    );
+  }
+
+  return (
+    <DeletePlaylistButton
+      playlistTitle={title}
+      explanation={
+        <p>
+          The playlist disappears from Playlists and from My Playlists. Qortal keeps every record,
+          so it stays on QDN as a private, deleted playlist. A copy the station already accepted
+          stays with the station.
+        </p>
+      }
+      onDelete={() => deleteListenerPlaylist(published, ownerName)}
+    />
   );
 }

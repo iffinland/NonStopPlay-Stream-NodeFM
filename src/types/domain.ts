@@ -143,6 +143,12 @@ export type Playlist = {
 
   latestVersionId: string;
 
+  /**
+   * Set when the publisher deleted a listener playlist. QDN keeps every
+   * record, so the record stays, private, with this mark; NodeFM hides it.
+   */
+  deletedAt?: string;
+
   createdAt: string;
   updatedAt: string;
 };

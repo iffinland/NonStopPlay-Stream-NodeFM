@@ -9,7 +9,10 @@ import { Spinner } from '../components/Spinner';
 
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { resolvePlaylistAudio } from '../features/playlists/services/playlistAudio';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../app/providers/authContext';
+import { DeletePlaylistButton } from '../features/playlists/components/DeletePlaylistButton';
+import { deleteListenerPlaylist } from '../features/listener-playlists/services/listenerPlaylistStore';
 import { PageShell } from '../components/PageShell';
 import { TrackCover } from '../features/library/components/TrackCover';
 import { LoadingState } from '../components/LoadingState';
@@ -34,7 +37,10 @@ const selectPlaylistModeState = (state: PlayerState) => (state.mode === 'PLAYLIS
 export default function PlaylistDetailPage() {
   const { playlistId } = useParams<{ playlistId: string }>();
   const [searchParams] = useSearchParams();
-  const { publisherName, loading: stationLoading } = useStation();
+  const { publisherName, loading: stationLoading, canManage } = useStation();
+  const { auth, ownerName } = useAuth();
+  const navigate = useNavigate();
+  const requestedKind = searchParams.get('kind') === 'listener' ? 'listener' : 'station';
   const {
     togglePlayPause,
     playPlaylist,
@@ -198,7 +204,17 @@ export default function PlaylistDetailPage() {
     );
   }
 
-  const { playlist, version, tracks } = result.detail;
+  const { playlist, tracks, removedTrackIds } = result.detail;
+  const listenerPublisher = result.detail.publisherName;
+  // Your own listener playlist: the account that published it, under the name
+  // it was published with.
+  const ownListenerPlaylist =
+    requestedKind === 'listener' &&
+    auth.status === 'authenticated' &&
+    auth.address === playlist.ownerAddress &&
+    !!ownerName &&
+    ownerName === listenerPublisher;
+  const manageableStationPlaylist = requestedKind === 'station' && canManage;
   // The playing track's own cover, otherwise the first one in the playlist.
   const playingTrack =
     mode === 'PLAYLIST'
@@ -225,9 +241,45 @@ export default function PlaylistDetailPage() {
               <p className="playlist-detail__description">{playlist.description}</p>
             )}
             <p className="playlist-detail__meta">
-              {version.tracks.length} tracks · {formatDurationMs(version.totalDurationMs)}
+              {tracks.length} tracks ·{' '}
+              {formatDurationMs(tracks.reduce((sum, entry) => sum + entry.track.durationMs, 0))}
             </p>
-            <p className="playlist-detail__publisher">Published by {publisherName}</p>
+            {removedTrackIds.length > 0 && (
+              <p className="playlist-detail__removed">
+                {removedTrackIds.length === 1
+                  ? '1 track was removed from the station and is left out.'
+                  : `${removedTrackIds.length} tracks were removed from the station and are left out.`}
+              </p>
+            )}
+            <p className="playlist-detail__publisher">Published by {listenerPublisher}</p>
+            {(ownListenerPlaylist || manageableStationPlaylist) && (
+              <div className="playlist-detail__owner-actions">
+                <Link
+                  className="button button--secondary"
+                  to={
+                    ownListenerPlaylist
+                      ? `/my-playlists/${playlist.playlistId}`
+                      : `/admin/playlists/${playlist.playlistId}`
+                  }
+                >
+                  {ownListenerPlaylist ? 'Edit' : 'Edit in Admin'}
+                </Link>
+                {ownListenerPlaylist && ownerName && (
+                  <DeletePlaylistButton
+                    playlistTitle={playlist.title}
+                    explanation={
+                      <p>
+                        The playlist disappears from Playlists and from My Playlists. Qortal keeps
+                        every record, so it stays on QDN as a private, deleted playlist. A copy the
+                        station already accepted stays with the station.
+                      </p>
+                    }
+                    onDelete={() => deleteListenerPlaylist(playlist, ownerName)}
+                    onDeleted={() => navigate('/my-playlists')}
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 

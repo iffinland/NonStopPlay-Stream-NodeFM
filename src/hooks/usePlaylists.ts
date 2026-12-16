@@ -23,6 +23,7 @@ import {
   duplicatePlaylistAction,
   publishPlaylistVersion,
   deletePlaylistVersion,
+  deleteStationPlaylist,
   restorePlaylistVersionAsLatest,
   getStoreLoadAction,
   resetPlaylistStore,
@@ -58,6 +59,8 @@ export type UsePlaylistsResult = {
     | { ok: false; partial: true; version: PlaylistVersion; error: string }
   >;
   deleteVersion: (versionId: string) => Promise<void>;
+  /** Removes the playlist and all its versions; refused while anything uses it. */
+  deletePlaylist: (playlistId: string) => Promise<void>;
   restoreVersionAsLatest: (playlistId: string, versionId: string) => Promise<Playlist>;
   refresh: () => Promise<void>;
 };
@@ -173,6 +176,10 @@ export function usePlaylists(): UsePlaylistsResult {
     deleteVersion: async (versionId: string) => {
       throwIfNoName();
       return deletePlaylistVersion(versionId, publisherName!, ownerAddress!);
+    },
+    deletePlaylist: async (playlistId: string) => {
+      throwIfNoName();
+      return deleteStationPlaylist(playlistId, publisherName!, ownerAddress!);
     },
     restoreVersionAsLatest: async (playlistId: string, versionId: string) => {
       throwIfNoName();

@@ -8,6 +8,7 @@
  * ============================================================ */
 
 import { fetchQdnResourceData } from '../../../qortium/qdn';
+import { isConfirmedQdnNotFoundError } from '../../../qortium/qdnReadError';
 import { RECORD_READ_CONCURRENCY, mapWithConcurrency } from '../../../utils/mapConcurrent';
 import type { Playlist, PlaylistVersion, PlaylistVersionTrack, Track } from '../../../types/domain';
 import {
@@ -34,6 +35,8 @@ export type ListenerPlaylistDetail = {
   playlist: Playlist;
   version: PlaylistVersion;
   tracks: ListenerPlaylistDetailTrack[];
+  /** Tracks the station removed since this version was published. */
+  removedTrackIds: string[];
 };
 
 export type ListenerPlaylistDetailResult =
@@ -157,13 +160,23 @@ async function loadVersionDetail(
   }
 
   const loaded = await mapWithConcurrency(version.tracks, RECORD_READ_CONCURRENCY, (versionTrack) =>
-    loadListenerVersionTrack(versionTrack, listenerName, stationPublisherName).catch(() => null),
+    loadListenerVersionTrack(versionTrack, listenerName, stationPublisherName).then(
+      (track) => ({ track }) as const,
+      (error: unknown) => ({ removed: isConfirmedQdnNotFoundError(error) }) as const,
+    ),
   );
-  const tracks = loaded.flatMap((track) => (track ? [{ track }] : []));
-  const failedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
-    loaded[index] ? [] : [trackId],
-  );
+  const tracks = loaded.flatMap((entry) => ('track' in entry ? [{ track: entry.track }] : []));
+  const removedTrackIds = version.tracks.flatMap(({ trackId }, index) => {
+    const entry = loaded[index];
+    return 'removed' in entry && entry.removed ? [trackId] : [];
+  });
+  const failedTrackIds = version.tracks.flatMap(({ trackId }, index) => {
+    const entry = loaded[index];
+    return 'removed' in entry && !entry.removed ? [trackId] : [];
+  });
 
+  // A track that was removed is gone for good; one that could not be read
+  // now may load on a retry.
   if (failedTrackIds.length > 0) {
     return {
       status: 'tracks-unavailable',
@@ -173,7 +186,7 @@ async function loadVersionDetail(
     };
   }
 
-  return { status: 'ready', detail: { playlist, version, tracks } };
+  return { status: 'ready', detail: { playlist, version, tracks, removedTrackIds } };
 }
 
 /** One exact version of a listener playlist, for example the submitted one. */

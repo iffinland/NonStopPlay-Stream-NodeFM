@@ -34,6 +34,7 @@ export {
   resetListenerPlaylistDrafts,
 } from './services/listenerPlaylistDraftStore';
 export {
+  deleteListenerPlaylist,
   loadListenerPlaylists,
   publishListenerPlaylist,
   resetListenerPlaylistStore,

@@ -142,7 +142,7 @@ export default function RadioPage() {
   }, [auth.status, pendingLikeId]);
 
   return (
-    <PageShell title={displayStation?.name ?? 'NodeFM Radio'}>
+    <PageShell title={displayStation?.name ?? 'NodeFM Radio'} hideTitle>
       <div className="radio-page">
         {/* Now Playing Section */}
         <section className="radio-page__hero" aria-label="Now playing">

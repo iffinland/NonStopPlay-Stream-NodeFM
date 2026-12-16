@@ -47,7 +47,7 @@ import {
   setTransientEntry,
   transientSourceKey,
 } from '../transientRegistry';
-import { BULK_IMPORT_MAX_TOTAL_BYTES } from '../limits';
+import { BULK_IMPORT_MAX_TOTAL_BYTES, BULK_IMPORT_MAX_TOTAL_MIB } from '../limits';
 import { extractEmbeddedAudioMetadata } from '../services/audioMetadata';
 import { resolveLocalAudioDurationMs, shouldAttemptLocalAudioDecode } from '../services/localAudio';
 import { loadBulkImportBatch, saveBulkImportBatch } from '../services/bulkImportStorage';
@@ -303,7 +303,7 @@ function BulkImportWorkspaceInner({
         let error: string | null = null;
 
         if (entry.file.size > BULK_IMPORT_MAX_TOTAL_BYTES) {
-          error = 'File exceeds the 100 MiB staging limit.';
+          error = `File exceeds the ${BULK_IMPORT_MAX_TOTAL_MIB} MiB limit.`;
         } else {
           try {
             embedded = await extractEmbeddedAudioMetadata(entry.file);

@@ -261,6 +261,32 @@ select {
   text-decoration: none;
 }
 
+/* The station name, next to the app name; the radio page has no title of its own. */
+.layout__brand-station {
+  margin-left: 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--nf-border-strong);
+  max-width: 16rem;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--nf-text-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .layout__nav {
   display: flex;
   align-items: center;
@@ -5189,4 +5215,28 @@ select {
   color: var(--nf-text-muted);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
+}
+
+/* ── Playlist owner actions and deletion ──────────────────────────── */
+
+.playlist-detail__owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.playlist-detail__removed {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--nf-warning);
+}
+
+.delete-playlist p {
+  margin-bottom: 0.75rem;
+}
+
+.delete-playlist__explanation {
+  color: var(--nf-text-soft);
+  font-size: 0.9rem;
 }

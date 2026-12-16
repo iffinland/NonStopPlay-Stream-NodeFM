@@ -13,7 +13,7 @@ import {
   computeCoverContentRevision,
   computeMetadataContentRevision,
 } from './contentRevision';
-import { getBulkImportLimits, type BulkImportLimits } from './limits';
+import { BULK_IMPORT_MAX_TOTAL_MIB, getBulkImportLimits, type BulkImportLimits } from './limits';
 import {
   isFailedPublicationStep,
   isPublishedPublicationStep,
@@ -215,7 +215,7 @@ export function getBulkImportBatchSummary(batch: BulkImportBatch): BulkImportBat
   }
 
   if (limits.exceedsSizeLimit) {
-    publicationBlockers.push('Selected audio exceeds the 100 MiB limit.');
+    publicationBlockers.push(`Selected audio exceeds the ${BULK_IMPORT_MAX_TOTAL_MIB} MiB limit.`);
   }
 
   if (missingRequiredSelected > 0) {

@@ -85,6 +85,11 @@ export function Layout() {
           <Link to="/" className="layout__brand-link">
             NodeFM
           </Link>
+          {station?.name && station.name !== 'NodeFM' && (
+            <span className="layout__brand-station" title={station.name}>
+              {station.name}
+            </span>
+          )}
         </div>
         <nav className="layout__nav" aria-label="Main navigation">
           {PUBLIC_NAV.map(({ to, label }) => (

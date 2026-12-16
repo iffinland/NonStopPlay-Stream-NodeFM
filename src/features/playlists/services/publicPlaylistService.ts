@@ -74,6 +74,8 @@ export type PublicPlaylistDetail = {
   publisherName: string;
   version: PlaylistVersion;
   tracks: PublicPlaylistTrack[];
+  /** Tracks the station removed since this version was published. */
+  removedTrackIds: string[];
 };
 
 export type PublicPlaylistDetailResult =
@@ -117,7 +119,7 @@ export type PublicPlaylistDetailResult =
     };
 
 function isPublicPlaylist(value: Playlist): boolean {
-  return value.visibility === 'public';
+  return value.visibility === 'public' && !value.deletedAt;
 }
 
 async function loadPlaylistVersionForRef(
@@ -388,6 +390,13 @@ async function loadPublicListenerPlaylistDetail(
     };
   }
 
+  if (listenerDetail.detail.playlist.deletedAt) {
+    return {
+      status: 'not-found',
+      message: 'The publisher deleted this playlist.',
+    };
+  }
+
   if (listenerDetail.detail.playlist.visibility !== 'public') {
     return {
       status: 'private',
@@ -404,6 +413,7 @@ async function loadPublicListenerPlaylistDetail(
       publisherName: listenerName,
       version: listenerDetail.detail.version,
       tracks: listenerDetail.detail.tracks,
+      removedTrackIds: listenerDetail.detail.removedTrackIds,
     },
   };
 }
@@ -502,14 +512,19 @@ export async function loadPublicPlaylistDetail(
         });
         const track = deserializeTrackFromQdn(payload);
         return track?.trackId === trackId ? track : null;
-      } catch {
-        return null;
+      } catch (error) {
+        return isConfirmedQdnNotFoundError(error) ? ('removed' as const) : null;
       }
     },
   );
-  const tracks: PublicPlaylistTrack[] = loaded.flatMap((track) => (track ? [{ track }] : []));
+  const tracks: PublicPlaylistTrack[] = loaded.flatMap((track) =>
+    track && track !== 'removed' ? [{ track }] : [],
+  );
+  const removedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
+    loaded[index] === 'removed' ? [trackId] : [],
+  );
   const failedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
-    loaded[index] ? [] : [trackId],
+    loaded[index] === null ? [trackId] : [],
   );
 
   if (failedTrackIds.length > 0) {
@@ -530,6 +545,7 @@ export async function loadPublicPlaylistDetail(
       publisherName,
       version,
       tracks,
+      removedTrackIds,
     },
   };
 }

@@ -14,6 +14,7 @@ vi.mock('../features/radio/player/resolveTrackPlayback', () => ({
 }));
 
 import { fetchQdnResourceData } from '../qortium/qdn';
+import { QdnResourceReadError } from '../qortium/qdnReadError';
 import { loadListenerPlaylistDetail } from '../features/listener-playlists/services/listenerPlaylistDetailService';
 import {
   createListenerTrackSubmission,
@@ -131,6 +132,52 @@ describe('listener playlist detail', () => {
     if (result.status === 'ready') {
       expect(result.detail.tracks[0].track.trackId).toBe('sub-1');
       expect(result.detail.tracks[0].track.source).toBe('listener-owned');
+    }
+  });
+
+  it('opens a playlist whose station tracks were removed, without them', async () => {
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === 'nodefm-listener-playlist-p1') {
+        return {
+          playlistId: 'p1',
+          ownerAddress: 'Q-listener-a',
+          title: 'Forest Night',
+          visibility: 'public',
+          latestVersionId: 'v1',
+        };
+      }
+      if (ref.identifier === 'nodefm-lp-ver-v1') {
+        return {
+          playlistId: 'p1',
+          versionId: 'v1',
+          versionNumber: 1,
+          createdBy: 'Q-listener-a',
+          createdAt: '2026-08-29T00:00:00.000Z',
+          tracks: [
+            { trackId: 't1', durationMs: 1000 },
+            { trackId: 't2', durationMs: 2000 },
+          ],
+          totalDurationMs: 3000,
+        };
+      }
+      if (ref.identifier === 'nodefm-track-t1') {
+        return {
+          trackId: 't1',
+          ownerAddress: 'Q-owner',
+          title: 'One',
+          audio: { service: 'AUDIO', name: 'NodeFM' },
+          durationMs: 1000,
+          source: 'qdn-existing',
+        };
+      }
+      throw new QdnResourceReadError('NOT_FOUND', 'This resource was removed from the station.');
+    });
+
+    const result = await loadListenerPlaylistDetail('listener-a', 'NodeFM', 'p1');
+    expect(result.status).toBe('ready');
+    if (result.status === 'ready') {
+      expect(result.detail.tracks.map(({ track }) => track.trackId)).toEqual(['t1']);
+      expect(result.detail.removedTrackIds).toEqual(['t2']);
     }
   });
 });

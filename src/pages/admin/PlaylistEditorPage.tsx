@@ -39,6 +39,7 @@ import {
   type PlaylistDraftTrack,
 } from '../../features/playlists/services/playlistDraftStore';
 import { findPlaylistVersionReferences } from '../../features/playlists/services/playlistVersionReferenceService';
+import { DeletePlaylistButton } from '../../features/playlists/components/DeletePlaylistButton';
 import { AddTracksPanel } from '../../features/playlists/components/AddTracksPanel';
 import { PlaylistVersionList } from '../../features/playlists/components/PlaylistVersionList';
 import { TrackPrimaryLine } from '../../features/tracks';
@@ -68,6 +69,7 @@ export default function PlaylistEditorPage() {
     duplicatePlaylist,
     publishVersion,
     deleteVersion,
+    deletePlaylist,
     restoreVersionAsLatest,
     refresh: refreshPlaylists,
   } = usePlaylists();
@@ -646,6 +648,28 @@ export default function PlaylistEditorPage() {
                 >
                   Duplicate
                 </button>
+                <DeletePlaylistButton
+                  playlistTitle={playlist.title}
+                  label="Delete Playlist"
+                  explanation={
+                    <>
+                      <p>
+                        {versions.length === 1
+                          ? 'The playlist and its published version are'
+                          : `The playlist and all ${versions.length} published versions are`}{' '}
+                        removed from the station in one update that Hub approves. The tracks stay in
+                        the library.
+                      </p>
+                      <p className="form-field__hint">
+                        A playlist on air, in the schedule or used for jingles cannot be deleted;
+                        change those first.
+                      </p>
+                    </>
+                  }
+                  onDelete={() => deletePlaylist(playlist.playlistId)}
+                  onDeleted={() => navigate('/admin/playlists')}
+                  disabled={publishing || versionActionBusy !== null}
+                />
               </div>
             </div>
           )}

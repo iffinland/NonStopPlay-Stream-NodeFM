@@ -114,7 +114,9 @@ export default function PlaylistsPage() {
                       <p className="public-playlist-card__description">{playlist.description}</p>
                     )}
                     <span className="public-playlist-card__visibility">
-                      Public station playlist
+                      {playlist.kind === 'listener'
+                        ? `Listener playlist · ${playlist.publisherName}`
+                        : 'Public station playlist'}
                     </span>
                     <span className="public-playlist-card__meta">
                       {playlist.versionStatus === 'ready'

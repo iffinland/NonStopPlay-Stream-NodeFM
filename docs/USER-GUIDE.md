@@ -105,6 +105,23 @@ See [collaborator details](QORTAL-COLLABORATORS.md).
 If a Request Show has no published lineup, the default rotation plays instead and
 the Admin dashboard shows a warning.
 
+## Delete a playlist
+
+**Admin → Playlists → (playlist) → Delete Playlist** removes a station playlist
+and all its versions in one station update that Hub approves. It is refused
+while the playlist is the default rotation, the jingle playlist, or used by a
+program that has not ended at least a day ago; change those first. The tracks
+stay in the library.
+
+Your own listener playlists have **Edit** and **Delete** on their playlist page
+and in **My Playlists**. Qortal keeps every record, so a deleted listener
+playlist stays on QDN, private and marked as deleted; NodeFM no longer shows it.
+A copy the station already accepted stays with the station. A draft that was
+never published is only removed from this browser.
+
+When tracks of a playlist were removed from the station later, the playlist
+still opens and says how many tracks are left out.
+
 ## Block a sender
 
 Submitted tracks and playlists wait for review. **Block sender** on a pending
