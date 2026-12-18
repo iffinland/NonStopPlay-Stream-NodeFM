@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0-qortal-rc.12",
+  "tag": "v0.1.0-qortal-rc.12",
+  "title": "NodeFM for Qortal — 0.1.0-qortal-rc.12",
+  "runtime_accepted": true,
+  "accepted_on": "2026-12-18",
+  "runtime_path": ".github/releases/NodeFM_0.1.0-qortal-rc.12.zip",
+  "runtime_sha256": "f0c6870408bdc7bb5ee9636d18ed51576adc88784bd4ef21702196a135909c7c",
+  "notes_path": "docs/RELEASE-NOTES-RC12.md",
+  "prerelease": false
+}
