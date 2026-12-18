@@ -17,6 +17,23 @@ export type QdnResourceRef = {
 
 // ── Station ─────────────────────────────────────────────────────────
 
+// ── Stage effects ───────────────────────────────────────────────────
+
+/** A slow light effect around the radio page's top box. */
+export type ShowEffect = 'spotlights' | 'lasers' | 'neon';
+
+/** A program's effect; `none` keeps the stage dark during that program. */
+export type ProgramEffect = ShowEffect | 'none';
+
+/** `season`: on from 1 December to 6 January, in the listener's own date. */
+export type ChristmasLightsMode = 'off' | 'on' | 'season';
+
+export type StationEffects = {
+  christmasLights: ChristmasLightsMode;
+  /** Shown when the program on air does not choose its own effect. */
+  defaultEffect?: ShowEffect;
+};
+
 export type Station = {
   schemaVersion: number;
   stationId: string;
@@ -57,6 +74,9 @@ export type Station = {
    * stop anyone from publishing; the station only stops reading them.
    */
   blockedSenders?: BlockedSender[];
+
+  /** Christmas lights and the default stage effect. */
+  effects?: StationEffects;
 
   messagingEnabled: boolean;
   tipsEnabled: boolean;
@@ -230,6 +250,9 @@ export type ScheduleEvent = {
   recurrenceId?: string;
   recurrenceInstanceKey?: string;
 
+  /** Stage effect while this program is on air; absent: the station default. */
+  effect?: ProgramEffect;
+
   createdAt: string;
   updatedAt: string;
 };
@@ -263,6 +286,9 @@ export type ScheduleRecurrence = {
 
   activeFromLocalDate: string;
   activeUntilLocalDate?: string;
+
+  /** Copied to every program made from this recurrence. */
+  effect?: ProgramEffect;
 
   createdAt: string;
   updatedAt: string;

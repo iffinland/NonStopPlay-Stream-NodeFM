@@ -5,6 +5,7 @@
  * Like and Share, and the tracks and programs coming up.
  * ============================================================ */
 
+import { Link } from 'react-router-dom';
 import { CoverImage } from '../components/CoverImage';
 import { PageShell } from '../components/PageShell';
 import {
@@ -34,6 +35,7 @@ import { TipOwnerModal } from '../features/tips';
 import { ShareModal } from '../features/sharing';
 import { StationNotices } from '../features/notices/components';
 import { TrackDetailModal } from '../features/tracks';
+import { StageEffects } from '../features/effects/StageEffects';
 import { recordStartupEvent } from '../services/perf/startupDiagnostics';
 import { LiveRadioLoadingIndicator } from '../features/radio/components/LiveRadioLoadingIndicator';
 
@@ -147,6 +149,7 @@ export default function RadioPage() {
         {/* Now Playing Section */}
         <section className="radio-page__hero" aria-label="Now playing">
           <div className="radio-page__hero-signal" aria-hidden="true" />
+          <StageEffects />
           <div className="radio-page__now-playing">
             <div className="now-playing__cover">
               <CoverImage
@@ -453,6 +456,9 @@ export default function RadioPage() {
               })}
             </ol>
           )}
+          <Link className="radio-page__schedule-link" to="/schedule">
+            Full schedule →
+          </Link>
         </section>
       </div>
       {station && messageOpen && (

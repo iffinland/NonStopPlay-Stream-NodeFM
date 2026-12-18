@@ -14,9 +14,20 @@ program was changed. In **Upcoming Schedule** the next program shows the time
 left until it starts, in hours and minutes, and its length. A program that is on
 air now shows only **ON AIR**.
 
-On a wide screen **Station Notices** are shown beside the current song. Scroll
-them when the text is long. On a phone they are a closed **Station Notices** bar
-below the song; press it to read them.
+**Full schedule** below Upcoming Schedule, or **Schedule** in the header,
+opens the station's programs by **Day**, **Week** or **Month**, on your own
+clock. **‹** and **›** move back and forward; **Today** returns to now.
+
+On a wide screen **Station Notices** are shown beside the current song. Long
+notices scroll slowly upward by themselves. Point at them or touch them to stop
+and scroll by hand; they move on a few seconds after you leave. On a phone they
+are a closed **Station Notices** bar below the song; press it to read them.
+
+When the station has turned on light effects, slow lights move around the top
+box of the radio page: Christmas lights, and spotlights, lasers or neon during
+some programs. Nothing flashes. **✦ Effects** in the header turns them off or
+on again for this browser. With the device's reduced-motion setting on, the
+lights stay still.
 
 **Auto / Light / Dark** in the header sets the color theme; the admin pages
 use the same choice. Auto follows the device's light or dark setting. The
@@ -26,6 +37,14 @@ Open **Playlists** to choose a public station or listener playlist. Playlist
 controls operate on your personal listening queue. **Return to Live** joins the
 station's current track and offset. Sharing copies a `qortal://` APP/playlist
 link; listener links include the playlist publisher.
+
+**My Likes** lists the tracks you liked, the newest first. **Play all** plays
+them; **Make a playlist from these** starts a playlist draft with them, which you
+publish from the playlist editor. The list icon (**Add to my playlist**) next to
+a track, and the button in **Track Details**, add the track to one of your
+playlists or to a new one. The change is saved as a draft; publish it from **My
+Playlists** when you are ready. The arrow icon next to a track saves the audio
+file; Hub asks where to save it.
 
 **My playlists** uses your connected account and registered Qortal name. Your
 public playlists can appear in public browsing; private playlists stay out of
@@ -70,6 +89,18 @@ A typical station setup is:
    **Longest track** (10 min by default) keeps long tracks, such as DJ sets, out
    of a Request Show, also from the fallback. A lineup that is already
    published does not change; it applies to lineups made after the change.
+
+Optional: light effects. In Station settings, **Light effects → Christmas
+lights** is Off, On, or automatic from 1 December to 6 January. **Default show
+effect** (spotlights, lasers or neon) shows all the time. In **Schedule Program**
+and the recurring-program editor, **Stage effect** gives a program its own
+effect, or **No effect**; **Station default** uses the setting above. Save the
+station or the program for the change to reach listeners.
+
+The **Active listeners** card on the Admin dashboard counts the accounts that
+liked a track, submitted music or made a playlist, today, in 7 and 30 days and
+in all time, and lists the most liked tracks. Listening alone leaves no trace on
+Qortal, so silent listeners are not counted. The station's own name is left out.
 
 Local files stay in the browser until your Publish/Submit action. Bulk work lets
 you edit metadata before **Publish selected** or **Submit selected**. Hub approves

@@ -131,6 +131,8 @@ const SUPPORTED_ACTIONS = new Set([
   'PUBLISH_MULTIPLE_QDN_RESOURCES',
   'SEND_CHAT_MESSAGE',
   'SEND_COIN',
+  // Hub's save dialog, for downloading a track's audio.
+  'SAVE_FILE',
 ]);
 
 function sleep(durationMs: number): Promise<void> {

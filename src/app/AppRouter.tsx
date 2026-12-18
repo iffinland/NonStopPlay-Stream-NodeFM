@@ -23,6 +23,8 @@ const PlaylistDetailPage = lazy(() => import('../pages/PlaylistDetailPage'));
 const MyPlaylistsPage = lazy(() => import('../pages/MyPlaylistsPage'));
 const ListenerPlaylistEditorPage = lazy(() => import('../pages/ListenerPlaylistEditorPage'));
 const ListenerPlaylistDetailPage = lazy(() => import('../pages/ListenerPlaylistDetailPage'));
+const MyLikesPage = lazy(() => import('../pages/MyLikesPage'));
+const SchedulePublicPage = lazy(() => import('../pages/SchedulePublicPage'));
 const SubmitMusicPage = lazy(() => import('../pages/SubmitMusicPage'));
 const AboutPage = lazy(() => import('../pages/AboutPage'));
 
@@ -85,6 +87,8 @@ export function AppRouter() {
             <Route path="my-playlists/new" element={<ListenerPlaylistEditorPage />} />
             <Route path="my-playlists/:playlistId/play" element={<ListenerPlaylistDetailPage />} />
             <Route path="my-playlists/:playlistId" element={<ListenerPlaylistEditorPage />} />
+            <Route path="my-likes" element={<MyLikesPage />} />
+            <Route path="schedule" element={<SchedulePublicPage />} />
             <Route path="submit-music" element={<SubmitMusicPage />} />
             <Route path="about" element={<AboutPage />} />
           </Route>

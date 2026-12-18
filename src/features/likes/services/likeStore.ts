@@ -145,6 +145,29 @@ export function isTrackLikedByUser(
   return aggregate.actors[normalizeWalletAddress(userAddress)]?.state === 'active';
 }
 
+/**
+ * Tracks the user likes now, the most recently liked first. Only records
+ * that pass the same checks as the like counts are used.
+ */
+export function getTrackIdsLikedByUser(
+  userAddress: string | null,
+  records: TrackLikeRecord[] = likeRecords,
+): string[] {
+  if (!userAddress) return [];
+  const address = normalizeWalletAddress(userAddress);
+  const latest = new Map<string, number>();
+  for (const record of records) {
+    if (normalizeWalletAddress(record.envelope.body.walletAddress) !== address) continue;
+    const time = record.metadata.updated ?? record.metadata.created;
+    const trackId = record.envelope.targetId;
+    if (time > (latest.get(trackId) ?? -1)) latest.set(trackId, time);
+  }
+  return [...latest.entries()]
+    .filter(([trackId]) => isTrackLikedByUser(trackId, userAddress, records))
+    .sort((left, right) => right[1] - left[1])
+    .map(([trackId]) => trackId);
+}
+
 function resourceMetadata(result: {
   name?: string;
   service?: string;

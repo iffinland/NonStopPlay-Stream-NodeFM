@@ -5309,3 +5309,594 @@ select {
   color: var(--nf-text-soft);
   font-size: 0.9rem;
 }
+
+/* ── Small icon buttons in track rows (add to playlist, download) ─────── */
+
+.track-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--nf-radius-sm);
+  background: transparent;
+  color: rgba(var(--nf-fg-rgb), 0.45);
+  cursor: pointer;
+  transition:
+    color var(--nf-transition),
+    background var(--nf-transition);
+}
+
+.track-icon-button:hover,
+.track-icon-button:focus-visible {
+  color: var(--nf-cyan);
+  background: rgba(var(--nf-cyan-rgb), 0.1);
+}
+
+.track-icon-button:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+.track-icon-button--error {
+  color: var(--nf-danger);
+}
+
+.playlist-detail__track-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.track-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+/* ── Add to my playlist ─────────────────────────────────────────────── */
+
+.add-to-playlist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: min(26rem, 80vw);
+}
+
+.add-to-playlist__track {
+  margin: 0;
+  color: rgba(var(--nf-fg-rgb), 0.75);
+}
+
+.add-to-playlist__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.add-to-playlist__target {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--nf-border);
+  border-radius: var(--nf-radius-sm);
+  background: rgba(var(--nf-ink-rgb), 0.03);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-to-playlist__target:hover,
+.add-to-playlist__target:focus-visible {
+  border-color: rgba(var(--nf-cyan-rgb), 0.5);
+  background: rgba(var(--nf-cyan-rgb), 0.08);
+}
+
+.add-to-playlist__draft {
+  font-size: 0.75rem;
+  color: var(--nf-amber);
+}
+
+.add-to-playlist__new {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.add-to-playlist__new .form-field {
+  flex: 1;
+  margin: 0;
+}
+
+/* ── My Likes ───────────────────────────────────────────────────────── */
+
+.my-likes__toolbar {
+  justify-content: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+.my-likes__toolbar .my-playlists__count {
+  margin-left: auto;
+}
+
+.my-likes__track {
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto auto auto;
+}
+
+.my-likes__cover {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(var(--nf-ink-rgb), 0.06);
+}
+
+.my-likes__note {
+  color: rgba(var(--nf-fg-rgb), 0.6);
+  font-size: 0.85rem;
+}
+
+/* ── Schedule page ──────────────────────────────────────────────────── */
+
+.radio-page__schedule-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--nf-cyan);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.radio-page__schedule-link:hover {
+  text-decoration: underline;
+}
+
+.schedule-view__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.schedule-view__tabs {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--nf-border);
+  border-radius: 999px;
+  background: rgba(var(--nf-ink-rgb), 0.04);
+}
+
+.schedule-view__tab {
+  padding: 0.35rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(var(--nf-fg-rgb), 0.7);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.schedule-view__tab--active {
+  background: rgba(var(--nf-cyan-rgb), 0.16);
+  color: var(--nf-cyan);
+}
+
+.schedule-view__nav {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+.schedule-view__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.schedule-view__heading h3 {
+  margin: 0;
+}
+
+.schedule-view__zone {
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.55);
+}
+
+.schedule-view__days {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.schedule-view__days--week {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.schedule-view__day {
+  padding: 0.75rem;
+  border: 1px solid var(--nf-border);
+  border-radius: var(--nf-radius);
+  background: rgba(var(--nf-ink-rgb), 0.025);
+  min-width: 0;
+}
+
+.schedule-view__day--today {
+  border-color: rgba(var(--nf-cyan-rgb), 0.55);
+}
+
+.schedule-view__day-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.schedule-view__today {
+  font-size: 0.7rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(var(--nf-cyan-rgb), 0.16);
+  color: var(--nf-cyan);
+}
+
+.schedule-view__empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.4);
+}
+
+.schedule-view__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-view__event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--nf-radius-sm);
+  background: rgba(var(--nf-sky-rgb), 0.05);
+  border-left: 3px solid transparent;
+}
+
+.schedule-view__event--on-air {
+  border-left-color: var(--nf-green);
+  background: rgba(var(--nf-green-rgb), 0.08);
+}
+
+.schedule-view__event--ended {
+  opacity: 0.5;
+}
+
+.schedule-view__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--nf-cyan);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.schedule-view__title {
+  overflow-wrap: anywhere;
+}
+
+.schedule-view__meta {
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.6);
+  white-space: nowrap;
+}
+
+/* In a week column there is no room for three columns. */
+.schedule-view__days--week .schedule-view__event {
+  grid-template-columns: 1fr;
+  gap: 0.15rem;
+}
+
+@media (max-width: 1100px) {
+  .schedule-view__days--week {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-view__days--week .schedule-view__event {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.75rem;
+  }
+}
+
+/* ── Listener activity (admin dashboard) ────────────────────────────── */
+
+.admin-dashboard__card.listener-activity {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .admin-dashboard__card.listener-activity {
+    grid-column: auto;
+  }
+}
+
+.listener-activity__counts {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0.5rem 0;
+}
+
+.listener-activity__counts dt {
+  font-size: 0.75rem;
+  color: rgba(var(--nf-fg-rgb), 0.55);
+}
+
+.listener-activity__counts dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.listener-activity__top h4 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.85rem;
+}
+
+.listener-activity__top ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+}
+
+.listener-activity__top li span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.listener-activity__likes {
+  margin-left: 0.4rem;
+  color: var(--nf-danger-soft);
+  white-space: nowrap;
+}
+
+.listener-activity__note {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: rgba(var(--nf-fg-rgb), 0.5);
+}
+
+.station-settings__section {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+/* ── Stage effects around the radio page's top box ──────────────────── */
+/* Slow glows and movements only: no flashing (photosensitive viewers). */
+
+.effects-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--nf-border);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(var(--nf-fg-rgb), 0.55);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.effects-toggle--on {
+  color: var(--nf-amber);
+  border-color: rgba(var(--nf-warning-rgb), 0.45);
+}
+
+.stage-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* Christmas lights: a string along the top and bottom edge. */
+.stage-lights {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 14px;
+}
+
+.stage-lights::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(var(--nf-fg-rgb), 0.18);
+}
+
+.stage-lights--top {
+  top: 4px;
+}
+
+.stage-lights--bottom {
+  bottom: 4px;
+}
+
+.stage-lights__bulb {
+  position: relative;
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 45% 45%;
+  background: var(--bulb);
+  box-shadow: 0 0 8px 2px var(--bulb);
+  opacity: 0.55;
+  animation: stage-bulb-glow 5s ease-in-out infinite alternate;
+}
+
+.stage-lights__bulb--red {
+  --bulb: #ff4d5e;
+}
+
+.stage-lights__bulb--gold {
+  --bulb: #ffc94d;
+}
+
+.stage-lights__bulb--green {
+  --bulb: #4dff88;
+}
+
+.stage-lights__bulb--blue {
+  --bulb: #4db8ff;
+}
+
+@keyframes stage-bulb-glow {
+  from {
+    opacity: 0.35;
+    box-shadow: 0 0 3px 1px var(--bulb);
+  }
+
+  to {
+    opacity: 1;
+    box-shadow: 0 0 12px 4px var(--bulb);
+  }
+}
+
+/* Spotlights: two soft cones that sway from the top corners. */
+.stage-effects__spot {
+  position: absolute;
+  top: -40%;
+  width: 45%;
+  height: 180%;
+  background: conic-gradient(
+    from 165deg at 50% 0%,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.13) 12deg,
+    rgba(var(--nf-cyan-rgb), 0.1) 22deg,
+    transparent 34deg
+  );
+  filter: blur(6px);
+  mix-blend-mode: screen;
+  animation: stage-spot-sway 11s ease-in-out infinite alternate;
+}
+
+.stage-effects__spot--left {
+  left: 5%;
+  transform-origin: 50% 0%;
+}
+
+.stage-effects__spot--right {
+  right: 5%;
+  transform-origin: 50% 0%;
+  animation-delay: -5.5s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes stage-spot-sway {
+  from {
+    transform: rotate(-24deg);
+  }
+
+  to {
+    transform: rotate(24deg);
+  }
+}
+
+/* Laser beams: thin lines that glide slowly across the box. */
+.stage-effects__laser {
+  position: absolute;
+  top: 50%;
+  left: -30%;
+  width: 160%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--laser) 40%, var(--laser) 60%, transparent);
+  box-shadow: 0 0 10px 1px var(--laser);
+  opacity: 0.45;
+  animation: stage-laser-glide 14s ease-in-out infinite alternate;
+}
+
+.stage-effects__laser--1 {
+  --laser: rgba(77, 255, 136, 0.9);
+  --angle: -14deg;
+}
+
+.stage-effects__laser--2 {
+  --laser: rgba(255, 77, 200, 0.85);
+  --angle: 11deg;
+  animation-duration: 17s;
+  animation-delay: -6s;
+}
+
+.stage-effects__laser--3 {
+  --laser: rgba(var(--nf-cyan-rgb), 0.9);
+  --angle: -4deg;
+  animation-duration: 20s;
+  animation-delay: -11s;
+}
+
+@keyframes stage-laser-glide {
+  from {
+    transform: translateY(-140px) rotate(var(--angle));
+  }
+
+  to {
+    transform: translateY(140px) rotate(calc(var(--angle) * -1));
+  }
+}
+
+/* Neon border: a glow around the box that changes colour slowly. */
+.stage-effects__neon {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(var(--nf-cyan-rgb), 0.8);
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 18px rgba(var(--nf-cyan-rgb), 0.35),
+    0 0 18px rgba(var(--nf-cyan-rgb), 0.35);
+  animation: stage-neon-hue 16s linear infinite;
+}
+
+@keyframes stage-neon-hue {
+  from {
+    filter: hue-rotate(0deg);
+  }
+
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-effects__spot,
+  .stage-effects__laser {
+    display: none;
+  }
+
+  .stage-lights__bulb {
+    opacity: 0.85;
+  }
+}
+
+/* The box's own content stays above the light effects. */
+.radio-page__hero > :not(.stage-effects, .radio-page__hero-signal) {
+  position: relative;
+}

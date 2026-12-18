@@ -24,6 +24,8 @@ import { useRequestShow } from '../../dynamic-programs/request-show/useRequestSh
 import { useScheduler } from '../hooks/useScheduler';
 import { saveScheduledProgramAction, saveRecurringProgramAction } from '../services/scheduleStore';
 import { PlaybackOrderField } from './PlaybackOrderField';
+import { ProgramEffectField } from './ProgramEffectField';
+import type { ProgramEffect } from '../../../types/domain';
 import { ProgramPeriodDialog } from './ProgramPeriodDialog';
 import type { ScheduleEvent, ScheduleEventSource, Track } from '../../../types/domain';
 import { getNowUtcMs } from '../../radio/timeline';
@@ -83,6 +85,7 @@ export function ScheduleEventEditorModal({
   const timeZone = station?.timezone ?? '';
 
   const [title, setTitle] = useState('');
+  const [effect, setEffect] = useState<ProgramEffect | ''>('');
   const [date, setDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [repeat, setRepeat] = useState<'once' | 'daily' | 'weekly'>('once');
@@ -120,6 +123,7 @@ export function ScheduleEventEditorModal({
 
     if (event) {
       setTitle(event.title ?? '');
+      setEffect(event.effect ?? '');
       setDate(formatZonedDateInput(Date.parse(event.startUtc), timeZone));
       setEndDate(formatZonedDateInput(Date.parse(event.endUtc), timeZone));
       setStartTime(formatZonedTimeInput(Date.parse(event.startUtc), timeZone));
@@ -235,6 +239,8 @@ export function ScheduleEventEditorModal({
         startUtc: new Date(startUtcMs).toISOString(),
         endUtc: new Date(endUtcMs).toISOString(),
         source,
+        // Always present, so choosing "Station default" removes an earlier effect.
+        effect: effect || undefined,
       };
 
       if (!publisherName) throw new Error('A registered Qortal name is required.');
@@ -272,6 +278,7 @@ export function ScheduleEventEditorModal({
             activeFromLocalDate: date,
             activeUntilLocalDate: confirmedEnd,
             source,
+            effect: effect || undefined,
           },
           publisherName,
           getNowUtcMs(),
@@ -564,6 +571,8 @@ export function ScheduleEventEditorModal({
               </select>
             </label>
           )}
+
+          <ProgramEffectField value={effect} onChange={setEffect} />
 
           {error && <p className="form-error">{error}</p>}
 

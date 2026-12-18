@@ -20,7 +20,13 @@ import { useStation } from '../../features/station';
 import { BlockedSendersPanel } from '../../features/station/components/BlockedSendersPanel';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { NoticeAdminPanel } from '../../features/notices/components';
-import type { StationJingles, StationMusicScope } from '../../types/domain';
+import type {
+  ChristmasLightsMode,
+  ShowEffect,
+  StationJingles,
+  StationMusicScope,
+} from '../../types/domain';
+import { SHOW_EFFECT_LABELS, SHOW_EFFECT_OPTIONS } from '../../features/effects/stageEffects';
 import {
   MAX_JINGLES,
   MAX_SONGS_BETWEEN_JINGLES,
@@ -60,6 +66,8 @@ export default function StationSettingsPage() {
   const [songsBetweenJingles, setSongsBetweenJingles] = useState(
     String(DEFAULT_SONGS_BETWEEN_JINGLES),
   );
+  const [christmasLights, setChristmasLights] = useState<ChristmasLightsMode>('off');
+  const [defaultEffect, setDefaultEffect] = useState<ShowEffect | ''>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -104,6 +112,8 @@ export default function StationSettingsPage() {
     setMusicScope(station?.musicScope ?? '');
     setJinglePlaylistId(station?.jingles?.playlistId ?? '');
     setSongsBetweenJingles(String(station?.jingles?.everyTracks ?? DEFAULT_SONGS_BETWEEN_JINGLES));
+    setChristmasLights(station?.effects?.christmasLights ?? 'off');
+    setDefaultEffect(station?.effects?.defaultEffect ?? '');
     setInitialized(true);
   }, [getVersions, initialized, loaded, playlists, playlistsLoaded, station]);
 
@@ -185,6 +195,7 @@ export default function StationSettingsPage() {
         tipsEnabled,
         musicScope: musicScope || undefined,
         jingles,
+        effects: { christmasLights, ...(defaultEffect ? { defaultEffect } : {}) },
       });
       setSaveSuccess(true);
       setTransaction((current) =>
@@ -228,6 +239,8 @@ export default function StationSettingsPage() {
     musicScope,
     jinglePlaylistId,
     songsBetweenJingles,
+    christmasLights,
+    defaultEffect,
     playlists,
     getVersions,
     saveStation,
@@ -361,6 +374,38 @@ export default function StationSettingsPage() {
             Put short station tracks in their own private playlist. They play between the songs of
             the default rotation and of shuffled programs, not in Request Shows or in programs
             played as listed. After changing that playlist, save the station again.
+          </p>
+
+          <h3 className="station-settings__section">Light effects</h3>
+          <label className="form-field">
+            Christmas lights
+            <select
+              value={christmasLights}
+              onChange={(event) => setChristmasLights(event.target.value as ChristmasLightsMode)}
+            >
+              <option value="off">Off</option>
+              <option value="on">On</option>
+              <option value="season">Automatically from 1 December to 6 January</option>
+            </select>
+          </label>
+          <label className="form-field">
+            Default show effect
+            <select
+              value={defaultEffect}
+              onChange={(event) => setDefaultEffect(event.target.value as ShowEffect | '')}
+            >
+              <option value="">None</option>
+              {SHOW_EFFECT_OPTIONS.map((effect) => (
+                <option key={effect} value={effect}>
+                  {SHOW_EFFECT_LABELS[effect]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="form-field__hint">
+            Slow lights around the top box of the radio page. A scheduled program can choose its own
+            effect, which replaces the default while it is on air. Listeners can turn the effects
+            off with the Effects button in the header.
           </p>
 
           <label className="form-field">

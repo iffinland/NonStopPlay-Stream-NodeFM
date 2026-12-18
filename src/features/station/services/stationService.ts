@@ -8,7 +8,9 @@
 
 import type {
   BlockedSender,
+  ShowEffect,
   Station,
+  StationEffects,
   StationJingles,
   StationMusicScope,
 } from '../../../types/domain';
@@ -79,6 +81,7 @@ export type CreateStationInput = {
   tipsEnabled: boolean;
   musicScope?: StationMusicScope;
   jingles?: StationJingles;
+  effects?: StationEffects;
 };
 
 export type EditStationInput = Partial<
@@ -95,8 +98,21 @@ export type EditStationInput = Partial<
     | 'musicScope'
     | 'jingles'
     | 'blockedSenders'
+    | 'effects'
   >
 >;
+
+const SHOW_EFFECTS: readonly ShowEffect[] = ['spotlights', 'lasers', 'neon'];
+
+export function isStationEffects(value: unknown): value is StationEffects {
+  return (
+    isRecord(value) &&
+    (value.christmasLights === 'off' ||
+      value.christmasLights === 'on' ||
+      value.christmasLights === 'season') &&
+    (value.defaultEffect === undefined || SHOW_EFFECTS.includes(value.defaultEffect as ShowEffect))
+  );
+}
 
 export type StationSaveInput =
   Omit<CreateStationInput, 'publisherName' | 'ownerAddress' | 'ownerName'> | EditStationInput;
@@ -190,6 +206,7 @@ export function createStation(input: CreateStationInput): Station {
     tipsEnabled: input.tipsEnabled,
     ...(input.musicScope ? { musicScope: input.musicScope } : {}),
     ...(input.jingles ? { jingles: input.jingles } : {}),
+    ...(input.effects && isStationEffects(input.effects) ? { effects: input.effects } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -234,6 +251,10 @@ export function editStation(station: Station, input: EditStationInput): Station 
     throw new Error(`Up to ${MAX_BLOCKED_SENDERS} blocked senders are supported.`);
   }
 
+  if (input.effects !== undefined && !isStationEffects(input.effects)) {
+    throw new Error('Station effects are invalid.');
+  }
+
   return {
     ...station,
     ...input,
@@ -271,9 +292,11 @@ export function deserializeStationFromQdn(value: unknown): Station | null {
   const badJingles = parsed.jingles !== undefined && !isStationJingles(parsed.jingles);
   const badBlocks =
     parsed.blockedSenders !== undefined && !isBlockedSenderList(parsed.blockedSenders);
-  if (!badJingles && !badBlocks) return parsed;
+  const badEffects = parsed.effects !== undefined && !isStationEffects(parsed.effects);
+  if (!badJingles && !badBlocks && !badEffects) return parsed;
   const station = { ...parsed };
   if (badJingles) delete station.jingles;
   if (badBlocks) delete station.blockedSenders;
+  if (badEffects) delete station.effects;
   return station;
 }

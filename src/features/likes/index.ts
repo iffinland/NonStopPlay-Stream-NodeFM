@@ -26,6 +26,7 @@ export {
   getLikeRecords,
   getTrackLikeAggregate,
   isTrackLikedByUser,
+  getTrackIdsLikedByUser,
   loadLikeRecords,
   refreshLikeRecords,
   resetLikeStore,

@@ -8,6 +8,7 @@
  * ============================================================ */
 
 import { Modal } from '../../../components/Modal';
+import { AddToMyPlaylistButton } from '../../listener-playlists/components/AddToMyPlaylistButton';
 import { TrackCover } from '../../library/components/TrackCover';
 import type { Track } from '../../../types/domain';
 import { getTrackDetailPresentation } from '../trackDetailPresentation';
@@ -83,6 +84,10 @@ export function TrackDetailModal({ track, onClose }: TrackDetailModalProps) {
             <dd>{detail.audioPublisher}</dd>
           </div>
         </dl>
+
+        <div className="track-detail__actions">
+          <AddToMyPlaylistButton track={track} variant="button" />
+        </div>
       </div>
     </Modal>
   );

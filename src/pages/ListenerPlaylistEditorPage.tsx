@@ -27,6 +27,7 @@ import { useStableAccountIdentity } from '../hooks/useStableAccountIdentity';
 import { useStation } from '../features/station';
 import { PlaylistCoverField } from '../features/playlists/components/PlaylistCoverField';
 import { pickTrackCover } from '../features/playlists/services/playlistCoverService';
+import { draftFromPublishedListenerPlaylist } from '../features/listener-playlists/services/listenerPlaylistService';
 import { setListenerPlaylistCover } from '../features/listener-playlists/services/listenerPlaylistStore';
 import { useLibrary } from '../hooks/useLibrary';
 import { getTrackAddedAtMs } from '../features/library/services/libraryService';
@@ -179,37 +180,12 @@ export default function ListenerPlaylistEditorPage() {
 
     const published = getPlaylist(playlistId);
     if (published) {
-      const latest = getLatestVersion(playlistId);
-      const entries = latest
-        ? latest.tracks
-            .map((track) => {
-              const libraryTrack = libraryTracks.find(
-                (candidate) => candidate.trackId === track.trackId,
-              );
-              if (!libraryTrack) return null;
-              return {
-                entryId: `${track.trackId}-${Date.now()}-${Math.random()}`,
-                kind: 'canonical-track' as const,
-                trackId: libraryTrack.trackId,
-                durationMs: libraryTrack.durationMs,
-                title: libraryTrack.title,
-                artist: libraryTrack.artist,
-              };
-            })
-            .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-        : [];
-
-      const nextDraft: ListenerPlaylistDraft = {
-        playlistId: published.playlistId,
-        title: published.title,
-        description: published.description,
-        visibility: published.visibility,
-        ownerName,
-        ownerAddress,
-        entries,
-        createdAt: published.createdAt,
-        updatedAt: new Date().toISOString(),
-      };
+      const nextDraft = draftFromPublishedListenerPlaylist(
+        published,
+        getLatestVersion(playlistId),
+        libraryById,
+        { ownerName, ownerAddress },
+      );
 
       setDraft(nextDraft);
       saveDraft(nextDraft);
@@ -224,7 +200,7 @@ export default function ListenerPlaylistEditorPage() {
     getLatestVersion,
     getPlaylist,
     initialized,
-    libraryTracks,
+    libraryById,
     ownerAddress,
     ownerName,
     playlistId,

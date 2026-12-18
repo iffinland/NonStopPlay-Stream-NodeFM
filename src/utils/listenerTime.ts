@@ -45,7 +45,6 @@ export function formatListenerSchedule(
   };
 }
 
-/** Time left until a start in hours and minutes, rounded up: "1:24", "0:05". */
 /** Time left until a start, as "1 H 24 min", or "6 min" under an hour. */
 export function formatTimeUntil(startUtcMs: number, nowUtcMs: number): string {
   const minutes = Math.max(0, Math.ceil((startUtcMs - nowUtcMs) / 60_000));

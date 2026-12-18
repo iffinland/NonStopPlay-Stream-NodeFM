@@ -7,7 +7,9 @@ import { Spinner } from '../../components/Spinner';
  * submission counts come from their account-scoped stores.
  * ============================================================ */
 
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { ListenerActivityCard } from '../../features/admin-dashboard/ListenerActivityCard';
 import { PageShell } from '../../components/PageShell';
 import { useLiveRadioTimelineState } from '../../features/radio/player';
 import { useStation } from '../../features/station';
@@ -30,7 +32,8 @@ import { formatUtcDateTime } from '../../utils/utcTime';
 
 export default function AdminDashboard() {
   const { timeline } = useLiveRadioTimelineState();
-  const { station } = useStation();
+  const { station, publisherName } = useStation();
+  const teamNames = useMemo(() => (publisherName ? [publisherName] : []), [publisherName]);
   const {
     tracks,
     loaded: libraryLoaded,
@@ -178,6 +181,13 @@ export default function AdminDashboard() {
             <h3>Pending Listener Submissions</h3>
             {renderCount(pendingSubmissionCount)}
           </div>
+          <ListenerActivityCard
+            nowUtcMs={timeline.nowUtcMs}
+            reviews={allReviews}
+            submissionsLoaded={submissionsLoaded}
+            libraryTracks={tracks}
+            teamNames={teamNames}
+          />
         </div>
 
         <div className="admin-dashboard__actions">

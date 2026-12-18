@@ -5,7 +5,9 @@
  * A failed/incomplete load is never rendered as "no notices".
  * ============================================================ */
 
+import { useRef } from 'react';
 import { useNotices } from '../useNotices';
+import { useAutoScroll } from '../../../hooks/useAutoScroll';
 import { getActiveNotices } from '../services/noticeService';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 
@@ -45,11 +47,14 @@ function StationNoticesAside({ nowUtcMs }: { nowUtcMs: number }) {
   const { notices, loading, error, incomplete, refresh } = useNotices();
   const wide = useMediaQuery(NOTICES_ASIDE_QUERY);
   const count = getActiveNotices(notices, nowUtcMs).length;
+  // Long notices scroll slowly; the reader stops it by pointing or touching.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useAutoScroll(scrollRef, !loading && count > 0);
 
   if (loading || (!error && !incomplete && count === 0)) return null;
 
   const body = (
-    <div className="station-notices__scroll" tabIndex={0}>
+    <div className="station-notices__scroll" tabIndex={0} ref={scrollRef}>
       {error ? (
         <p className="station-notices__error">
           Notice data unavailable: {error}{' '}

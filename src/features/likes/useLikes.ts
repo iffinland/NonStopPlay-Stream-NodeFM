@@ -24,6 +24,7 @@ import {
   refreshLikeRecords,
   setTrackLike,
   subscribeToLikeStore,
+  getTrackIdsLikedByUser,
 } from './services/likeStore';
 
 export type UseLikesResult = {
@@ -38,6 +39,8 @@ export type UseLikesResult = {
   getLikeCount: (trackId: string) => number;
   toggleLike: (trackId: string) => Promise<void>;
   refresh: () => Promise<void>;
+  /** Tracks the signed-in user likes, the most recently liked first. */
+  likedTrackIds: string[];
 };
 
 /** With `enabled: false` the records are not requested yet. */
@@ -98,6 +101,11 @@ export function useLikes(
     [userAddress, revision],
   );
 
+  const likedTrackIds = useMemo(() => {
+    void revision;
+    return getTrackIdsLikedByUser(userAddress, getLikeRecords());
+  }, [userAddress, revision]);
+
   const getLikeCount = useCallback(
     (trackId: string) => aggregates[trackId]?.count ?? 0,
     [aggregates],
@@ -132,6 +140,7 @@ export function useLikes(
     getLikeCount,
     toggleLike,
     refresh,
+    likedTrackIds,
   };
 }
 

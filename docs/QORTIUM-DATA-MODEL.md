@@ -71,6 +71,12 @@ type Station = {
   // Accounts whose submissions and Likes the station ignores. At most 1000.
   blockedSenders?: { address: string; name?: string; blockedAt: string }[];
 
+  // Light effects on the radio page. Display only.
+  effects?: {
+    christmasLights: 'off' | 'on' | 'season'; // season: 1 December – 6 January
+    defaultEffect?: 'spotlights' | 'lasers' | 'neon';
+  };
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
@@ -87,7 +93,8 @@ Rules:
 - invalid `jingles` are ignored; they never make the station invalid;
 - an invalid `blockedSenders` list is ignored the same way. Pending submissions
   from a listed address are hidden and its Likes are not counted; accepted
-  library tracks are not changed.
+  library tracks are not changed;
+- invalid `effects` are ignored the same way. Effects never change what plays.
 
 ## 3. Track
 
@@ -216,6 +223,9 @@ type ScheduleEvent = {
   recurrenceId?: string;
   recurrenceInstanceKey?: string;
 
+  // Light effect while the event is on air. Missing: the station default.
+  effect?: 'spotlights' | 'lasers' | 'neon' | 'none';
+
   createdAt: string;
   updatedAt: string;
 };
@@ -223,6 +233,8 @@ type ScheduleEvent = {
 
 Rules:
 
+- `effect` is display only. A value this version does not know is ignored and
+  the station default is used;
 - `startUtc < endUtc`;
 - normal admin workflow prevents overlapping events;
 - schedule execution is deterministic.
@@ -498,6 +510,9 @@ type ScheduleRecurrence = {
 
   activeFromLocalDate: string;
   activeUntilLocalDate?: string;
+
+  // Copied into every compiled ScheduleEvent.
+  effect?: 'spotlights' | 'lasers' | 'neon' | 'none';
 
   createdAt: string;
   updatedAt: string;
