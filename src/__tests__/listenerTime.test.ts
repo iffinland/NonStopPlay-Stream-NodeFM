@@ -44,14 +44,14 @@ describe('countdown to the next program', () => {
   const NOW = Date.parse('2026-12-15T10:00:00.000Z');
 
   it('shows hours and minutes left, rounded up to the minute', () => {
-    expect(formatTimeUntil(NOW + 84 * 60_000, NOW)).toBe('1:24');
-    expect(formatTimeUntil(NOW + 5 * 60_000 + 1_000, NOW)).toBe('0:06');
-    expect(formatTimeUntil(NOW + 26 * 3_600_000, NOW)).toBe('26:00');
+    expect(formatTimeUntil(NOW + 84 * 60_000, NOW)).toBe('1 H 24 min');
+    expect(formatTimeUntil(NOW + 5 * 60_000 + 1_000, NOW)).toBe('6 min');
+    expect(formatTimeUntil(NOW + 26 * 3_600_000, NOW)).toBe('26 H 0 min');
   });
 
   it('never counts below zero', () => {
-    expect(formatTimeUntil(NOW, NOW)).toBe('0:00');
-    expect(formatTimeUntil(NOW - 60_000, NOW)).toBe('0:00');
+    expect(formatTimeUntil(NOW, NOW)).toBe('0 min');
+    expect(formatTimeUntil(NOW - 60_000, NOW)).toBe('0 min');
   });
 
   it('lists programs not yet ended, earliest first, and picks the first not started', () => {

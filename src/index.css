@@ -261,20 +261,6 @@ select {
   text-decoration: none;
 }
 
-/* The station name, next to the app name; the radio page has no title of its own. */
-.layout__brand-station {
-  margin-left: 0.75rem;
-  padding-left: 0.75rem;
-  border-left: 1px solid var(--nf-border-strong);
-  max-width: 16rem;
-  overflow: hidden;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--nf-text-soft);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -2874,6 +2860,72 @@ select {
   padding: 1.25rem;
 }
 
+.playlist-editor__cover {
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  border-radius: var(--nf-radius-sm);
+  object-fit: cover;
+}
+
+.playlist-editor__meta-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Playlist cover chooser (admin Edit Info, listener playlist editor) */
+.playlist-cover-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.playlist-cover-field__preview {
+  flex-shrink: 0;
+}
+
+.playlist-cover-field__image,
+.playlist-cover-field__placeholder {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--nf-radius-sm);
+  object-fit: cover;
+}
+
+.playlist-cover-field__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--nf-ink-rgb), 0.06);
+}
+
+.playlist-cover-field__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.playlist-cover-field__label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.playlist-cover-field__hint,
+.playlist-cover-field__status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.6);
+}
+
+.playlist-cover-field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .playlist-editor__stats {
   display: flex;
   align-items: center;
@@ -4501,7 +4553,24 @@ select {
 }
 
 .my-playlist-card__info {
+  flex: 1;
   min-width: 0;
+}
+
+.my-playlist-card__cover {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: var(--nf-radius-sm);
+  object-fit: cover;
+  align-self: flex-start;
+}
+
+.my-playlist-card__cover--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--nf-ink-rgb), 0.06);
 }
 
 .my-playlist-card__info h3,

@@ -57,16 +57,23 @@ outside this release's scope. Update/reopen all working APP tabs.
   first, can show only tracks added since the last version or in the last
   day/week/month, and adds all shown tracks at once;
 - the Published Versions list of a playlist is readable again;
-- the station name is in the header next to NodeFM; the radio page has no
-  separate title any more;
-- audio uploads and submissions accept up to 500 MiB per batch (was 100 MiB);
+- the header shows only NodeFM; the radio page has no separate title any more;
+- Bulk Import and Bulk Submit accept files up to 500 MiB each and up to 2 GiB
+  per batch (was 100 MiB per batch);
+- after a successful publish, Bulk Import and Bulk Submit drop the published
+  rows, so the window is empty when opened again;
+- the next program in Upcoming Schedule says **Time remaining to start show:
+  1 H 24 min**;
 - **Delete Playlist** in the admin playlist editor removes a station playlist
   and its versions in one Hub approval, unless it is on air, scheduled or the
   jingle playlist;
 - listeners can edit and delete their own playlists from the playlist page and
   from My Playlists; a deleted playlist stays on QDN as private and hidden;
 - a playlist whose tracks were removed from the station opens without them
-  instead of showing an error; listener playlists are labelled as such.
+  instead of showing an error; listener playlists are labelled as such;
+- playlists show a cover: their own cover if one was added, otherwise a cover
+  of one of their tracks, otherwise the default picture; station and listener
+  playlists can get their own cover under **Edit Info**.
 
 ## New in RC.11
 

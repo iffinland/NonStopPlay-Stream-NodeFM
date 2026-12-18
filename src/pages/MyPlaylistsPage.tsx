@@ -16,7 +16,10 @@ import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useListenerPlaylists } from '../features/listener-playlists';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
 import { formatDurationMs } from '../utils/duration';
-import type { Playlist } from '../types/domain';
+import type { Playlist, PlaylistVersionTrack } from '../types/domain';
+import { useStation } from '../features/station';
+import { PlaylistCoverImage } from '../features/playlists/components/PlaylistCoverImage';
+import { loadListenerVersionTrack } from '../features/listener-playlists/services/listenerPlaylistDetailService';
 import { DeletePlaylistButton } from '../features/playlists/components/DeletePlaylistButton';
 import { deleteListenerPlaylist } from '../features/listener-playlists/services/listenerPlaylistStore';
 
@@ -30,11 +33,15 @@ type ListenerPlaylistCardItem = {
   updatedAt: string;
   state: 'Draft' | 'Published';
   latestVersionId?: string;
+  /** The published playlist and its latest version's tracks, for the cover. */
+  published?: Playlist;
+  versionTracks?: PlaylistVersionTrack[];
 };
 
 export default function MyPlaylistsPage() {
   const navigate = useNavigate();
   const { auth, ownerName } = useAuth();
+  const { publisherName: stationPublisherName } = useStation();
   useAccountRequest();
   const {
     playlists,
@@ -66,6 +73,8 @@ export default function MyPlaylistsPage() {
         updatedAt: playlist.updatedAt,
         state: 'Published',
         latestVersionId: latest?.versionId,
+        published: playlist,
+        versionTracks: latest?.tracks,
       });
     }
 
@@ -185,6 +194,29 @@ export default function MyPlaylistsPage() {
           <ul className="my-playlists__list">
             {pageItems.map((item) => (
               <li key={item.key} className="my-playlist-card">
+                <PlaylistCoverImage
+                  playlist={item.published ?? {}}
+                  lookup={
+                    item.versionTracks && item.latestVersionId && ownerName && stationPublisherName
+                      ? {
+                          cacheKey: `${ownerName}\u0000${item.latestVersionId}`,
+                          versionTracks: item.versionTracks,
+                          loadTrack: (versionTrack) =>
+                            loadListenerVersionTrack(versionTrack, ownerName, stationPublisherName),
+                        }
+                      : undefined
+                  }
+                  className="my-playlist-card__cover"
+                  alt={`${item.title} cover`}
+                  placeholder={
+                    <div
+                      className="my-playlist-card__cover my-playlist-card__cover--placeholder"
+                      aria-hidden="true"
+                    >
+                      <span className="signal-cover__core" />
+                    </div>
+                  }
+                />
                 <div className="my-playlist-card__info">
                   <h3>{item.title}</h3>
                   {item.description && <p>{item.description}</p>}

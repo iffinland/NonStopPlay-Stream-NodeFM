@@ -15,6 +15,7 @@ import { DeletePlaylistButton } from '../features/playlists/components/DeletePla
 import { deleteListenerPlaylist } from '../features/listener-playlists/services/listenerPlaylistStore';
 import { PageShell } from '../components/PageShell';
 import { TrackCover } from '../features/library/components/TrackCover';
+import { getOwnPlaylistCover } from '../features/playlists/services/playlistCoverService';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useStation } from '../features/station';
@@ -215,12 +216,16 @@ export default function PlaylistDetailPage() {
     !!ownerName &&
     ownerName === listenerPublisher;
   const manageableStationPlaylist = requestedKind === 'station' && canManage;
-  // The playing track's own cover, otherwise the first one in the playlist.
+  // The playing track's cover, otherwise the playlist's own cover, otherwise
+  // the first track cover in the playlist.
   const playingTrack =
     mode === 'PLAYLIST'
       ? tracks.find((item) => item.track.trackId === currentTrack?.trackId)?.track
       : undefined;
-  const cover = (playingTrack ?? tracks.find((item) => item.track.cover)?.track)?.cover;
+  const cover =
+    playingTrack?.cover ??
+    getOwnPlaylistCover(playlist) ??
+    tracks.find((item) => item.track.cover)?.track.cover;
 
   return (
     <PageShell title={playlist.title}>

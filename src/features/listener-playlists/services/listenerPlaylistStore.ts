@@ -40,6 +40,10 @@ import {
   type ListenerPlaylistDraft,
 } from './listenerPlaylistService';
 import { utf8ToBase64 } from '../../../utils/base64';
+import {
+  publishPlaylistCover,
+  type PlaylistCoverUpload,
+} from '../../playlists/services/playlistCoverService';
 
 type StoreListener = () => void;
 
@@ -566,6 +570,26 @@ export async function deleteListenerPlaylist(playlist: Playlist, ownerName: stri
   playlists = playlists.filter((candidate) => candidate.playlistId !== playlist.playlistId);
   versionsByPlaylist.delete(playlist.playlistId);
   notify();
+}
+
+/** Set (`upload`) or remove (`null`) the own cover of a published listener playlist. */
+export async function setListenerPlaylistCover(
+  playlistId: string,
+  upload: PlaylistCoverUpload | null,
+  ownerName: string,
+): Promise<Playlist> {
+  const name = ownerName.trim();
+  const current = getListenerPlaylistById(playlistId);
+  if (!current) throw new Error('Publish the playlist before you add a cover.');
+
+  const updated = await publishPlaylistCover(current, upload, name, (playlist) =>
+    playlistPublishResource(playlist, name),
+  );
+  playlists = playlists.map((candidate) =>
+    candidate.playlistId === playlistId ? updated : candidate,
+  );
+  notify();
+  return updated;
 }
 
 export function resetListenerPlaylistStore(): void {

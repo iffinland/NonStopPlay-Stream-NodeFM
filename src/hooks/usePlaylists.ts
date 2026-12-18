@@ -20,6 +20,7 @@ import {
   getStoreDiagnostics,
   addPlaylist,
   updatePlaylist,
+  setStationPlaylistCover,
   duplicatePlaylistAction,
   publishPlaylistVersion,
   deletePlaylistVersion,
@@ -34,6 +35,7 @@ import type {
   PlaylistVersionInput,
 } from '../features/playlists/services/playlistService';
 import type { PlaylistStoreDiagnostic } from '../features/playlists/services/playlistStore';
+import type { PlaylistCoverUpload } from '../features/playlists/services/playlistCoverService';
 import { useStationIdentity } from '../features/station';
 
 export type UsePlaylistsResult = {
@@ -49,6 +51,8 @@ export type UsePlaylistsResult = {
   getLatestVersion: (id: string) => PlaylistVersion | undefined;
   createPlaylist: (input: CreatePlaylistInput) => Promise<Playlist>;
   editPlaylist: (id: string, input: EditPlaylistInput) => Promise<Playlist>;
+  /** Set (`upload`) or remove (`null`) the playlist's own cover. */
+  setPlaylistCover: (id: string, upload: PlaylistCoverUpload | null) => Promise<Playlist>;
   duplicatePlaylist: (id: string, newTitle?: string) => Promise<Playlist>;
   publishVersion: (
     input: PlaylistVersionInput,
@@ -161,6 +165,10 @@ export function usePlaylists(): UsePlaylistsResult {
     editPlaylist: async (id: string, input: EditPlaylistInput) => {
       throwIfNoName();
       return updatePlaylist(id, input, publisherName!);
+    },
+    setPlaylistCover: async (id: string, upload: PlaylistCoverUpload | null) => {
+      throwIfNoName();
+      return setStationPlaylistCover(id, upload, publisherName!);
     },
     duplicatePlaylist: async (id: string, newTitle?: string) => {
       throwIfNoName();

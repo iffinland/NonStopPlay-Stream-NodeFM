@@ -424,7 +424,7 @@ export default function RadioPage() {
                         title={`${display.date} · ${display.timeRange}`}
                       >
                         <span className="radio-page__countdown">
-                          Starts in{' '}
+                          Time remaining to start show:{' '}
                           <strong>
                             {formatTimeUntil(Date.parse(event.startUtc), timeline.nowUtcMs)}
                           </strong>

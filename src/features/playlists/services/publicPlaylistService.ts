@@ -14,7 +14,7 @@ import {
   mapWithConcurrency,
   readAhead,
 } from '../../../utils/mapConcurrent';
-import type { Playlist, PlaylistVersion, Track } from '../../../types/domain';
+import type { Playlist, PlaylistVersion, PlaylistVersionTrack, Track } from '../../../types/domain';
 import {
   deserializePlaylistFromQdn,
   deserializePlaylistVersionFromQdn,
@@ -31,7 +31,10 @@ import {
   getListenerPlaylistVersionQdnIdentifier,
   LISTENER_PLAYLIST_IDENTIFIER_PREFIX,
 } from '../../listener-playlists/services/listenerPlaylistService';
-import { loadListenerPlaylistDetail } from '../../listener-playlists/services/listenerPlaylistDetailService';
+import {
+  loadListenerPlaylistDetail,
+  loadListenerVersionTrack,
+} from '../../listener-playlists/services/listenerPlaylistDetailService';
 
 const PLAYLIST_SERVICE = 'PLAYLIST';
 const VERSION_SERVICE = 'JSON';
@@ -63,6 +66,8 @@ export type PublicPlaylist = Playlist & {
   totalDurationMs: number;
   versionStatus: PublicPlaylistVersionStatus;
   versionError?: string;
+  /** The latest version's tracks, when it loaded; used to find a cover. */
+  versionTracks?: PlaylistVersionTrack[];
 };
 
 export type PublicPlaylistTrack = {
@@ -117,6 +122,28 @@ export type PublicPlaylistDetailResult =
       failedTrackIds: string[];
       publisherName: string;
     };
+
+/**
+ * Read one track of a public playlist's version: from the station for a
+ * station playlist, through the listener rules for a listener playlist.
+ */
+export async function loadPublicPlaylistTrack(
+  playlist: Pick<PublicPlaylist, 'kind' | 'publisherName'>,
+  versionTrack: PlaylistVersionTrack,
+  stationPublisherName: string,
+): Promise<Track | null> {
+  if (playlist.kind === 'listener') {
+    return loadListenerVersionTrack(versionTrack, playlist.publisherName, stationPublisherName);
+  }
+  const track = deserializeTrackFromQdn(
+    await fetchQdnResourceData({
+      service: TRACK_SERVICE,
+      name: playlist.publisherName,
+      identifier: getTrackQdnIdentifier(versionTrack.trackId),
+    }),
+  );
+  return track?.trackId === versionTrack.trackId ? track : null;
+}
 
 function isPublicPlaylist(value: Playlist): boolean {
   return value.visibility === 'public' && !value.deletedAt;
@@ -183,6 +210,7 @@ async function buildPublicPlaylist(
       trackCount: version.tracks.length,
       totalDurationMs: version.totalDurationMs,
       versionStatus: 'ready',
+      versionTracks: version.tracks,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Playlist version unavailable.';

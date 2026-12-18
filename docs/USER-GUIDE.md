@@ -76,6 +76,10 @@ you edit metadata before **Publish selected** or **Submit selected**. Hub approv
 the complete action in one batch, including media and metadata. The displayed station owner and the
 account paying/publishing are separate when collaborators work on the station.
 
+One audio file may be up to 500 MiB, and one batch up to 2 GiB. Rows that were
+published are removed from the batch; rows that were not selected or did not
+publish stay for the next try.
+
 ## Recurring programs
 
 In **Schedule Program**, choose **Repeat → Daily / Weekly**, enter Start date
@@ -104,6 +108,16 @@ See [collaborator details](QORTAL-COLLABORATORS.md).
 
 If a Request Show has no published lineup, the default rotation plays instead and
 the Admin dashboard shows a warning.
+
+## Playlist cover
+
+A playlist shows its own cover if it has one, otherwise the cover of one of its
+tracks, otherwise the station picture. To add an own cover open **Edit Info**
+(Admin → Playlists → playlist, or your playlist under **My Playlists → Edit**),
+then **Choose cover** and **Save cover**. Hub approves the image and the
+playlist record together. **Remove own cover** returns to the track cover. A
+listener playlist needs to be published once before it can get a cover. Images
+up to 2 MB are accepted.
 
 ## Delete a playlist
 
@@ -164,8 +178,9 @@ current program from published metadata and plays QDN audio.
 **Why does the phone stop after Hub is suspended?** This port supports
 foreground playback; screen-lock/background execution is outside its scope.
 
-**Where does the picture of the DJ come from?** A track or playlist without its own
-cover shows this station picture. Add a cover in the library to replace it.
+**Where does the picture of the DJ come from?** A track without its own cover,
+or a playlist with no cover of its own or of its tracks, shows this station
+picture. Add a cover in the library or to the playlist to replace it.
 
 **Why is a larger station playlist published as DOCUMENT?** Station metadata is
 stored in bounded documents so longer records do not exceed the 25 KiB physical

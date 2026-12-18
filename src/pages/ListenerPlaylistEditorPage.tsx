@@ -25,6 +25,9 @@ import { ConnectAccount } from '../components/ConnectAccount';
 import { useAccountRequest, useAuth } from '../app/providers/authContext';
 import { useStableAccountIdentity } from '../hooks/useStableAccountIdentity';
 import { useStation } from '../features/station';
+import { PlaylistCoverField } from '../features/playlists/components/PlaylistCoverField';
+import { pickTrackCover } from '../features/playlists/services/playlistCoverService';
+import { setListenerPlaylistCover } from '../features/listener-playlists/services/listenerPlaylistStore';
 import { useLibrary } from '../hooks/useLibrary';
 import { getTrackAddedAtMs } from '../features/library/services/libraryService';
 import {
@@ -57,6 +60,10 @@ export default function ListenerPlaylistEditorPage() {
   const { publisherName: stationPublisherName, station } = useStation();
   const { tracks: libraryTracks, loading: libraryLoading } = useLibrary();
   const trackFiltering = useTrackFiltering(libraryTracks, { addedAt: getTrackAddedAtMs });
+  const libraryById = useMemo(
+    () => new Map(libraryTracks.map((track) => [track.trackId, track])),
+    [libraryTracks],
+  );
   const trackFilteringPagination = usePagination(trackFiltering.visibleTracks.length);
   const {
     getDraft,
@@ -510,6 +517,23 @@ export default function ListenerPlaylistEditorPage() {
                   rows={2}
                 />
               </label>
+              <PlaylistCoverField
+                playlist={getPlaylist(draft.playlistId) ?? { title: draft.title }}
+                trackCover={pickTrackCover(
+                  draft.entries.flatMap((entry) =>
+                    entry.kind === 'canonical-track' ? [{ trackId: entry.trackId }] : [],
+                  ),
+                  libraryById,
+                )}
+                disabledReason={
+                  getPlaylist(draft.playlistId) && ownerName
+                    ? undefined
+                    : 'Publish the playlist once, then you can add its own cover.'
+                }
+                onSave={(upload) =>
+                  setListenerPlaylistCover(draft.playlistId, upload, ownerName ?? '')
+                }
+              />
               <label className="form-field">
                 Visibility
                 <select

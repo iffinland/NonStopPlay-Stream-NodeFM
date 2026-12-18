@@ -138,6 +138,8 @@ type Playlist = {
 
   title: string;
   description?: string;
+  // Optional own cover: an IMAGE `nodefm-cover-<id>` under the publisher's
+  // name, published in the same batch as this record.
   cover?: QdnResourceRef;
 
   visibility: 'public' | 'private';
@@ -152,6 +154,10 @@ type Playlist = {
   updatedAt: string;
 };
 ```
+
+A playlist without an own cover shows the cover of the first track of its
+latest version that has one (cards read at most six tracks), otherwise the
+default picture. Nothing about this fallback is stored.
 
 A station playlist is deleted by removing its record and all its version
 records from the station team data in one update; this is refused while a

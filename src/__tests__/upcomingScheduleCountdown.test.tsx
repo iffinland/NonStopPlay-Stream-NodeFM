@@ -74,12 +74,12 @@ describe('Upcoming Schedule countdown', () => {
 
     const next = screen.getByText('Morning Mix').closest('li');
     expect(next?.className).toContain('radio-page__upcoming-next');
-    expect(next?.textContent).toContain('Starts in 1:24 · 343 min');
+    expect(next?.textContent).toContain('Time remaining to start show: 1 H 24 min · 343 min');
     expect(next?.textContent).not.toContain('2026-12-15');
 
     const later = screen.getByText('Evening Set').closest('li');
     expect(later?.textContent).toContain('2026-12-15');
-    expect(later?.textContent).not.toContain('Starts in');
+    expect(later?.textContent).not.toContain('Time remaining');
   });
 
   it('counts down to the program after one that is already on air', () => {
@@ -92,7 +92,9 @@ describe('Upcoming Schedule countdown', () => {
     const onAir = screen.getByText('On Air Now').closest('li');
     expect(onAir?.textContent).toBe('On Air NowON AIR');
     expect(onAir?.className).toContain('radio-page__upcoming-on-air');
-    expect(screen.getByText('Up Next').closest('li')?.textContent).toContain('Starts in 0:50');
+    expect(screen.getByText('Up Next').closest('li')?.textContent).toContain(
+      'Time remaining to start show: 50 min',
+    );
   });
 
   it('says there is nothing scheduled when every program has ended', () => {

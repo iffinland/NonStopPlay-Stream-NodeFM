@@ -13,7 +13,7 @@ import {
   computeCoverContentRevision,
   computeMetadataContentRevision,
 } from './contentRevision';
-import { BULK_IMPORT_MAX_TOTAL_MIB, getBulkImportLimits, type BulkImportLimits } from './limits';
+import { BULK_IMPORT_MAX_TOTAL_LABEL, getBulkImportLimits, type BulkImportLimits } from './limits';
 import {
   isFailedPublicationStep,
   isPublishedPublicationStep,
@@ -174,6 +174,19 @@ export type BulkImportBatchSummary = {
   isPublicationReady: boolean;
 };
 
+/**
+ * The batch without its fully published rows. A published row has
+ * nothing left to do, and after a reload its local file is gone, so
+ * the workspace drops it instead of asking to re-select the file.
+ * Returns the same batch object when nothing was removed.
+ */
+export function pruneCompletedBulkImportRows(batch: BulkImportBatch): BulkImportBatch {
+  const rows = batch.rows.filter((row) => getBulkImportPublicationStatus(row) !== 'complete');
+  return rows.length === batch.rows.length
+    ? batch
+    : { ...batch, rows, updatedAt: new Date().toISOString() };
+}
+
 export function getBulkImportBatchSummary(batch: BulkImportBatch): BulkImportBatchSummary {
   const limits = getBulkImportLimits(batch.rows);
   let validRows = 0;
@@ -215,7 +228,9 @@ export function getBulkImportBatchSummary(batch: BulkImportBatch): BulkImportBat
   }
 
   if (limits.exceedsSizeLimit) {
-    publicationBlockers.push(`Selected audio exceeds the ${BULK_IMPORT_MAX_TOTAL_MIB} MiB limit.`);
+    publicationBlockers.push(
+      `Selected audio exceeds the ${BULK_IMPORT_MAX_TOTAL_LABEL} batch limit.`,
+    );
   }
 
   if (missingRequiredSelected > 0) {

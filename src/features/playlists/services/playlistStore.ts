@@ -5,6 +5,7 @@
  * Manages mutable Playlists and immutable PlaylistVersions.
  * ============================================================ */
 
+import { publishPlaylistCover, type PlaylistCoverUpload } from './playlistCoverService';
 import type { Playlist, PlaylistVersion } from '../../../types/domain';
 import {
   publishResource,
@@ -460,6 +461,23 @@ export async function updatePlaylist(
   }
 
   playlists = [...playlists.slice(0, index), updated, ...playlists.slice(index + 1)];
+  notify();
+  return updated;
+}
+
+/** Set (`upload`) or remove (`null`) a station playlist's own cover. */
+export async function setStationPlaylistCover(
+  playlistId: string,
+  upload: PlaylistCoverUpload | null,
+  ownerName: string,
+): Promise<Playlist> {
+  const current = playlists.find((p) => p.playlistId === playlistId);
+  if (!current) throw new Error(`Playlist not found: ${playlistId}`);
+
+  const updated = await publishPlaylistCover(current, upload, ownerName, (playlist) =>
+    playlistPublishResource(playlist, ownerName),
+  );
+  playlists = playlists.map((p) => (p.playlistId === playlistId ? updated : p));
   notify();
   return updated;
 }

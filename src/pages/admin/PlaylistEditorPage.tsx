@@ -42,6 +42,9 @@ import { findPlaylistVersionReferences } from '../../features/playlists/services
 import { DeletePlaylistButton } from '../../features/playlists/components/DeletePlaylistButton';
 import { AddTracksPanel } from '../../features/playlists/components/AddTracksPanel';
 import { PlaylistVersionList } from '../../features/playlists/components/PlaylistVersionList';
+import { PlaylistCoverField } from '../../features/playlists/components/PlaylistCoverField';
+import { PlaylistCoverImage } from '../../features/playlists/components/PlaylistCoverImage';
+import { pickTrackCover } from '../../features/playlists/services/playlistCoverService';
 import { TrackPrimaryLine } from '../../features/tracks';
 import type { Track, PlaylistVersionTrack } from '../../types/domain';
 import type { EditPlaylistInput } from '../../features/playlists/services/playlistService';
@@ -66,6 +69,7 @@ export default function PlaylistEditorPage() {
     getVersions,
     getLatestVersion,
     editPlaylist,
+    setPlaylistCover,
     duplicatePlaylist,
     publishVersion,
     deleteVersion,
@@ -83,6 +87,10 @@ export default function PlaylistEditorPage() {
     [getVersions, playlistId, playlistStoreRevision], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const latestVersion = playlistId ? getLatestVersion(playlistId) : undefined;
+  const libraryById = useMemo(
+    () => new Map(libraryTracks.map((track) => [track.trackId, track])),
+    [libraryTracks],
+  );
 
   const [draftTracks, setDraftTracks] = useState<PlaylistDraftTrack[]>([]);
   const [draftInitialized, setDraftInitialized] = useState(false);
@@ -101,6 +109,15 @@ export default function PlaylistEditorPage() {
   const [versionActionResult, setVersionActionResult] = useState<string | null>(null);
   const [showAddTracks, setShowAddTracks] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  // The cover a playlist without its own shows: one from the tracks on screen.
+  const trackCover = useMemo(
+    () =>
+      pickTrackCover(
+        draftTracks.length > 0 ? draftTracks : (latestVersion?.tracks ?? []),
+        libraryById,
+      ),
+    [draftTracks, latestVersion, libraryById],
+  );
 
   const beginTransaction = useCallback((title: string, label: string) => {
     setTransactionTitle(title);
@@ -583,6 +600,11 @@ export default function PlaylistEditorPage() {
                   rows={2}
                 />
               </label>
+              <PlaylistCoverField
+                playlist={playlist}
+                trackCover={trackCover}
+                onSave={(upload) => setPlaylistCover(playlist.playlistId, upload)}
+              />
               <label className="form-field">
                 Visibility
                 <select
@@ -619,7 +641,21 @@ export default function PlaylistEditorPage() {
             </div>
           ) : (
             <div className="playlist-editor__meta-display">
-              <div>
+              <PlaylistCoverImage
+                playlist={playlist}
+                trackCover={trackCover}
+                className="playlist-editor__cover"
+                alt={`${playlist.title} cover`}
+                placeholder={
+                  <div
+                    className="playlist-editor__cover playlist-list-item__cover-placeholder"
+                    aria-hidden="true"
+                  >
+                    <span className="signal-cover__core" />
+                  </div>
+                }
+              />
+              <div className="playlist-editor__meta-text">
                 <h2>{playlist.title}</h2>
                 {playlist.description && <p>{playlist.description}</p>}
                 <span

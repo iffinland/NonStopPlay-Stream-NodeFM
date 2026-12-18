@@ -24,7 +24,11 @@ import {
   setBulkImportRowSelected,
   setBulkImportRowSource,
 } from '../batchStore';
-import { getBulkImportBatchSummary, getBulkImportPublicationStatus } from '../selectors';
+import {
+  getBulkImportBatchSummary,
+  getBulkImportPublicationStatus,
+  pruneCompletedBulkImportRows,
+} from '../selectors';
 import { publishBulkSelection } from '../publishBulkSelection';
 import { upsertTrackLocally } from '../../library/services/libraryService';
 import {
@@ -47,7 +51,7 @@ import {
   setTransientEntry,
   transientSourceKey,
 } from '../transientRegistry';
-import { BULK_IMPORT_MAX_TOTAL_BYTES, BULK_IMPORT_MAX_TOTAL_MIB } from '../limits';
+import { BULK_IMPORT_MAX_FILE_BYTES, BULK_IMPORT_MAX_FILE_MIB } from '../limits';
 import { extractEmbeddedAudioMetadata } from '../services/audioMetadata';
 import { resolveLocalAudioDurationMs, shouldAttemptLocalAudioDecode } from '../services/localAudio';
 import { loadBulkImportBatch, saveBulkImportBatch } from '../services/bulkImportStorage';
@@ -98,9 +102,11 @@ function BulkImportWorkspaceInner({
   actorAddress = null,
   stationOwnerAddress = null,
 }: BulkImportWorkspaceProps) {
-  const [batch, setBatch] = useState<BulkImportBatch>(
-    () => loadBulkImportBatch(role, scope) ?? createBulkImportBatch(role, scope),
-  );
+  const [batch, setBatch] = useState<BulkImportBatch>(() => {
+    const stored = loadBulkImportBatch(role, scope);
+    // A reopened workspace starts without rows that were already published.
+    return stored ? pruneCompletedBulkImportRows(stored) : createBulkImportBatch(role, scope);
+  });
   const batchRef = useRef(batch);
   batchRef.current = batch;
 
@@ -302,8 +308,8 @@ function BulkImportWorkspaceInner({
         let embedded: EmbeddedAudioMetadata | null = null;
         let error: string | null = null;
 
-        if (entry.file.size > BULK_IMPORT_MAX_TOTAL_BYTES) {
-          error = `File exceeds the ${BULK_IMPORT_MAX_TOTAL_MIB} MiB limit.`;
+        if (entry.file.size > BULK_IMPORT_MAX_FILE_BYTES) {
+          error = `File exceeds the ${BULK_IMPORT_MAX_FILE_MIB} MiB limit for one file.`;
         } else {
           try {
             embedded = await extractEmbeddedAudioMetadata(entry.file);
@@ -635,13 +641,28 @@ function BulkImportWorkspaceInner({
         onTrack: upsertTrackLocally,
         onProgress: setPublicationMessage,
       });
-      // Confirmed tracks never need their stored metadata document again.
+      // Confirmed tracks never need their stored metadata document or their
+      // local files again: drop those rows so the workspace is empty (or holds
+      // only the unselected rows) when it is opened next time.
+      const published = batchRef.current.rows.filter(
+        (row) => getBulkImportPublicationStatus(row) === 'complete',
+      );
+      for (const row of published) {
+        const key = transientSourceKey(batchRef.current.id, row.id, row.sourceGeneration);
+        const entry = getTransientEntry(transientRegistryRef.current, key);
+        if (entry?.coverPreviewUrl) revokeCoverPreviewUrl(entry.coverPreviewUrl);
+        deleteTransientEntry(transientRegistryRef.current, key);
+        delete metadataArtifactsRef.current[row.id];
+      }
       removeMetadataArtifacts(
         batchRef.current.id,
-        batchRef.current.rows
-          .filter((row) => getBulkImportPublicationStatus(row) === 'complete')
-          .map((row) => row.id),
+        published.map((row) => row.id),
       );
+      if (workspaceEpochRef.current === epoch) {
+        const next = pruneCompletedBulkImportRows(batchRef.current);
+        saveBulkImportBatch(next);
+        commitBatch(next);
+      }
       setPublication((current) =>
         current
           ? {

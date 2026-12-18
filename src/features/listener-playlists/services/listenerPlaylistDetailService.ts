@@ -51,7 +51,8 @@ export type ListenerPlaylistDetailResult =
       failedTrackIds: string[];
     };
 
-async function loadListenerVersionTrack(
+/** Read one track of a listener playlist version (a station track or the listener's own). */
+export async function loadListenerVersionTrack(
   versionTrack: PlaylistVersionTrack,
   listenerName: string,
   stationPublisherName: string,
