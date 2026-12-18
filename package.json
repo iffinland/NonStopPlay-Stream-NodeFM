@@ -1,7 +1,7 @@
 {
   "name": "nodefm-station",
   "private": true,
-  "version": "0.1.0-qortal-rc.11",
+  "version": "0.1.0-qortal-rc.12",
   "description": "NodeFM Station \u2014 A Qortal scheduled auto-DJ radio dApp",
   "author": "iffinland",
   "license": "GPL-3.0-only",

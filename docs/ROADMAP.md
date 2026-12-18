@@ -1,5 +1,17 @@
 # Development Roadmap
 
+## RC.12 released — 2026-12-18
+
+RC.10, RC.11 and RC.12 followed the accepted port, each tested by the owner in
+Qortal Hub; see their release notes in this folder. After RC.12 the project is
+paused. Only critical bug fixes reopen it.
+
+Deferred ideas, not planned:
+
+- light effects that react to the music;
+- a live listener count (needs a service outside Qortal; the Admin dashboard
+  counts active accounts instead).
+
 ## Qortal port accepted — 2026-11-22
 
 RC.9 owner native runtime and all tests passed. The complete accumulated Qortal

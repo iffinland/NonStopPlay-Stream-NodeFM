@@ -8,19 +8,19 @@ Working repository: <https://github.com/iffinland/NonStopPlay-Stream-NodeFM>.
 
 ## Runtime-accepted Qortal release
 
-**0.1.0-qortal-rc.11 — released on the owner's instruction (2026-12-14).**
+**0.1.0-qortal-rc.12 — tested by the owner in Qortal Hub and released (2026-12-18).**
 
-- [Release page](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/tag/v0.1.0-qortal-rc.11)
-- [Runtime APP ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.11/NodeFM_0.1.0-qortal-rc.11.zip)
-- [Release source ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.11/NodeFM_0.1.0-qortal-rc.11_release-source.zip)
-- [SHA256SUMS](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.11/SHA256SUMS)
+- [Release page](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/tag/v0.1.0-qortal-rc.12)
+- [Runtime APP ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.12/NodeFM_0.1.0-qortal-rc.12.zip)
+- [Release source ZIP](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.12/NodeFM_0.1.0-qortal-rc.12_release-source.zip)
+- [SHA256SUMS](https://github.com/iffinland/NonStopPlay-Stream-NodeFM/releases/download/v0.1.0-qortal-rc.12/SHA256SUMS)
 
-The owner tested this version in Qortal Hub, except the separation of songs by the
-same artist, which was added afterwards. The runtime ZIP has index.html and LICENSE
-at root. Publish it as the existing default-identifier APP, `qortal://APP/NodeFM/`.
-The source ZIP contains the release commit, documentation and a file checksum
-snapshot. See [release notes](docs/RELEASE-NOTES-RC11.md) and
-[owner acceptance](reports/QORTAL-RC11-ACCEPTANCE.md).
+The runtime ZIP is exactly the archive the owner tested, with index.html and
+LICENSE at root. Publish it as the existing default-identifier APP,
+`qortal://APP/NodeFM/`. The source ZIP contains the release commit,
+documentation and a file checksum snapshot. See
+[release notes](docs/RELEASE-NOTES-RC12.md) and
+[owner acceptance](reports/QORTAL-RC12-ACCEPTANCE.md).
 
 Implemented and accepted:
 
@@ -39,62 +39,24 @@ See [user/station guide](docs/USER-GUIDE.md),
 Keep Hub/the APP open for supported playback; Android background operation is
 outside this release's scope. Update/reopen all working APP tabs.
 
-## After RC.11 (not released yet)
+## New in RC.12
 
-- light, dark and automatic color theme, for the public and admin pages;
-- wider pages: the library, playlists and radio lists use the screen width;
-- the playlist editors show the library and the playlist side by side;
-- the next program in Upcoming Schedule counts down to its start; a program on
-  air shows only **ON AIR**;
-- Station Notices sit beside the song on wide screens and fold into a bar on
-  phones;
-- a Request Show leaves out tracks longer than its **Longest track** (10 min by
-  default);
-- the station team can block an account from sending tracks and playlists; its
-  Likes are not counted either;
-- the default station picture has a transparent background again;
-- **Add Tracks** hides the tracks already in the playlist, shows the newest
-  first, can show only tracks added since the last version or in the last
-  day/week/month, and adds all shown tracks at once;
-- the Published Versions list of a playlist is readable again;
-- the header shows only NodeFM; the radio page has no separate title any more;
-- Bulk Import and Bulk Submit accept files up to 500 MiB each and up to 2 GiB
-  per batch (was 100 MiB per batch);
-- after a successful publish, Bulk Import and Bulk Submit drop the published
-  rows, so the window is empty when opened again;
-- the next program in Upcoming Schedule says **Time remaining to start show:
-  1 H 24 min**;
-- **Delete Playlist** in the admin playlist editor removes a station playlist
-  and its versions in one Hub approval, unless it is on air, scheduled or the
-  jingle playlist;
-- listeners can edit and delete their own playlists from the playlist page and
-  from My Playlists; a deleted playlist stays on QDN as private and hidden;
-- a playlist whose tracks were removed from the station opens without them
-  instead of showing an error; listener playlists are labelled as such;
-- playlists show a cover: their own cover if one was added, otherwise a cover
-  of one of their tracks, otherwise the default picture; station and listener
-  playlists can get their own cover under **Edit Info**;
-- a **Schedule** page shows the programs by day, week or month on the
-  listener's own clock;
-- **My Likes** lists the tracks you liked; play them all or make a playlist
-  from them; **Add to my playlist** in Track Details and on playlist tracks;
-- a small arrow next to a track saves its audio file;
-- Station Notices scroll slowly by themselves and stop while you read;
+- light, dark and automatic color theme, and wider pages;
+- a **Schedule** page with day, week and month views; the next program counts
+  down to its start, a program on air shows **ON AIR**;
+- **My Likes**, **Add to my playlist**, and a small arrow that saves a track's
+  audio file;
+- Station Notices beside the song; long notices scroll slowly by themselves;
 - slow light effects on the radio page: Christmas lights, and spotlights,
-  lasers or neon for a program; listeners can turn them off;
-- the Admin dashboard counts the accounts that liked, submitted music or made a
-  playlist, and shows the most liked tracks.
+  lasers or neon per station or program; listeners can turn them off;
+- playlist covers; listeners can edit and delete their own playlists; the
+  station can delete playlists it no longer uses;
+- **Add Tracks** finds new tracks quickly and adds all shown tracks at once;
+- uploads up to 500 MiB per file and 2 GiB per batch;
+- the station can block senders; a Request Show can leave out long tracks;
+- the Admin dashboard counts active accounts and shows the most liked tracks.
 
-## New in RC.11
-
-- the next track starts without a gap, and the end of the previous one fades out;
-- songs of the same artist are kept apart in shuffled playback;
-- station jingles between the songs (Station settings);
-- **Recently Played** on the radio page;
-- program times on the listener's own clock, with the station time below;
-- tracks and playlists without a cover show the station picture.
-
-Earlier versions: [RC.10](docs/RELEASE-NOTES-RC10.md), [RC.9](docs/RELEASE-NOTES-RC9.md).
+Earlier versions: [RC.11](docs/RELEASE-NOTES-RC11.md), [RC.10](docs/RELEASE-NOTES-RC10.md), [RC.9](docs/RELEASE-NOTES-RC9.md).
 Details, checks and limits: the reports in [docs/claude](docs/claude/).
 
 ## Build and publish
