@@ -8,6 +8,7 @@
  * registered Qortal name, never the NodeFM station publisher.
  * ============================================================ */
 
+import { clearListenerPlaylistDraft } from './listenerPlaylistDraftStore';
 import type { Playlist, PlaylistVersion, PlaylistVersionTrack } from '../../../types/domain';
 import {
   fetchQdnResourceData,
@@ -39,6 +40,10 @@ import {
   type ListenerPlaylistDraft,
 } from './listenerPlaylistService';
 import { utf8ToBase64 } from '../../../utils/base64';
+import {
+  publishPlaylistCover,
+  type PlaylistCoverUpload,
+} from '../../playlists/services/playlistCoverService';
 
 type StoreListener = () => void;
 
@@ -282,6 +287,8 @@ export async function loadListenerPlaylists(
           continue;
         }
 
+        if (playlist.deletedAt) continue;
+
         nextPlaylists.push(playlist);
       } catch (loadError) {
         if (isConfirmedQdnNotFoundError(loadError)) {
@@ -520,6 +527,69 @@ export async function publishListenerPlaylist(
 
   notify();
   return { ok: true, playlist: updatedPlaylist, version };
+}
+
+/**
+ * Delete one of your own listener playlists. QDN cannot remove a record, so
+ * the playlist is published again as private with a deletion mark; NodeFM
+ * hides it everywhere. A copy the station already accepted stays with the
+ * station.
+ */
+export async function deleteListenerPlaylist(playlist: Playlist, ownerName: string): Promise<void> {
+  const name = ownerName.trim();
+  if (!name) {
+    throw new Error('A registered Qortal name is required to delete a listener playlist.');
+  }
+
+  const now = new Date().toISOString();
+  const tombstone: Playlist = {
+    ...playlist,
+    visibility: 'private',
+    deletedAt: now,
+    updatedAt: now,
+  };
+  const identifier = getListenerPlaylistQdnIdentifier(playlist.playlistId);
+
+  let published = false;
+  let failure: string | undefined;
+  try {
+    const response = await publishMultipleResources([playlistPublishResource(tombstone, name)]);
+    published =
+      response.accepted &&
+      response.published.some((entry) => entry.resource.identifier === identifier);
+    failure = response.failures[0]?.error;
+  } catch (publishError) {
+    failure = publishError instanceof Error ? publishError.message : 'Unknown error';
+  }
+
+  if (!published) {
+    throw new Error(`Failed to delete the playlist: ${failure ?? 'Hub did not confirm it.'}`);
+  }
+
+  clearListenerPlaylistDraft(name, playlist.ownerAddress, playlist.playlistId);
+  playlists = playlists.filter((candidate) => candidate.playlistId !== playlist.playlistId);
+  versionsByPlaylist.delete(playlist.playlistId);
+  notify();
+}
+
+/** Set (`upload`) or remove (`null`) the own cover of a published listener playlist. */
+export async function setListenerPlaylistCover(
+  playlistId: string,
+  upload: PlaylistCoverUpload | null,
+  ownerName: string,
+): Promise<Playlist> {
+  const name = ownerName.trim();
+  const current = getListenerPlaylistById(playlistId);
+  if (!current) throw new Error('Publish the playlist before you add a cover.');
+
+  const updated = await publishPlaylistCover(current, upload, name, (playlist) =>
+    playlistPublishResource(playlist, name),
+  );
+  playlists = playlists.map((candidate) =>
+    candidate.playlistId === playlistId ? updated : candidate,
+  );
+  notify();
+  return updated;
 }
 
 export function resetListenerPlaylistStore(): void {

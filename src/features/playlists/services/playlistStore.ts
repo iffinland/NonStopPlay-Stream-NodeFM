@@ -5,6 +5,7 @@
  * Manages mutable Playlists and immutable PlaylistVersions.
  * ============================================================ */
 
+import { publishPlaylistCover, type PlaylistCoverUpload } from './playlistCoverService';
 import type { Playlist, PlaylistVersion } from '../../../types/domain';
 import {
   publishResource,
@@ -32,9 +33,11 @@ import {
   type PlaylistVersionInput,
 } from './playlistService';
 import {
+  collectPlaylistReferences,
   collectPlaylistVersionReferences,
   PlaylistVersionReferencedError,
 } from './playlistVersionReferenceService';
+import { hasStationAccess } from '../../../qortium/stationAccess';
 import {
   getQdnResourceReadErrorCode,
   isConfirmedQdnNotFoundError,
@@ -462,6 +465,23 @@ export async function updatePlaylist(
   return updated;
 }
 
+/** Set (`upload`) or remove (`null`) a station playlist's own cover. */
+export async function setStationPlaylistCover(
+  playlistId: string,
+  upload: PlaylistCoverUpload | null,
+  ownerName: string,
+): Promise<Playlist> {
+  const current = playlists.find((p) => p.playlistId === playlistId);
+  if (!current) throw new Error(`Playlist not found: ${playlistId}`);
+
+  const updated = await publishPlaylistCover(current, upload, ownerName, (playlist) =>
+    playlistPublishResource(playlist, ownerName),
+  );
+  playlists = playlists.map((p) => (p.playlistId === playlistId ? updated : p));
+  notify();
+  return updated;
+}
+
 export async function duplicatePlaylistAction(
   playlistId: string,
   newTitle: string | undefined,
@@ -667,6 +687,86 @@ export async function deletePlaylistVersion(
 
   const nextVersions = versions.filter((candidate) => candidate.versionId !== versionId);
   playlistVersions.set(playlistId, nextVersions);
+  notify();
+}
+
+/**
+ * Remove a station playlist and all its versions from the station, in one
+ * station update. Refused while a schedule, the default rotation or the jingle
+ * setting still uses it; the check reads the current station data.
+ */
+export async function deleteStationPlaylist(
+  playlistId: string,
+  ownerName: string,
+  ownerAddress: string,
+): Promise<void> {
+  const playlist = playlists.find((candidate) => candidate.playlistId === playlistId);
+  if (!playlist) {
+    throw new Error(`Playlist not found: ${playlistId}`);
+  }
+
+  if (playlist.ownerAddress !== ownerAddress) {
+    throw new Error('Only the station team may delete station playlists.');
+  }
+
+  const versions = playlistVersions.get(playlistId) ?? [];
+  const versionIds = [
+    ...new Set([...versions.map((version) => version.versionId), playlist.latestVersionId]),
+  ].filter(Boolean);
+
+  const references = await collectPlaylistReferences(playlistId, versionIds, ownerName);
+  if (references.length > 0) {
+    const uses = [...new Set(references.map((reference) => reference.label || reference.id))];
+    throw new Error(
+      `This playlist is still used by ${uses.join(', ')}. Change or remove those first. Nothing was published.`,
+    );
+  }
+
+  const removals = [
+    ...versionIds.map((versionId) => ({
+      service: VERSION_SERVICE,
+      name: ownerName,
+      identifier: getPlaylistVersionQdnIdentifier(versionId),
+    })),
+    {
+      service: PLAYLIST_SERVICE,
+      name: ownerName,
+      identifier: getPlaylistQdnIdentifier(playlistId),
+    },
+  ];
+
+  try {
+    if (hasStationAccess()) {
+      const result = await publishMultipleResources(
+        removals.map((removal) => ({ ...removal, remove: true as const })),
+      );
+      const missing = removals.filter(
+        (removal) =>
+          !result.published.some(
+            (entry) =>
+              entry.resource.service === removal.service &&
+              entry.resource.identifier === removal.identifier,
+          ),
+      );
+      if (!result.accepted || missing.length > 0) {
+        throw new Error(result.failures[0]?.error ?? 'The station update was not confirmed.');
+      }
+    } else {
+      // Older stations without a team document: one removal per record, the
+      // playlist last, so a failure leaves it visible and retryable.
+      for (const removal of removals) {
+        const result = (await removeStationResource(removal)) as { accepted?: boolean };
+        if (result?.accepted !== true) throw new Error('QDN delete was not accepted.');
+      }
+    }
+  } catch (error) {
+    throw new Error(
+      `Failed to delete the playlist: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    );
+  }
+
+  playlists = playlists.filter((candidate) => candidate.playlistId !== playlistId);
+  playlistVersions.delete(playlistId);
   notify();
 }
 

@@ -58,6 +58,7 @@ export type { AddLocalStagingFilesResult, ApplyExtractionResult } from './batchS
 export {
   getBulkImportBatchSummary,
   getBulkImportPublicationStatus,
+  pruneCompletedBulkImportRows,
   getBulkImportRowDisplayStatus,
   getBulkImportRowValidation,
 } from './selectors';
@@ -70,6 +71,7 @@ export type {
 
 export {
   BULK_IMPORT_MAX_TOTAL_BYTES,
+  BULK_IMPORT_MAX_FILE_BYTES,
   BULK_IMPORT_MAX_TRACKS,
   MIB_BYTES,
   formatMib,

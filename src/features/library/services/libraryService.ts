@@ -45,6 +45,12 @@ let libraryIncomplete = false;
 let libraryDiagnostics: LibraryDiagnostic[] = [];
 let libraryEpoch = 0;
 let libraryActiveScope: string | null = null;
+/**
+ * When each track reached the station, from the QDN record (ms). Bulk imports
+ * give every track of a batch the same `createdAt`, so this is the better
+ * "newest" order.
+ */
+let libraryAddedAt: ReadonlyMap<string, number> = new Map();
 type LibraryListener = () => void;
 const listeners = new Set<LibraryListener>();
 
@@ -227,6 +233,17 @@ export async function loadLibrary(ownerName: string, ownerAddress: string): Prom
       identifiers.push(result.identifier);
     }
     const identifierOrder = new Map(identifiers.map((identifier, index) => [identifier, index]));
+    const createdByIdentifier = new Map<string, number>();
+    for (const result of results) {
+      if (
+        result.identifier &&
+        typeof result.created === 'number' &&
+        Number.isFinite(result.created) &&
+        !createdByIdentifier.has(result.identifier)
+      ) {
+        createdByIdentifier.set(result.identifier, result.created);
+      }
+    }
 
     await mapWithConcurrency(identifiers, 8, async (identifier) => {
       const trackId = identifier.slice(TRACK_IDENTIFIER_PREFIX.length);
@@ -278,6 +295,12 @@ export async function loadLibrary(ownerName: string, ownerAddress: string): Prom
     }
 
     libraryTracks = tracks;
+    libraryAddedAt = new Map(
+      tracks.flatMap((track) => {
+        const created = createdByIdentifier.get(getTrackQdnIdentifier(track.trackId));
+        return created === undefined ? [] : [[track.trackId, created] as const];
+      }),
+    );
     libraryDiagnostics = diagnostics;
     libraryIncomplete = incomplete;
     libraryLoaded = true;
@@ -310,6 +333,7 @@ export async function addTrackToLibrary(track: Track, ownerName: string): Promis
   }
 
   libraryTracks = [...libraryTracks, track];
+  markAddedNow(track.trackId);
   notifyListeners();
   return track;
 }
@@ -381,7 +405,28 @@ export async function removeTrackFromLibrary(trackId: string, ownerName: string)
   }
 
   libraryTracks = libraryTracks.filter((t) => t.trackId !== trackId);
+  if (libraryAddedAt.has(trackId)) {
+    const next = new Map(libraryAddedAt);
+    next.delete(trackId);
+    libraryAddedAt = next;
+  }
   notifyListeners();
+}
+
+function markAddedNow(trackId: string): void {
+  if (libraryAddedAt.has(trackId)) return;
+  libraryAddedAt = new Map(libraryAddedAt).set(trackId, Date.now());
+}
+
+/**
+ * When a track reached the station: its QDN record time, else its own
+ * `createdAt`, else 0.
+ */
+export function getTrackAddedAtMs(track: Track): number {
+  const recorded = libraryAddedAt.get(track.trackId);
+  if (recorded !== undefined) return recorded;
+  const created = Date.parse(track.createdAt);
+  return Number.isFinite(created) ? created : 0;
 }
 
 /**
@@ -396,6 +441,7 @@ export function upsertTrackLocally(track: Track): Track {
 
   if (index === -1) {
     libraryTracks = [...libraryTracks, track];
+    markAddedNow(track.trackId);
   } else {
     libraryTracks = [...libraryTracks.slice(0, index), track, ...libraryTracks.slice(index + 1)];
   }
@@ -409,6 +455,7 @@ export function upsertTrackLocally(track: Track): Track {
  */
 export function resetLibrary(): void {
   libraryTracks = [];
+  libraryAddedAt = new Map();
   libraryIncomplete = false;
   libraryDiagnostics = [];
   libraryLoaded = false;

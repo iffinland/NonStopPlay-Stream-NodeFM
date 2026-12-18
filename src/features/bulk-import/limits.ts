@@ -12,7 +12,14 @@ import type { BulkImportRow } from './types';
 
 export const BULK_IMPORT_MAX_TRACKS = 15;
 export const MIB_BYTES = 1024 * 1024;
-export const BULK_IMPORT_MAX_TOTAL_BYTES = 100 * MIB_BYTES;
+/** One audio file: up to 500 MiB, room for a long DJ set. */
+export const BULK_IMPORT_MAX_FILE_BYTES = 500 * MIB_BYTES;
+export const BULK_IMPORT_MAX_FILE_MIB = BULK_IMPORT_MAX_FILE_BYTES / MIB_BYTES;
+/**
+ * One batch, published in one Hub approval: up to 2 GiB. Hub receives the
+ * files themselves, not a base64 copy.
+ */
+export const BULK_IMPORT_MAX_TOTAL_BYTES = 2048 * MIB_BYTES;
 
 export type BulkImportLimits = {
   selectedCount: number;
@@ -49,6 +56,16 @@ export function getBulkImportLimits(rows: readonly BulkImportRow[]): BulkImportL
     exceedsTrackLimit: selectedCount > BULK_IMPORT_MAX_TRACKS,
     exceedsSizeLimit: selectedBytes > BULK_IMPORT_MAX_TOTAL_BYTES,
   };
+}
+
+/** The batch limit for messages: "2 GiB". */
+export const BULK_IMPORT_MAX_TOTAL_LABEL = formatSize(BULK_IMPORT_MAX_TOTAL_BYTES);
+
+/** MiB below 1 GiB, GiB from there: "165.7 MiB", "2 GiB", "1.3 GiB". */
+export function formatSize(bytes: number): string {
+  const gib = bytes / (1024 * MIB_BYTES);
+  if (gib >= 1) return `${Number(gib.toFixed(1))} GiB`;
+  return `${(bytes / MIB_BYTES).toFixed(1)} MiB`;
 }
 
 export function formatMib(bytes: number): string {

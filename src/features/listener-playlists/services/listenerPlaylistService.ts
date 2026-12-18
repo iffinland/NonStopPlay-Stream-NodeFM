@@ -26,6 +26,7 @@ import type {
   PlaylistVersion,
   PlaylistVersionTrack,
   PlaylistVisibility,
+  Track,
 } from '../../../types/domain';
 
 export const LISTENER_PLAYLIST_QDN_SERVICE = 'PLAYLIST';
@@ -212,6 +213,44 @@ export function editListenerPlaylistDraft(
     title: edited.title,
     description: edited.description,
     visibility: edited.visibility,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * A draft that starts from a published listener playlist: the station tracks
+ * of its latest version that the station library still has, in order.
+ */
+export function draftFromPublishedListenerPlaylist(
+  published: Playlist,
+  latest: PlaylistVersion | undefined,
+  libraryById: ReadonlyMap<string, Pick<Track, 'trackId' | 'durationMs' | 'title' | 'artist'>>,
+  owner: { ownerName: string; ownerAddress: string },
+): ListenerPlaylistDraft {
+  const entries: ListenerPlaylistDraftEntry[] = (latest?.tracks ?? []).flatMap((track) => {
+    const libraryTrack = libraryById.get(track.trackId);
+    if (!libraryTrack) return [];
+    return [
+      {
+        entryId: `${track.trackId}-${Date.now()}-${Math.random()}`,
+        kind: 'canonical-track' as const,
+        trackId: libraryTrack.trackId,
+        durationMs: libraryTrack.durationMs,
+        title: libraryTrack.title,
+        artist: libraryTrack.artist,
+      },
+    ];
+  });
+
+  return {
+    playlistId: published.playlistId,
+    title: published.title,
+    description: published.description,
+    visibility: published.visibility,
+    ownerName: owner.ownerName,
+    ownerAddress: owner.ownerAddress,
+    entries,
+    createdAt: published.createdAt,
     updatedAt: new Date().toISOString(),
   };
 }

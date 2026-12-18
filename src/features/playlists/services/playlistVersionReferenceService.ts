@@ -46,6 +46,7 @@ export type PlaylistVersionReferenceKind =
   | 'schedule-event'
   | 'schedule-recurrence'
   | 'station-default-rotation'
+  | 'station-jingles'
   | 'dynamic-program-occurrence';
 
 export type PlaylistVersionReference = {
@@ -319,6 +320,79 @@ export async function collectPlaylistVersionReferences(
 
   return findPlaylistVersionReferences({
     versionId,
+    playlists,
+    scheduleEvents: schedule.events,
+    scheduleRecurrences: schedule.recurrences,
+    station,
+    occurrences,
+  });
+}
+
+const PAST_PROGRAM_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Everything that still uses any version of a playlist, or the playlist itself
+ * as the jingle playlist. The playlist's own "latest version" pointer is not a
+ * reference: it goes away with the playlist.
+ */
+export function findPlaylistReferences(args: {
+  playlistId: string;
+  versionIds: readonly string[];
+  playlists: readonly Playlist[];
+  scheduleEvents: readonly ScheduleEvent[];
+  scheduleRecurrences: readonly ScheduleRecurrence[];
+  station?: Station | null;
+  occurrences?: readonly DynamicProgramOccurrence[];
+  /** Programs that ended more than a day before this time no longer count. */
+  nowMs?: number;
+}): PlaylistVersionReference[] {
+  const since = (args.nowMs ?? Date.now()) - PAST_PROGRAM_GRACE_MS;
+  const scheduleEvents = args.scheduleEvents.filter((event) => {
+    const end = Date.parse(event.endUtc);
+    return !Number.isFinite(end) || end > since;
+  });
+  const seen = new Set<string>();
+  const references: PlaylistVersionReference[] = [];
+  const add = (reference: PlaylistVersionReference) => {
+    const key = `${reference.kind}\u0000${reference.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    references.push(reference);
+  };
+
+  for (const versionId of args.versionIds) {
+    for (const reference of findPlaylistVersionReferences({ ...args, scheduleEvents, versionId })) {
+      if (reference.kind === 'latest-version' && reference.id === args.playlistId) continue;
+      add(reference);
+    }
+  }
+
+  if (args.station?.jingles?.playlistId === args.playlistId) {
+    add({
+      kind: 'station-jingles',
+      id: args.station.stationId,
+      label: `${args.station.name} jingles`,
+    });
+  }
+
+  return references;
+}
+
+export async function collectPlaylistReferences(
+  playlistId: string,
+  versionIds: readonly string[],
+  ownerName: string,
+): Promise<PlaylistVersionReference[]> {
+  const [playlists, schedule, station, occurrences] = await Promise.all([
+    collectPlaylists(ownerName),
+    collectScheduleRecords(ownerName),
+    collectStation(ownerName),
+    collectOccurrences(ownerName),
+  ]);
+
+  return findPlaylistReferences({
+    playlistId,
+    versionIds,
     playlists,
     scheduleEvents: schedule.events,
     scheduleRecurrences: schedule.recurrences,

@@ -15,6 +15,7 @@ vi.mock('../qortium/qdn', () => ({
 
 import { fetchQdnResourceData } from '../qortium/qdn';
 import { loadPublicPlaylistDetail } from '../features/playlists/services/publicPlaylistService';
+import { QdnResourceReadError } from '../qortium/qdnReadError';
 import type { Playlist, PlaylistVersion, Track } from '../types/domain';
 
 const mockedFetch = vi.mocked(fetchQdnResourceData);
@@ -154,5 +155,21 @@ describe('loadPublicPlaylistDetail', () => {
     expect(result.status).toBe('tracks-unavailable');
     if (result.status !== 'tracks-unavailable') return;
     expect(result.failedTrackIds).toEqual(['t2']);
+  });
+
+  it('leaves out tracks the station removed and still opens the playlist', async () => {
+    mockedFetch.mockImplementation(async (ref) => {
+      if (ref.identifier === 'nodefm-playlist-p1') return playlist();
+      if (ref.identifier === 'nodefm-playlist-version-v1') return version();
+      if (ref.identifier === 'nodefm-track-t1') return track('t1', 'First');
+      throw new QdnResourceReadError('NOT_FOUND', 'This resource was removed from the station.');
+    });
+
+    const result = await loadPublicPlaylistDetail('Owner', 'p1');
+
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.detail.tracks.map(({ track }) => track.trackId)).toEqual(['t1']);
+    expect(result.detail.removedTrackIds).toEqual(['t2']);
   });
 });

@@ -261,6 +261,18 @@ select {
   text-decoration: none;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .layout__nav {
   display: flex;
   align-items: center;
@@ -2848,6 +2860,72 @@ select {
   padding: 1.25rem;
 }
 
+.playlist-editor__cover {
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  border-radius: var(--nf-radius-sm);
+  object-fit: cover;
+}
+
+.playlist-editor__meta-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Playlist cover chooser (admin Edit Info, listener playlist editor) */
+.playlist-cover-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.playlist-cover-field__preview {
+  flex-shrink: 0;
+}
+
+.playlist-cover-field__image,
+.playlist-cover-field__placeholder {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--nf-radius-sm);
+  object-fit: cover;
+}
+
+.playlist-cover-field__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--nf-ink-rgb), 0.06);
+}
+
+.playlist-cover-field__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.playlist-cover-field__label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.playlist-cover-field__hint,
+.playlist-cover-field__status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.6);
+}
+
+.playlist-cover-field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .playlist-editor__stats {
   display: flex;
   align-items: center;
@@ -3021,9 +3099,10 @@ select {
 
 .playlist-editor__version-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 0.75rem;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
   border-radius: 6px;
   font-size: 0.85rem;
   color: rgba(var(--nf-fg-rgb), 0.5);
@@ -3036,9 +3115,104 @@ select {
   color: rgba(var(--nf-fg-rgb), 0.8);
 }
 
-.playlist-editor__version-item span:last-child {
-  margin-left: auto;
+.playlist-editor__version-item__main {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1.1rem;
+  min-width: 0;
+}
+
+.playlist-editor__version-item__main > span:first-child {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--nf-text);
+}
+
+.playlist-editor__version-item__main > span:last-child {
+  flex-basis: 100%;
   font-size: 0.8rem;
+  color: var(--nf-text-muted);
+}
+
+.playlist-editor__version-badge {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgba(var(--nf-sky-rgb), 0.35);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--nf-cyan);
+  background: rgba(var(--nf-sky-rgb), 0.08);
+}
+
+.playlist-editor__version-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.playlist-editor__version-locked {
+  font-size: 0.8rem;
+  color: var(--nf-text-muted);
+}
+
+/* ── Add Tracks: quick filters ────────────────────────────────────── */
+
+.add-tracks__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(var(--nf-sky-rgb), 0.22);
+  border-radius: 8px;
+  background: rgba(var(--nf-sky-rgb), 0.05);
+}
+
+.add-tracks__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--nf-text-soft);
+  cursor: pointer;
+}
+
+.add-tracks__added {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.add-tracks__added select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--nf-border);
+  border-radius: var(--nf-radius-sm);
+  background: var(--nf-bg-inset);
+  color: var(--nf-text);
+  font-size: 0.82rem;
+  font-family: inherit;
+}
+
+.add-tracks__added span {
+  font-size: 0.85rem;
+  color: var(--nf-text-soft);
+}
+
+.add-tracks__count {
+  font-size: 0.85rem;
+  color: var(--nf-text-soft);
+}
+
+.add-tracks__quick .button {
+  margin-left: auto;
 }
 
 /* ── Toolbars ─────────────────────────────────────────────────────── */
@@ -4379,7 +4553,24 @@ select {
 }
 
 .my-playlist-card__info {
+  flex: 1;
   min-width: 0;
+}
+
+.my-playlist-card__cover {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: var(--nf-radius-sm);
+  object-fit: cover;
+  align-self: flex-start;
+}
+
+.my-playlist-card__cover--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--nf-ink-rgb), 0.06);
 }
 
 .my-playlist-card__info h3,
@@ -4865,9 +5056,847 @@ select {
     align-items: start;
   }
 
-  .admin-station-settings .notice-admin {
+  .admin-station-settings__aside {
     position: sticky;
     top: 1rem;
     margin-top: 0;
   }
+}
+
+/* ── Radio: Station Notices beside the track ──────────────────────── */
+
+.radio-page__notices:empty {
+  display: none;
+}
+
+.station-notices__scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.4rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--nf-sky-rgb), 0.5) transparent;
+}
+
+.station-notices__scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.station-notices__scroll::-webkit-scrollbar-thumb {
+  background: rgba(var(--nf-sky-rgb), 0.5);
+  border-radius: 999px;
+}
+
+.station-notices__scroll::-webkit-scrollbar-track {
+  background: rgba(var(--nf-ink-rgb), 0.04);
+  border-radius: 999px;
+}
+
+.station-notices--aside,
+.station-notices--collapsible {
+  background: rgba(var(--nf-ink-rgb), 0.03);
+  border: 1px solid rgba(var(--nf-ink-rgb), 0.08);
+  backdrop-filter: blur(2px);
+}
+
+.station-notices--aside .station-notice-card,
+.station-notices--collapsible .station-notice-card {
+  background: transparent;
+  border-left: 2px solid rgba(var(--nf-cyan-rgb), 0.55);
+  border-radius: 0;
+  padding: 0.1rem 0 0.1rem 0.75rem;
+}
+
+.station-notices--aside .station-notice-card__message,
+.station-notices--collapsible .station-notice-card__message {
+  color: var(--nf-text);
+  font-size: 0.86rem;
+}
+
+@media (min-width: 900px) {
+  .radio-page__hero:has(.station-notices--aside) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
+    column-gap: 1.5rem;
+  }
+
+  /* The notices take the height of the track details and scroll inside it. */
+  .radio-page__hero > .radio-page__notices:has(.station-notices--aside) {
+    position: relative;
+    margin-top: 0;
+    min-height: 8rem;
+  }
+
+  .station-notices--aside {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0.85rem 0.75rem 0.85rem 0.95rem;
+  }
+
+  .station-notices--aside h3 {
+    flex-shrink: 0;
+  }
+
+  .station-notices--aside .station-notices__scroll {
+    flex: 1;
+  }
+}
+
+.station-notices--collapsible {
+  padding: 0;
+}
+
+.station-notices--collapsible summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.station-notices--collapsible summary::-webkit-details-marker {
+  display: none;
+}
+
+.station-notices--collapsible summary h3 {
+  margin-bottom: 0;
+}
+
+.station-notices--collapsible summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--nf-text-muted);
+  transition: transform var(--nf-transition);
+}
+
+.station-notices--collapsible[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.station-notices__count {
+  min-width: 1.3rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgba(var(--nf-cyan-rgb), 0.16);
+  color: var(--nf-cyan-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.station-notices--collapsible .station-notices__scroll {
+  max-height: 45vh;
+  padding: 0 1rem 0.9rem;
+}
+
+.radio-page__upcoming-list li.radio-page__upcoming-on-air {
+  border-color: rgba(var(--nf-green-rgb), 0.45);
+  background: rgba(var(--nf-green-rgb), 0.07);
+}
+
+.radio-page__on-air-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(var(--nf-green-rgb), 0.16);
+  color: var(--nf-green-soft);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.radio-page__on-air-badge::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--nf-green);
+  box-shadow: 0 0 8px rgba(var(--nf-green-rgb), 0.7);
+}
+
+/* ── Blocked senders ──────────────────────────────────────────────── */
+
+.button--danger-text {
+  color: var(--nf-danger-soft);
+}
+
+.listener-uploads__blocked-note {
+  margin-bottom: 0.75rem;
+  color: var(--nf-text-muted);
+  font-size: 0.85rem;
+}
+
+.admin-station-settings__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.blocked-senders {
+  background: rgba(var(--nf-ink-rgb), 0.04);
+  border: 1px solid rgba(var(--nf-ink-rgb), 0.06);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.blocked-senders h2 {
+  font-size: 1.05rem;
+  margin-bottom: 0.35rem;
+}
+
+.blocked-senders__hint,
+.blocked-senders__empty {
+  color: var(--nf-text-muted);
+  font-size: 0.82rem;
+  margin-bottom: 0.75rem;
+}
+
+.blocked-senders__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.blocked-senders__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(var(--nf-ink-rgb), 0.07);
+  border-radius: var(--nf-radius-sm);
+}
+
+.blocked-senders__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.blocked-senders__who span {
+  color: var(--nf-text-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+/* ── Playlist owner actions and deletion ──────────────────────────── */
+
+.playlist-detail__owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.playlist-detail__removed {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--nf-warning);
+}
+
+.delete-playlist p {
+  margin-bottom: 0.75rem;
+}
+
+.delete-playlist__explanation {
+  color: var(--nf-text-soft);
+  font-size: 0.9rem;
+}
+
+/* ── Small icon buttons in track rows (add to playlist, download) ─────── */
+
+.track-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--nf-radius-sm);
+  background: transparent;
+  color: rgba(var(--nf-fg-rgb), 0.45);
+  cursor: pointer;
+  transition:
+    color var(--nf-transition),
+    background var(--nf-transition);
+}
+
+.track-icon-button:hover,
+.track-icon-button:focus-visible {
+  color: var(--nf-cyan);
+  background: rgba(var(--nf-cyan-rgb), 0.1);
+}
+
+.track-icon-button:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+.track-icon-button--error {
+  color: var(--nf-danger);
+}
+
+.playlist-detail__track-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.track-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+/* ── Add to my playlist ─────────────────────────────────────────────── */
+
+.add-to-playlist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: min(26rem, 80vw);
+}
+
+.add-to-playlist__track {
+  margin: 0;
+  color: rgba(var(--nf-fg-rgb), 0.75);
+}
+
+.add-to-playlist__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.add-to-playlist__target {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--nf-border);
+  border-radius: var(--nf-radius-sm);
+  background: rgba(var(--nf-ink-rgb), 0.03);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-to-playlist__target:hover,
+.add-to-playlist__target:focus-visible {
+  border-color: rgba(var(--nf-cyan-rgb), 0.5);
+  background: rgba(var(--nf-cyan-rgb), 0.08);
+}
+
+.add-to-playlist__draft {
+  font-size: 0.75rem;
+  color: var(--nf-amber);
+}
+
+.add-to-playlist__new {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.add-to-playlist__new .form-field {
+  flex: 1;
+  margin: 0;
+}
+
+/* ── My Likes ───────────────────────────────────────────────────────── */
+
+.my-likes__toolbar {
+  justify-content: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+.my-likes__toolbar .my-playlists__count {
+  margin-left: auto;
+}
+
+.my-likes__track {
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto auto auto;
+}
+
+.my-likes__cover {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(var(--nf-ink-rgb), 0.06);
+}
+
+.my-likes__note {
+  color: rgba(var(--nf-fg-rgb), 0.6);
+  font-size: 0.85rem;
+}
+
+/* ── Schedule page ──────────────────────────────────────────────────── */
+
+.radio-page__schedule-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--nf-cyan);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.radio-page__schedule-link:hover {
+  text-decoration: underline;
+}
+
+.schedule-view__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.schedule-view__tabs {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--nf-border);
+  border-radius: 999px;
+  background: rgba(var(--nf-ink-rgb), 0.04);
+}
+
+.schedule-view__tab {
+  padding: 0.35rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(var(--nf-fg-rgb), 0.7);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.schedule-view__tab--active {
+  background: rgba(var(--nf-cyan-rgb), 0.16);
+  color: var(--nf-cyan);
+}
+
+.schedule-view__nav {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+.schedule-view__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.schedule-view__heading h3 {
+  margin: 0;
+}
+
+.schedule-view__zone {
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.55);
+}
+
+.schedule-view__days {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.schedule-view__days--week {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.schedule-view__day {
+  padding: 0.75rem;
+  border: 1px solid var(--nf-border);
+  border-radius: var(--nf-radius);
+  background: rgba(var(--nf-ink-rgb), 0.025);
+  min-width: 0;
+}
+
+.schedule-view__day--today {
+  border-color: rgba(var(--nf-cyan-rgb), 0.55);
+}
+
+.schedule-view__day-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.schedule-view__today {
+  font-size: 0.7rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(var(--nf-cyan-rgb), 0.16);
+  color: var(--nf-cyan);
+}
+
+.schedule-view__empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.4);
+}
+
+.schedule-view__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-view__event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--nf-radius-sm);
+  background: rgba(var(--nf-sky-rgb), 0.05);
+  border-left: 3px solid transparent;
+}
+
+.schedule-view__event--on-air {
+  border-left-color: var(--nf-green);
+  background: rgba(var(--nf-green-rgb), 0.08);
+}
+
+.schedule-view__event--ended {
+  opacity: 0.5;
+}
+
+.schedule-view__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--nf-cyan);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.schedule-view__title {
+  overflow-wrap: anywhere;
+}
+
+.schedule-view__meta {
+  font-size: 0.8rem;
+  color: rgba(var(--nf-fg-rgb), 0.6);
+  white-space: nowrap;
+}
+
+/* In a week column there is no room for three columns. */
+.schedule-view__days--week .schedule-view__event {
+  grid-template-columns: 1fr;
+  gap: 0.15rem;
+}
+
+@media (max-width: 1100px) {
+  .schedule-view__days--week {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-view__days--week .schedule-view__event {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.75rem;
+  }
+}
+
+/* ── Listener activity (admin dashboard) ────────────────────────────── */
+
+.admin-dashboard__card.listener-activity {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .admin-dashboard__card.listener-activity {
+    grid-column: auto;
+  }
+}
+
+.listener-activity__counts {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0.5rem 0;
+}
+
+.listener-activity__counts dt {
+  font-size: 0.75rem;
+  color: rgba(var(--nf-fg-rgb), 0.55);
+}
+
+.listener-activity__counts dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.listener-activity__top h4 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.85rem;
+}
+
+.listener-activity__top ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+}
+
+.listener-activity__top li span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.listener-activity__likes {
+  margin-left: 0.4rem;
+  color: var(--nf-danger-soft);
+  white-space: nowrap;
+}
+
+.listener-activity__note {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: rgba(var(--nf-fg-rgb), 0.5);
+}
+
+.station-settings__section {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+/* ── Stage effects around the radio page's top box ──────────────────── */
+/* Slow glows and movements only: no flashing (photosensitive viewers). */
+
+.effects-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--nf-border);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(var(--nf-fg-rgb), 0.55);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.effects-toggle--on {
+  color: var(--nf-amber);
+  border-color: rgba(var(--nf-warning-rgb), 0.45);
+}
+
+.stage-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* Christmas lights: a string along the top and bottom edge. */
+.stage-lights {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 14px;
+}
+
+.stage-lights::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(var(--nf-fg-rgb), 0.18);
+}
+
+.stage-lights--top {
+  top: 4px;
+}
+
+.stage-lights--bottom {
+  bottom: 4px;
+}
+
+.stage-lights__bulb {
+  position: relative;
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 45% 45%;
+  background: var(--bulb);
+  box-shadow: 0 0 8px 2px var(--bulb);
+  opacity: 0.55;
+  animation: stage-bulb-glow 5s ease-in-out infinite alternate;
+}
+
+.stage-lights__bulb--red {
+  --bulb: #ff4d5e;
+}
+
+.stage-lights__bulb--gold {
+  --bulb: #ffc94d;
+}
+
+.stage-lights__bulb--green {
+  --bulb: #4dff88;
+}
+
+.stage-lights__bulb--blue {
+  --bulb: #4db8ff;
+}
+
+@keyframes stage-bulb-glow {
+  from {
+    opacity: 0.35;
+    box-shadow: 0 0 3px 1px var(--bulb);
+  }
+
+  to {
+    opacity: 1;
+    box-shadow: 0 0 12px 4px var(--bulb);
+  }
+}
+
+/* Spotlights: two soft cones that sway from the top corners. */
+.stage-effects__spot {
+  position: absolute;
+  top: -40%;
+  width: 45%;
+  height: 180%;
+  background: conic-gradient(
+    from 165deg at 50% 0%,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.13) 12deg,
+    rgba(var(--nf-cyan-rgb), 0.1) 22deg,
+    transparent 34deg
+  );
+  filter: blur(6px);
+  mix-blend-mode: screen;
+  animation: stage-spot-sway 11s ease-in-out infinite alternate;
+}
+
+.stage-effects__spot--left {
+  left: 5%;
+  transform-origin: 50% 0%;
+}
+
+.stage-effects__spot--right {
+  right: 5%;
+  transform-origin: 50% 0%;
+  animation-delay: -5.5s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes stage-spot-sway {
+  from {
+    transform: rotate(-24deg);
+  }
+
+  to {
+    transform: rotate(24deg);
+  }
+}
+
+/* Laser beams: thin lines that glide slowly across the box. */
+.stage-effects__laser {
+  position: absolute;
+  top: 50%;
+  left: -30%;
+  width: 160%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--laser) 40%, var(--laser) 60%, transparent);
+  box-shadow: 0 0 10px 1px var(--laser);
+  opacity: 0.45;
+  animation: stage-laser-glide 14s ease-in-out infinite alternate;
+}
+
+.stage-effects__laser--1 {
+  --laser: rgba(77, 255, 136, 0.9);
+  --angle: -14deg;
+}
+
+.stage-effects__laser--2 {
+  --laser: rgba(255, 77, 200, 0.85);
+  --angle: 11deg;
+  animation-duration: 17s;
+  animation-delay: -6s;
+}
+
+.stage-effects__laser--3 {
+  --laser: rgba(var(--nf-cyan-rgb), 0.9);
+  --angle: -4deg;
+  animation-duration: 20s;
+  animation-delay: -11s;
+}
+
+@keyframes stage-laser-glide {
+  from {
+    transform: translateY(-140px) rotate(var(--angle));
+  }
+
+  to {
+    transform: translateY(140px) rotate(calc(var(--angle) * -1));
+  }
+}
+
+/* Neon border: a glow around the box that changes colour slowly. */
+.stage-effects__neon {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(var(--nf-cyan-rgb), 0.8);
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 18px rgba(var(--nf-cyan-rgb), 0.35),
+    0 0 18px rgba(var(--nf-cyan-rgb), 0.35);
+  animation: stage-neon-hue 16s linear infinite;
+}
+
+@keyframes stage-neon-hue {
+  from {
+    filter: hue-rotate(0deg);
+  }
+
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-effects__spot,
+  .stage-effects__laser {
+    display: none;
+  }
+
+  .stage-lights__bulb {
+    opacity: 0.85;
+  }
+}
+
+/* The box's own content stays above the light effects. */
+.radio-page__hero > :not(.stage-effects, .radio-page__hero-signal) {
+  position: relative;
 }

@@ -15,6 +15,8 @@ import { getCanonicalNodeFmAppIdentity } from '../../qortium/navigation';
 import { recordStartupEvent } from '../../services/perf/startupDiagnostics';
 import type { Station } from '../../types/domain';
 import { StationContext, type StationContextValue } from './stationContext';
+import { setLikeBlockedAddresses } from '../likes/services/likeStore';
+import { getBlockedAddressSet } from './blockedSenders';
 import {
   createStation,
   editStation,
@@ -56,6 +58,11 @@ export function StationProvider({ children }: { children: ReactNode }) {
   const [publisherName, setPublisherName] = useState<string | null>(getStationPublisherName());
   const stationStartRecordedRef = useRef(false);
   const stationReadyRecordedRef = useRef(false);
+
+  // Likes from blocked accounts are not counted for anyone.
+  useEffect(() => {
+    setLikeBlockedAddresses(getBlockedAddressSet(station));
+  }, [station]);
 
   useEffect(() => {
     const unsubscribe = subscribeToStationStore(() => {

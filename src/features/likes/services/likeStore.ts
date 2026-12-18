@@ -56,6 +56,18 @@ function notify() {
   listeners.forEach((listener) => listener());
 }
 
+// Accounts the station has blocked: their Likes are not counted anywhere.
+let blockedAddresses = new Set<string>();
+
+export function setLikeBlockedAddresses(addresses: Iterable<string>): void {
+  const next = new Set([...addresses].map(normalizeWalletAddress));
+  if (next.size === blockedAddresses.size && [...next].every((a) => blockedAddresses.has(a))) {
+    return;
+  }
+  blockedAddresses = next;
+  notify();
+}
+
 function identityValidator(): LikeIdentityValidator {
   return {
     validatePublisher: (metadata, claimedPublisherName) =>
@@ -67,6 +79,9 @@ function identityValidator(): LikeIdentityValidator {
             detail: 'Like publisher name does not match the QDN resource publisher.',
           },
     validateWalletBinding: (publisherName, walletAddress) => {
+      if (blockedAddresses.has(normalizeWalletAddress(walletAddress))) {
+        return { ok: false, code: 'SENDER_BLOCKED', detail: 'The station blocked this account.' };
+      }
       const resolvedAddress = walletByName.get(normalizeName(publisherName));
       return resolvedAddress === normalizeWalletAddress(walletAddress)
         ? { ok: true }
@@ -128,6 +143,29 @@ export function isTrackLikedByUser(
 
   const aggregate = getTrackLikeAggregate(trackId, records);
   return aggregate.actors[normalizeWalletAddress(userAddress)]?.state === 'active';
+}
+
+/**
+ * Tracks the user likes now, the most recently liked first. Only records
+ * that pass the same checks as the like counts are used.
+ */
+export function getTrackIdsLikedByUser(
+  userAddress: string | null,
+  records: TrackLikeRecord[] = likeRecords,
+): string[] {
+  if (!userAddress) return [];
+  const address = normalizeWalletAddress(userAddress);
+  const latest = new Map<string, number>();
+  for (const record of records) {
+    if (normalizeWalletAddress(record.envelope.body.walletAddress) !== address) continue;
+    const time = record.metadata.updated ?? record.metadata.created;
+    const trackId = record.envelope.targetId;
+    if (time > (latest.get(trackId) ?? -1)) latest.set(trackId, time);
+  }
+  return [...latest.entries()]
+    .filter(([trackId]) => isTrackLikedByUser(trackId, userAddress, records))
+    .sort((left, right) => right[1] - left[1])
+    .map(([trackId]) => trackId);
 }
 
 function resourceMetadata(result: {
@@ -408,6 +446,7 @@ export async function setTrackLike(
 }
 
 export function resetLikeStore(): void {
+  blockedAddresses = new Set();
   likeEpoch += 1;
   likeRecords = [];
   likeLoaded = false;

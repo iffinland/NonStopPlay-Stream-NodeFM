@@ -20,9 +20,11 @@ import {
   getStoreDiagnostics,
   addPlaylist,
   updatePlaylist,
+  setStationPlaylistCover,
   duplicatePlaylistAction,
   publishPlaylistVersion,
   deletePlaylistVersion,
+  deleteStationPlaylist,
   restorePlaylistVersionAsLatest,
   getStoreLoadAction,
   resetPlaylistStore,
@@ -33,6 +35,7 @@ import type {
   PlaylistVersionInput,
 } from '../features/playlists/services/playlistService';
 import type { PlaylistStoreDiagnostic } from '../features/playlists/services/playlistStore';
+import type { PlaylistCoverUpload } from '../features/playlists/services/playlistCoverService';
 import { useStationIdentity } from '../features/station';
 
 export type UsePlaylistsResult = {
@@ -48,6 +51,8 @@ export type UsePlaylistsResult = {
   getLatestVersion: (id: string) => PlaylistVersion | undefined;
   createPlaylist: (input: CreatePlaylistInput) => Promise<Playlist>;
   editPlaylist: (id: string, input: EditPlaylistInput) => Promise<Playlist>;
+  /** Set (`upload`) or remove (`null`) the playlist's own cover. */
+  setPlaylistCover: (id: string, upload: PlaylistCoverUpload | null) => Promise<Playlist>;
   duplicatePlaylist: (id: string, newTitle?: string) => Promise<Playlist>;
   publishVersion: (
     input: PlaylistVersionInput,
@@ -58,6 +63,8 @@ export type UsePlaylistsResult = {
     | { ok: false; partial: true; version: PlaylistVersion; error: string }
   >;
   deleteVersion: (versionId: string) => Promise<void>;
+  /** Removes the playlist and all its versions; refused while anything uses it. */
+  deletePlaylist: (playlistId: string) => Promise<void>;
   restoreVersionAsLatest: (playlistId: string, versionId: string) => Promise<Playlist>;
   refresh: () => Promise<void>;
 };
@@ -159,6 +166,10 @@ export function usePlaylists(): UsePlaylistsResult {
       throwIfNoName();
       return updatePlaylist(id, input, publisherName!);
     },
+    setPlaylistCover: async (id: string, upload: PlaylistCoverUpload | null) => {
+      throwIfNoName();
+      return setStationPlaylistCover(id, upload, publisherName!);
+    },
     duplicatePlaylist: async (id: string, newTitle?: string) => {
       throwIfNoName();
       return duplicatePlaylistAction(id, newTitle, publisherName!);
@@ -173,6 +184,10 @@ export function usePlaylists(): UsePlaylistsResult {
     deleteVersion: async (versionId: string) => {
       throwIfNoName();
       return deletePlaylistVersion(versionId, publisherName!, ownerAddress!);
+    },
+    deletePlaylist: async (playlistId: string) => {
+      throwIfNoName();
+      return deleteStationPlaylist(playlistId, publisherName!, ownerAddress!);
     },
     restoreVersionAsLatest: async (playlistId: string, versionId: string) => {
       throwIfNoName();

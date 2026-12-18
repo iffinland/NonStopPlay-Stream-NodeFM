@@ -6,7 +6,7 @@ import { Spinner } from '../../components/Spinner';
  * Create, list, and open the editor.
  * ============================================================ */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageShell } from '../../components/PageShell';
 import { LoadingState } from '../../components/LoadingState';
@@ -14,13 +14,29 @@ import { ErrorState } from '../../components/ErrorState';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { useStationIdentity } from '../../features/station';
 import { PaginationControls, paginateItems, usePagination } from '../../features/pagination';
-import { TrackCover } from '../../features/library/components/TrackCover';
+import { useLibrary } from '../../hooks/useLibrary';
+import { PlaylistCoverImage } from '../../features/playlists/components/PlaylistCoverImage';
+import { pickTrackCover } from '../../features/playlists/services/playlistCoverService';
 
 export default function PlaylistsAdminPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const playlistAction = searchParams.get('action');
-  const { playlists, loaded, loading, error, incomplete, diagnostics, createPlaylist, refresh } =
-    usePlaylists();
+  const {
+    playlists,
+    loaded,
+    loading,
+    error,
+    incomplete,
+    diagnostics,
+    createPlaylist,
+    refresh,
+    getLatestVersion,
+  } = usePlaylists();
+  const { tracks: libraryTracks } = useLibrary();
+  const libraryById = useMemo(
+    () => new Map(libraryTracks.map((track) => [track.trackId, track])),
+    [libraryTracks],
+  );
   const { ownerAddress } = useStationIdentity();
   const pagination = usePagination(playlists.length);
   const pagePlaylists = paginateItems(playlists, pagination.pageIndex, pagination.pageSize);
@@ -189,8 +205,12 @@ export default function PlaylistsAdminPage() {
                 to={`/admin/playlists/${pl.playlistId}`}
                 className="playlist-list-item"
               >
-                <TrackCover
-                  cover={pl.cover}
+                <PlaylistCoverImage
+                  playlist={pl}
+                  trackCover={pickTrackCover(
+                    getLatestVersion(pl.playlistId)?.tracks ?? [],
+                    libraryById,
+                  )}
                   className="playlist-list-item__cover"
                   placeholder={
                     <div className="playlist-list-item__cover-placeholder" aria-hidden="true">

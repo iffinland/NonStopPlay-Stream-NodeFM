@@ -464,10 +464,20 @@ export async function updateRequestShowDefinitionAction(
     throw new Error('Request Show target duration must be a positive integer in milliseconds.');
   }
 
+  if (
+    input.maxTrackDurationMs !== undefined &&
+    (!Number.isInteger(input.maxTrackDurationMs) || input.maxTrackDurationMs <= 0)
+  ) {
+    throw new Error('Request Show longest track must be a positive integer in milliseconds.');
+  }
+
   const updated: DynamicProgramDefinition = {
     ...requestShowDefinitions[index],
     title: input.title.trim(),
     targetDurationMs: input.targetDurationMs,
+    ...(input.maxTrackDurationMs !== undefined
+      ? { maxTrackDurationMs: input.maxTrackDurationMs }
+      : {}),
     updatedAt: new Date().toISOString(),
   };
 

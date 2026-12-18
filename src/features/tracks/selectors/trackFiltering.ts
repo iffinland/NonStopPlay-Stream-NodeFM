@@ -185,24 +185,46 @@ function compareGenre(left: Track, right: Track): number {
   return compareTitle(left, right);
 }
 
-function compareNewest(left: Track, right: Track): number {
-  const leftTime = Date.parse(left.createdAt);
-  const rightTime = Date.parse(right.createdAt);
-  const leftValue = Number.isFinite(leftTime) ? leftTime : 0;
-  const rightValue = Number.isFinite(rightTime) ? rightTime : 0;
+/** When a track reached the station, in ms; larger is newer. */
+export type TrackAddedAt = (track: Track) => number;
 
-  if (rightValue !== leftValue) return rightValue - leftValue;
-  return compareTitle(left, right);
+export function trackCreatedAtMs(track: Track): number {
+  const time = Date.parse(track.createdAt);
+  return Number.isFinite(time) ? time : 0;
 }
 
-function getTrackComparator(sort: TrackSort): (left: Track, right: Track) => number {
+/**
+ * Newest first. Tracks of one bulk import share their time, so the one stored
+ * later in the library comes first, then the title decides.
+ */
+function newestComparator(
+  tracks: readonly Track[],
+  addedAt: TrackAddedAt,
+): (left: Track, right: Track) => number {
+  const order = new Map(tracks.map((track, index) => [track, index]));
+  const times = new Map(tracks.map((track) => [track, addedAt(track)]));
+  return (left, right) => {
+    const leftTime = times.get(left) ?? 0;
+    const rightTime = times.get(right) ?? 0;
+    if (rightTime !== leftTime) return rightTime - leftTime;
+    const orderResult = (order.get(right) ?? 0) - (order.get(left) ?? 0);
+    if (orderResult !== 0) return orderResult;
+    return compareTitle(left, right);
+  };
+}
+
+function getTrackComparator(
+  sort: TrackSort,
+  tracks: readonly Track[],
+  addedAt: TrackAddedAt,
+): (left: Track, right: Track) => number {
   switch (sort) {
     case 'artist':
       return compareArtist;
     case 'genre':
       return compareGenre;
     case 'newest':
-      return compareNewest;
+      return newestComparator(tracks, addedAt);
     case 'title':
       return compareTitle;
   }
@@ -219,6 +241,7 @@ export function filterAndSortTracks(
   criteria: TrackFilterCriteria,
   sort: TrackSort,
   searchIndex = buildTrackSearchIndex(tracks),
+  addedAt: TrackAddedAt = trackCreatedAtMs,
 ): Track[] {
   const query = normalizeTrackSearchText(criteria.search);
   const genreKey = taxonomyKey(criteria.genre);
@@ -233,7 +256,7 @@ export function filterAndSortTracks(
         matchesTag(track, tagKey) &&
         matchesArtist(track, artistKey),
     )
-    .sort(getTrackComparator(sort));
+    .sort(getTrackComparator(sort, tracks, addedAt));
 }
 
 export function hasActiveTrackFilters(criteria: TrackFilterCriteria): boolean {

@@ -14,7 +14,7 @@ import {
   mapWithConcurrency,
   readAhead,
 } from '../../../utils/mapConcurrent';
-import type { Playlist, PlaylistVersion, Track } from '../../../types/domain';
+import type { Playlist, PlaylistVersion, PlaylistVersionTrack, Track } from '../../../types/domain';
 import {
   deserializePlaylistFromQdn,
   deserializePlaylistVersionFromQdn,
@@ -31,7 +31,10 @@ import {
   getListenerPlaylistVersionQdnIdentifier,
   LISTENER_PLAYLIST_IDENTIFIER_PREFIX,
 } from '../../listener-playlists/services/listenerPlaylistService';
-import { loadListenerPlaylistDetail } from '../../listener-playlists/services/listenerPlaylistDetailService';
+import {
+  loadListenerPlaylistDetail,
+  loadListenerVersionTrack,
+} from '../../listener-playlists/services/listenerPlaylistDetailService';
 
 const PLAYLIST_SERVICE = 'PLAYLIST';
 const VERSION_SERVICE = 'JSON';
@@ -63,6 +66,8 @@ export type PublicPlaylist = Playlist & {
   totalDurationMs: number;
   versionStatus: PublicPlaylistVersionStatus;
   versionError?: string;
+  /** The latest version's tracks, when it loaded; used to find a cover. */
+  versionTracks?: PlaylistVersionTrack[];
 };
 
 export type PublicPlaylistTrack = {
@@ -74,6 +79,8 @@ export type PublicPlaylistDetail = {
   publisherName: string;
   version: PlaylistVersion;
   tracks: PublicPlaylistTrack[];
+  /** Tracks the station removed since this version was published. */
+  removedTrackIds: string[];
 };
 
 export type PublicPlaylistDetailResult =
@@ -116,8 +123,30 @@ export type PublicPlaylistDetailResult =
       publisherName: string;
     };
 
+/**
+ * Read one track of a public playlist's version: from the station for a
+ * station playlist, through the listener rules for a listener playlist.
+ */
+export async function loadPublicPlaylistTrack(
+  playlist: Pick<PublicPlaylist, 'kind' | 'publisherName'>,
+  versionTrack: PlaylistVersionTrack,
+  stationPublisherName: string,
+): Promise<Track | null> {
+  if (playlist.kind === 'listener') {
+    return loadListenerVersionTrack(versionTrack, playlist.publisherName, stationPublisherName);
+  }
+  const track = deserializeTrackFromQdn(
+    await fetchQdnResourceData({
+      service: TRACK_SERVICE,
+      name: playlist.publisherName,
+      identifier: getTrackQdnIdentifier(versionTrack.trackId),
+    }),
+  );
+  return track?.trackId === versionTrack.trackId ? track : null;
+}
+
 function isPublicPlaylist(value: Playlist): boolean {
-  return value.visibility === 'public';
+  return value.visibility === 'public' && !value.deletedAt;
 }
 
 async function loadPlaylistVersionForRef(
@@ -181,6 +210,7 @@ async function buildPublicPlaylist(
       trackCount: version.tracks.length,
       totalDurationMs: version.totalDurationMs,
       versionStatus: 'ready',
+      versionTracks: version.tracks,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Playlist version unavailable.';
@@ -388,6 +418,13 @@ async function loadPublicListenerPlaylistDetail(
     };
   }
 
+  if (listenerDetail.detail.playlist.deletedAt) {
+    return {
+      status: 'not-found',
+      message: 'The publisher deleted this playlist.',
+    };
+  }
+
   if (listenerDetail.detail.playlist.visibility !== 'public') {
     return {
       status: 'private',
@@ -404,6 +441,7 @@ async function loadPublicListenerPlaylistDetail(
       publisherName: listenerName,
       version: listenerDetail.detail.version,
       tracks: listenerDetail.detail.tracks,
+      removedTrackIds: listenerDetail.detail.removedTrackIds,
     },
   };
 }
@@ -502,14 +540,19 @@ export async function loadPublicPlaylistDetail(
         });
         const track = deserializeTrackFromQdn(payload);
         return track?.trackId === trackId ? track : null;
-      } catch {
-        return null;
+      } catch (error) {
+        return isConfirmedQdnNotFoundError(error) ? ('removed' as const) : null;
       }
     },
   );
-  const tracks: PublicPlaylistTrack[] = loaded.flatMap((track) => (track ? [{ track }] : []));
+  const tracks: PublicPlaylistTrack[] = loaded.flatMap((track) =>
+    track && track !== 'removed' ? [{ track }] : [],
+  );
+  const removedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
+    loaded[index] === 'removed' ? [trackId] : [],
+  );
   const failedTrackIds = version.tracks.flatMap(({ trackId }, index) =>
-    loaded[index] ? [] : [trackId],
+    loaded[index] === null ? [trackId] : [],
   );
 
   if (failedTrackIds.length > 0) {
@@ -530,6 +573,7 @@ export async function loadPublicPlaylistDetail(
       publisherName,
       version,
       tracks,
+      removedTrackIds,
     },
   };
 }

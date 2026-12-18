@@ -7,10 +7,14 @@ import { Spinner } from '../../components/Spinner';
  * submission counts come from their account-scoped stores.
  * ============================================================ */
 
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { ListenerActivityCard } from '../../features/admin-dashboard/ListenerActivityCard';
 import { PageShell } from '../../components/PageShell';
 import { useLiveRadioTimelineState } from '../../features/radio/player';
 import { useStation } from '../../features/station';
+import { withoutBlockedPending } from '../../features/station/blockedSenders';
+import { useSenderBlocking } from '../../features/station/useSenderBlocking';
 import { useLibrary } from '../../hooks/useLibrary';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { useScheduler } from '../../features/scheduling';
@@ -28,7 +32,8 @@ import { formatUtcDateTime } from '../../utils/utcTime';
 
 export default function AdminDashboard() {
   const { timeline } = useLiveRadioTimelineState();
-  const { station } = useStation();
+  const { station, publisherName } = useStation();
+  const teamNames = useMemo(() => (publisherName ? [publisherName] : []), [publisherName]);
   const {
     tracks,
     loaded: libraryLoaded,
@@ -44,12 +49,18 @@ export default function AdminDashboard() {
     incomplete: playlistsIncomplete,
   } = usePlaylists();
   const {
-    reviews,
+    reviews: allReviews,
     loaded: submissionsLoaded,
     loading: submissionsLoading,
     error: submissionsError,
     incomplete: submissionsIncomplete,
   } = useListenerSubmissions();
+  const { isBlocked } = useSenderBlocking();
+  const reviews = withoutBlockedPending(
+    allReviews,
+    isBlocked,
+    (review) => review.submission.submitterAddress,
+  ).visible;
 
   const schedule = useScheduler();
   const requestShow = useRequestShow();
@@ -170,6 +181,13 @@ export default function AdminDashboard() {
             <h3>Pending Listener Submissions</h3>
             {renderCount(pendingSubmissionCount)}
           </div>
+          <ListenerActivityCard
+            nowUtcMs={timeline.nowUtcMs}
+            reviews={allReviews}
+            submissionsLoaded={submissionsLoaded}
+            libraryTracks={tracks}
+            teamNames={teamNames}
+          />
         </div>
 
         <div className="admin-dashboard__actions">

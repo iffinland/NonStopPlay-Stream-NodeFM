@@ -11,7 +11,23 @@ Times on the radio page are on your own clock. The station time is shown below a
 program when it differs. **Recently Played** lists the last songs that were on
 air; press a song for its details. The list is short after the station or its
 program was changed. In **Upcoming Schedule** the next program shows the time
-left until it starts, in hours and minutes, and its length.
+left until it starts, in hours and minutes, and its length. A program that is on
+air now shows only **ON AIR**.
+
+**Full schedule** below Upcoming Schedule, or **Schedule** in the header,
+opens the station's programs by **Day**, **Week** or **Month**, on your own
+clock. **‹** and **›** move back and forward; **Today** returns to now.
+
+On a wide screen **Station Notices** are shown beside the current song. Long
+notices scroll slowly upward by themselves. Point at them or touch them to stop
+and scroll by hand; they move on a few seconds after you leave. On a phone they
+are a closed **Station Notices** bar below the song; press it to read them.
+
+When the station has turned on light effects, slow lights move around the top
+box of the radio page: Christmas lights, and spotlights, lasers or neon during
+some programs. Nothing flashes. **✦ Effects** in the header turns them off or
+on again for this browser. With the device's reduced-motion setting on, the
+lights stay still.
 
 **Auto / Light / Dark** in the header sets the color theme; the admin pages
 use the same choice. Auto follows the device's light or dark setting. The
@@ -21,6 +37,14 @@ Open **Playlists** to choose a public station or listener playlist. Playlist
 controls operate on your personal listening queue. **Return to Live** joins the
 station's current track and offset. Sharing copies a `qortal://` APP/playlist
 link; listener links include the playlist publisher.
+
+**My Likes** lists the tracks you liked, the newest first. **Play all** plays
+them; **Make a playlist from these** starts a playlist draft with them, which you
+publish from the playlist editor. The list icon (**Add to my playlist**) next to
+a track, and the button in **Track Details**, add the track to one of your
+playlists or to a new one. The change is saved as a draft; publish it from **My
+Playlists** when you are ready. The arrow icon next to a track saves the audio
+file; Hub asks where to save it.
 
 **My playlists** uses your connected account and registered Qortal name. Your
 public playlists can appear in public browsing; private playlists stay out of
@@ -45,6 +69,10 @@ A typical station setup is:
 1. Add audio from local files or an existing QDN resource; verify track duration.
 2. Create a playlist, add tracks and publish a version. On a wide screen
    **Add Tracks** shows the station library and the playlist side by side.
+   It hides the tracks already in the playlist and shows the newest first.
+   **Added to station → Since vN** shows only the tracks that came after the
+   playlist's last published version; **Add all N** puts every shown track at
+   the end of the draft after a confirmation.
 3. Select the default rotation/version in station settings, choose the station
    timezone/epoch and save.
    Later versions are not played by themselves: press **Put on Air** next to the
@@ -58,11 +86,30 @@ A typical station setup is:
 5. Schedule playlist programs or recurring daily/weekly shows. **Playback order**
    decides whether a program is shuffled or keeps the playlist order. Request Shows
    generate a published lineup from likes with deterministic library fallback.
+   **Longest track** (10 min by default) keeps long tracks, such as DJ sets, out
+   of a Request Show, also from the fallback. A lineup that is already
+   published does not change; it applies to lineups made after the change.
+
+Optional: light effects. In Station settings, **Light effects → Christmas
+lights** is Off, On, or automatic from 1 December to 6 January. **Default show
+effect** (spotlights, lasers or neon) shows all the time. In **Schedule Program**
+and the recurring-program editor, **Stage effect** gives a program its own
+effect, or **No effect**; **Station default** uses the setting above. Save the
+station or the program for the change to reach listeners.
+
+The **Active listeners** card on the Admin dashboard counts the accounts that
+liked a track, submitted music or made a playlist, today, in 7 and 30 days and
+in all time, and lists the most liked tracks. Listening alone leaves no trace on
+Qortal, so silent listeners are not counted. The station's own name is left out.
 
 Local files stay in the browser until your Publish/Submit action. Bulk work lets
 you edit metadata before **Publish selected** or **Submit selected**. Hub approves
 the complete action in one batch, including media and metadata. The displayed station owner and the
 account paying/publishing are separate when collaborators work on the station.
+
+One audio file may be up to 500 MiB, and one batch up to 2 GiB. Rows that were
+published are removed from the batch; rows that were not selected or did not
+publish stay for the next try.
 
 ## Recurring programs
 
@@ -93,6 +140,50 @@ See [collaborator details](QORTAL-COLLABORATORS.md).
 If a Request Show has no published lineup, the default rotation plays instead and
 the Admin dashboard shows a warning.
 
+## Playlist cover
+
+A playlist shows its own cover if it has one, otherwise the cover of one of its
+tracks, otherwise the station picture. To add an own cover open **Edit Info**
+(Admin → Playlists → playlist, or your playlist under **My Playlists → Edit**),
+then **Choose cover** and **Save cover**. Hub approves the image and the
+playlist record together. **Remove own cover** returns to the track cover. A
+listener playlist needs to be published once before it can get a cover. Images
+up to 2 MB are accepted.
+
+## Delete a playlist
+
+**Admin → Playlists → (playlist) → Delete Playlist** removes a station playlist
+and all its versions in one station update that Hub approves. It is refused
+while the playlist is the default rotation, the jingle playlist, or used by a
+program that has not ended at least a day ago; change those first. The tracks
+stay in the library.
+
+Your own listener playlists have **Edit** and **Delete** on their playlist page
+and in **My Playlists**. Qortal keeps every record, so a deleted listener
+playlist stays on QDN, private and marked as deleted; NodeFM no longer shows it.
+A copy the station already accepted stays with the station. A draft that was
+never published is only removed from this browser.
+
+When tracks of a playlist were removed from the station later, the playlist
+still opens and says how many tracks are left out.
+
+## Block a sender
+
+Submitted tracks and playlists wait for review. **Block sender** on a pending
+submission (Library → Listener Uploads, or Playlist Submissions) stops that
+account:
+
+- its pending submissions are hidden from the review lists;
+- its Likes are not counted, also not for Request Shows;
+- the account sees "This station does not accept submissions from your
+  account." instead of the submit form.
+
+Tracks that were accepted before stay in the library. The blocked list is in
+**Station settings → Blocked Senders**; **Unblock** removes an account from it.
+Blocking and unblocking are a station update that Hub approves. Qortal cannot
+stop anyone from publishing on QDN; NodeFM only ignores what a blocked account
+sends.
+
 ## Remove content
 
 **Remove** in the library first lists where the track is used: the default
@@ -118,8 +209,9 @@ current program from published metadata and plays QDN audio.
 **Why does the phone stop after Hub is suspended?** This port supports
 foreground playback; screen-lock/background execution is outside its scope.
 
-**Where does the picture of the DJ come from?** A track or playlist without its own
-cover shows this station picture. Add a cover in the library to replace it.
+**Where does the picture of the DJ come from?** A track without its own cover,
+or a playlist with no cover of its own or of its tracks, shows this station
+picture. Add a cover in the library or to the playlist to replace it.
 
 **Why is a larger station playlist published as DOCUMENT?** Station metadata is
 stored in bounded documents so longer records do not exceed the 25 KiB physical

@@ -6,7 +6,14 @@
  * isolated in the store below.
  * ============================================================ */
 
-import type { Station, StationJingles, StationMusicScope } from '../../../types/domain';
+import type {
+  BlockedSender,
+  ShowEffect,
+  Station,
+  StationEffects,
+  StationJingles,
+  StationMusicScope,
+} from '../../../types/domain';
 import { isValidDurationMs } from '../../../utils/duration';
 import { generateId } from '../../../utils/id';
 import { isRecord } from '../../../utils/record';
@@ -44,6 +51,22 @@ export function isStationJingles(value: unknown): value is StationJingles {
   );
 }
 
+export const MAX_BLOCKED_SENDERS = 1000;
+
+export function isBlockedSenderList(value: unknown): value is BlockedSender[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_BLOCKED_SENDERS &&
+    value.every(
+      (sender) =>
+        isRecord(sender) &&
+        isNonEmptyTrimmedString(sender.address) &&
+        (sender.name === undefined || typeof sender.name === 'string') &&
+        typeof sender.blockedAt === 'string',
+    )
+  );
+}
+
 export type CreateStationInput = {
   name: string;
   description?: string;
@@ -58,6 +81,7 @@ export type CreateStationInput = {
   tipsEnabled: boolean;
   musicScope?: StationMusicScope;
   jingles?: StationJingles;
+  effects?: StationEffects;
 };
 
 export type EditStationInput = Partial<
@@ -73,8 +97,22 @@ export type EditStationInput = Partial<
     | 'tipsEnabled'
     | 'musicScope'
     | 'jingles'
+    | 'blockedSenders'
+    | 'effects'
   >
 >;
+
+const SHOW_EFFECTS: readonly ShowEffect[] = ['spotlights', 'lasers', 'neon'];
+
+export function isStationEffects(value: unknown): value is StationEffects {
+  return (
+    isRecord(value) &&
+    (value.christmasLights === 'off' ||
+      value.christmasLights === 'on' ||
+      value.christmasLights === 'season') &&
+    (value.defaultEffect === undefined || SHOW_EFFECTS.includes(value.defaultEffect as ShowEffect))
+  );
+}
 
 export type StationSaveInput =
   Omit<CreateStationInput, 'publisherName' | 'ownerAddress' | 'ownerName'> | EditStationInput;
@@ -168,6 +206,7 @@ export function createStation(input: CreateStationInput): Station {
     tipsEnabled: input.tipsEnabled,
     ...(input.musicScope ? { musicScope: input.musicScope } : {}),
     ...(input.jingles ? { jingles: input.jingles } : {}),
+    ...(input.effects && isStationEffects(input.effects) ? { effects: input.effects } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -208,6 +247,14 @@ export function editStation(station: Station, input: EditStationInput): Station 
     throw new Error('Station jingles are invalid.');
   }
 
+  if (input.blockedSenders !== undefined && !isBlockedSenderList(input.blockedSenders)) {
+    throw new Error(`Up to ${MAX_BLOCKED_SENDERS} blocked senders are supported.`);
+  }
+
+  if (input.effects !== undefined && !isStationEffects(input.effects)) {
+    throw new Error('Station effects are invalid.');
+  }
+
   return {
     ...station,
     ...input,
@@ -241,12 +288,15 @@ export function deserializeStationFromQdn(value: unknown): Station | null {
     return null;
   }
 
-  // Unusable jingles must not take the station off the air.
-  if (parsed.jingles !== undefined && !isStationJingles(parsed.jingles)) {
-    const withoutJingles = { ...parsed };
-    delete withoutJingles.jingles;
-    return withoutJingles;
-  }
-
-  return parsed;
+  // Unusable jingles or block lists must not take the station off the air.
+  const badJingles = parsed.jingles !== undefined && !isStationJingles(parsed.jingles);
+  const badBlocks =
+    parsed.blockedSenders !== undefined && !isBlockedSenderList(parsed.blockedSenders);
+  const badEffects = parsed.effects !== undefined && !isStationEffects(parsed.effects);
+  if (!badJingles && !badBlocks && !badEffects) return parsed;
+  const station = { ...parsed };
+  if (badJingles) delete station.jingles;
+  if (badBlocks) delete station.blockedSenders;
+  if (badEffects) delete station.effects;
+  return station;
 }

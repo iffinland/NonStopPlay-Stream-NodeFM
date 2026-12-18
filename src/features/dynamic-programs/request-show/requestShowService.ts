@@ -40,7 +40,15 @@ export type RequestShowGenerationResult =
 export type CreateDynamicProgramDefinitionInput = {
   title: string;
   targetDurationMs: number;
+  maxTrackDurationMs?: number;
 };
+
+/** Longest track a Request Show plays unless its definition says otherwise. */
+export const DEFAULT_REQUEST_SHOW_MAX_TRACK_MS = 10 * 60_000;
+
+export function getRequestShowMaxTrackMs(definition: DynamicProgramDefinition): number {
+  return definition.maxTrackDurationMs ?? DEFAULT_REQUEST_SHOW_MAX_TRACK_MS;
+}
 
 export function getDynamicProgramQdnIdentifier(programDefinitionId: string): string {
   return `${DYNAMIC_PROGRAM_IDENTIFIER_PREFIX}${programDefinitionId}`;
@@ -67,6 +75,8 @@ export function isValidDynamicProgramDefinition(value: unknown): value is Dynami
     candidate.type === 'request-show' &&
     isNonEmptyTrimmedString(candidate.title) &&
     isValidDurationMs(candidate.targetDurationMs) &&
+    (candidate.maxTrackDurationMs === undefined ||
+      isValidDurationMs(candidate.maxTrackDurationMs)) &&
     !!candidate.ranking &&
     candidate.ranking.strategy === 'most-liked' &&
     !!candidate.fallback &&
@@ -89,6 +99,11 @@ export function createDynamicProgramDefinition(
     throw new Error('Request Show target duration must be a positive integer in milliseconds.');
   }
 
+  const maxTrackDurationMs = input.maxTrackDurationMs ?? DEFAULT_REQUEST_SHOW_MAX_TRACK_MS;
+  if (!isValidDurationMs(maxTrackDurationMs)) {
+    throw new Error('Request Show longest track must be a positive integer in milliseconds.');
+  }
+
   const now = new Date().toISOString();
 
   return {
@@ -97,6 +112,7 @@ export function createDynamicProgramDefinition(
     type: 'request-show',
     title: input.title.trim(),
     targetDurationMs: input.targetDurationMs,
+    maxTrackDurationMs,
     ranking: { strategy: 'most-liked' },
     fallback: {
       enabled: true,
@@ -262,12 +278,15 @@ export function generateRequestShowOccurrence(
     };
   }
 
-  const candidates = validCandidateTracks(eligibleTracks);
+  const maxTrackMs = getRequestShowMaxTrackMs(definition);
+  const candidates = validCandidateTracks(eligibleTracks).filter(
+    (track) => track.durationMs <= maxTrackMs,
+  );
   if (candidates.length === 0) {
     return {
       ok: false,
       code: 'no-eligible-tracks',
-      message: 'No schedule-eligible station tracks are available for Request Show.',
+      message: `No station tracks of ${Math.round(maxTrackMs / 60_000)} min or shorter are available for Request Show.`,
     };
   }
 

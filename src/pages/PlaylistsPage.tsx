@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
-import { TrackCover } from '../features/library/components/TrackCover';
+import { PlaylistCoverImage } from '../features/playlists/components/PlaylistCoverImage';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { useStation } from '../features/station';
@@ -17,6 +17,7 @@ import type { ShareTargetInput } from '../features/sharing';
 import { formatDurationMs } from '../utils/duration';
 import {
   loadPublicPlaylists,
+  loadPublicPlaylistTrack,
   type PublicPlaylist,
 } from '../features/playlists/services/publicPlaylistService';
 import { PaginationControls, paginateItems, usePagination } from '../features/pagination';
@@ -99,8 +100,18 @@ export default function PlaylistsPage() {
                     playlist.versionStatus === 'ready' ? '' : ' public-playlist-card--unavailable'
                   }`}
                 >
-                  <TrackCover
-                    cover={playlist.cover}
+                  <PlaylistCoverImage
+                    playlist={playlist}
+                    lookup={
+                      playlist.versionTracks && publisherName
+                        ? {
+                            cacheKey: `${playlist.publisherName}\u0000${playlist.latestVersionId}`,
+                            versionTracks: playlist.versionTracks,
+                            loadTrack: (versionTrack) =>
+                              loadPublicPlaylistTrack(playlist, versionTrack, publisherName),
+                          }
+                        : undefined
+                    }
                     className="public-playlist-card__cover"
                     placeholder={
                       <div className="public-playlist-card__cover-placeholder" aria-hidden="true">
@@ -114,7 +125,9 @@ export default function PlaylistsPage() {
                       <p className="public-playlist-card__description">{playlist.description}</p>
                     )}
                     <span className="public-playlist-card__visibility">
-                      Public station playlist
+                      {playlist.kind === 'listener'
+                        ? `Listener playlist · ${playlist.publisherName}`
+                        : 'Public station playlist'}
                     </span>
                     <span className="public-playlist-card__meta">
                       {playlist.versionStatus === 'ready'

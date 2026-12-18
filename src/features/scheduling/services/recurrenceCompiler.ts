@@ -89,6 +89,7 @@ function buildEvent(
     source: recurrence.source,
     recurrenceId: recurrence.recurrenceId,
     recurrenceInstanceKey: localDate,
+    ...(recurrence.effect ? { effect: recurrence.effect } : {}),
     createdAt: new Date(nowUtcMs).toISOString(),
     updatedAt: new Date(nowUtcMs).toISOString(),
   };

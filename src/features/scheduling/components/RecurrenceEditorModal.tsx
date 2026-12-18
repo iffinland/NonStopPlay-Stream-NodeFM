@@ -1,4 +1,6 @@
 import { PlaybackOrderField } from './PlaybackOrderField';
+import { ProgramEffectField } from './ProgramEffectField';
+import type { ProgramEffect } from '../../../types/domain';
 import { ProgramPeriodDialog } from './ProgramPeriodDialog';
 import { Spinner } from '../../../components/Spinner';
 /* ============================================================
@@ -70,6 +72,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
   const timeZone = station?.timezone ?? '';
 
   const [title, setTitle] = useState('');
+  const [effect, setEffect] = useState<ProgramEffect | ''>('');
   const [frequency, setFrequency] = useState<'daily' | 'weekly'>('daily');
   const [startTime, setStartTime] = useState('20:00');
   const [durationMinutes, setDurationMinutes] = useState(30);
@@ -106,6 +109,7 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
 
     if (recurrence) {
       setTitle(recurrence.title);
+      setEffect(recurrence.effect ?? '');
       setFrequency(recurrence.frequency);
       setStartTime(recurrence.localStartTime);
       setDurationMinutes(Math.round(recurrence.durationMs / 60_000));
@@ -284,6 +288,8 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
         daysOfWeek: frequency === 'weekly' ? daysOfWeek : undefined,
         activeFromLocalDate: activeFrom,
         activeUntilLocalDate: confirmedEnd,
+        // Always present, so choosing "Station default" removes an earlier effect.
+        effect: effect || undefined,
       };
 
       writeStartedRef.current = true;
@@ -484,6 +490,8 @@ export function RecurrenceEditorModal({ mode, recurrence, onClose }: RecurrenceE
             </select>
           </label>
         )}
+
+        <ProgramEffectField value={effect} onChange={setEffect} />
 
         <p className="recurrence-editor__hint">
           {preview?.ok

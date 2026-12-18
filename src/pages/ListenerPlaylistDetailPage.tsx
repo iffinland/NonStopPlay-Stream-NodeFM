@@ -21,6 +21,7 @@ import { useLiveRadioControls } from '../features/radio/player';
 import { isPlaybackActive, usePlayerStateSelector, type PlayerState } from '../audio';
 import { formatDurationMs } from '../utils/duration';
 import { TrackDetailModal } from '../features/tracks';
+import { TrackDownloadButton } from '../features/tracks/components/TrackDownloadButton';
 import type { Track } from '../types/domain';
 import {
   loadListenerPlaylistDetail,
@@ -314,14 +315,17 @@ export default function ListenerPlaylistDetailPage() {
                     {isUnavailable ? '—' : formatDurationMs(entry.track.durationMs)}
                   </span>
                   {!isUnavailable && (
-                    <button
-                      className="button button--secondary playlist-detail__track-info"
-                      type="button"
-                      aria-label={`${entry.track.title} track details`}
-                      onClick={() => setDetailTrack(entry.track)}
-                    >
-                      ℹ
-                    </button>
+                    <span className="playlist-detail__track-tools">
+                      <TrackDownloadButton track={entry.track} />
+                      <button
+                        className="button button--secondary playlist-detail__track-info"
+                        type="button"
+                        aria-label={`${entry.track.title} track details`}
+                        onClick={() => setDetailTrack(entry.track)}
+                      >
+                        ℹ
+                      </button>
+                    </span>
                   )}
                 </li>
               );

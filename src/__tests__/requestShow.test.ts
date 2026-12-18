@@ -291,3 +291,42 @@ describe('Request Show occurrence serialization and timeline', () => {
     expect(resolveLiveState(eventEnd, timeline).status).toBe('error');
   });
 });
+
+describe('Request Show longest track', () => {
+  const event = dynamicEvent('event-long', EPOCH, EPOCH + 60 * 60_000);
+  const djSet = track('dj-set', 3 * 60 * 60_000);
+  const songs = ['s1', 's2', 's3', 's4'].map((id) => track(id, 4 * 60_000));
+
+  it('leaves out a most-liked DJ set longer than 10 minutes by default', () => {
+    const result = generateRequestShowOccurrence(
+      event,
+      definition(),
+      [djSet, ...songs],
+      [ranked('dj-set', 9), ranked('s1', 2)],
+      iso(EPOCH),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const ids = result.occurrence.tracks.map((item) => item.trackId);
+    expect(ids).not.toContain('dj-set');
+    expect(ids[0]).toBe('s1');
+    expect(ids).toHaveLength(5 - 1);
+  });
+
+  it('follows the limit chosen for the show', () => {
+    const result = generateRequestShowOccurrence(
+      event,
+      { ...definition(), maxTrackDurationMs: 4 * 60 * 60_000 },
+      [djSet, ...songs],
+      [ranked('dj-set', 9)],
+      iso(EPOCH),
+    );
+    expect(result.ok && result.occurrence.tracks.map((item) => item.trackId)).toEqual(['dj-set']);
+  });
+
+  it('says why when every track is too long', () => {
+    const result = generateRequestShowOccurrence(event, definition(), [djSet], [], iso(EPOCH));
+    expect(result).toMatchObject({ ok: false, code: 'no-eligible-tracks' });
+    expect(!result.ok && result.message).toContain('10 min or shorter');
+  });
+});

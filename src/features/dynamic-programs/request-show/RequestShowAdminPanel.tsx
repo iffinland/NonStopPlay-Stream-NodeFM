@@ -23,6 +23,9 @@ import { useRequestShow } from './useRequestShow';
 import { materializeRequestShowOccurrenceBatchForDefinitions } from './requestShowStore';
 import type { ScheduleEvent, Track } from '../../../types/domain';
 import { getRequestShowTracks } from './eligibleTracks';
+import { DEFAULT_REQUEST_SHOW_MAX_TRACK_MS, getRequestShowMaxTrackMs } from './requestShowService';
+
+const DEFAULT_MAX_TRACK_MINUTES = DEFAULT_REQUEST_SHOW_MAX_TRACK_MS / 60_000;
 import { formatUtcDateTime } from '../../../utils/utcTime';
 
 export type RequestShowAdminPanelProps = {
@@ -66,6 +69,7 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
 
   const [title, setTitle] = useState('Request Show');
   const [durationMinutes, setDurationMinutes] = useState(30);
+  const [maxTrackMinutes, setMaxTrackMinutes] = useState(DEFAULT_MAX_TRACK_MINUTES);
   const [editingDefinitionId, setEditingDefinitionId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -100,12 +104,14 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
     setEditingDefinitionId(definition.programDefinitionId);
     setTitle(definition.title);
     setDurationMinutes(Math.round(definition.targetDurationMs / 60_000));
+    setMaxTrackMinutes(Math.round(getRequestShowMaxTrackMs(definition) / 60_000));
   };
 
   const resetForm = () => {
     setEditingDefinitionId(null);
     setTitle('Request Show');
     setDurationMinutes(30);
+    setMaxTrackMinutes(DEFAULT_MAX_TRACK_MINUTES);
     setFormError(null);
   };
 
@@ -125,6 +131,11 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
       return;
     }
 
+    if (!Number.isInteger(maxTrackMinutes) || maxTrackMinutes <= 0) {
+      setFormError('Longest track must be a positive number of minutes.');
+      return;
+    }
+
     try {
       setSaving(true);
       setFormError(null);
@@ -133,6 +144,7 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
       const input = {
         title: title.trim(),
         targetDurationMs: durationMinutes * 60_000,
+        maxTrackDurationMs: maxTrackMinutes * 60_000,
       };
 
       if (editingDefinitionId) {
@@ -306,6 +318,20 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
             onChange={(changeEvent) => setDurationMinutes(Number(changeEvent.target.value))}
           />
         </label>
+        <label className="form-field">
+          Longest track (minutes)
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={maxTrackMinutes}
+            onChange={(changeEvent) => setMaxTrackMinutes(Number(changeEvent.target.value))}
+          />
+          <span className="form-field__hint">
+            Longer tracks, such as DJ sets, are left out of this show, even when they are the most
+            liked.
+          </span>
+        </label>
         <div className="form-actions">
           {editingDefinitionId && (
             <button
@@ -349,7 +375,8 @@ export function RequestShowAdminPanel({ events }: RequestShowAdminPanelProps) {
                 <div>
                   <strong>{definition.title}</strong>
                   <span>
-                    {Math.round(definition.targetDurationMs / 60_000)} min · Most Liked ·
+                    {Math.round(definition.targetDurationMs / 60_000)} min · Most Liked · tracks up
+                    to {Math.round(getRequestShowMaxTrackMs(definition) / 60_000)} min ·
                     deterministic fallback
                   </span>
                 </div>

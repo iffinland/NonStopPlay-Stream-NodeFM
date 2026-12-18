@@ -5,6 +5,7 @@
  * Like and Share, and the tracks and programs coming up.
  * ============================================================ */
 
+import { Link } from 'react-router-dom';
 import { CoverImage } from '../components/CoverImage';
 import { PageShell } from '../components/PageShell';
 import {
@@ -34,6 +35,7 @@ import { TipOwnerModal } from '../features/tips';
 import { ShareModal } from '../features/sharing';
 import { StationNotices } from '../features/notices/components';
 import { TrackDetailModal } from '../features/tracks';
+import { StageEffects } from '../features/effects/StageEffects';
 import { recordStartupEvent } from '../services/perf/startupDiagnostics';
 import { LiveRadioLoadingIndicator } from '../features/radio/components/LiveRadioLoadingIndicator';
 
@@ -142,11 +144,12 @@ export default function RadioPage() {
   }, [auth.status, pendingLikeId]);
 
   return (
-    <PageShell title={displayStation?.name ?? 'NodeFM Radio'}>
+    <PageShell title={displayStation?.name ?? 'NodeFM Radio'} hideTitle>
       <div className="radio-page">
         {/* Now Playing Section */}
         <section className="radio-page__hero" aria-label="Now playing">
           <div className="radio-page__hero-signal" aria-hidden="true" />
+          <StageEffects />
           <div className="radio-page__now-playing">
             <div className="now-playing__cover">
               <CoverImage
@@ -312,7 +315,7 @@ export default function RadioPage() {
           </div>
 
           <div className="radio-page__notices">
-            <StationNotices nowUtcMs={timeline.nowUtcMs} />
+            <StationNotices nowUtcMs={timeline.nowUtcMs} variant="aside" />
           </div>
         </section>
 
@@ -397,6 +400,22 @@ export default function RadioPage() {
                   stationTimeZone,
                 );
 
+                if (Date.parse(event.startUtc) <= timeline.nowUtcMs) {
+                  return (
+                    <li key={event.eventId} className="radio-page__upcoming-on-air">
+                      <span className="radio-page__upcoming-track">
+                        {event.title ?? 'Scheduled program'}
+                      </span>
+                      <span
+                        className="radio-page__on-air-badge"
+                        title={`${display.date} · ${display.timeRange} · ${display.duration}`}
+                      >
+                        ON AIR
+                      </span>
+                    </li>
+                  );
+                }
+
                 if (event.eventId === nextEventId) {
                   return (
                     <li key={event.eventId} className="radio-page__upcoming-next">
@@ -408,7 +427,7 @@ export default function RadioPage() {
                         title={`${display.date} · ${display.timeRange}`}
                       >
                         <span className="radio-page__countdown">
-                          Starts in{' '}
+                          Time remaining to start show:{' '}
                           <strong>
                             {formatTimeUntil(Date.parse(event.startUtc), timeline.nowUtcMs)}
                           </strong>
@@ -437,6 +456,9 @@ export default function RadioPage() {
               })}
             </ol>
           )}
+          <Link className="radio-page__schedule-link" to="/schedule">
+            Full schedule →
+          </Link>
         </section>
       </div>
       {station && messageOpen && (

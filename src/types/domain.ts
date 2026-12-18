@@ -17,6 +17,23 @@ export type QdnResourceRef = {
 
 // ── Station ─────────────────────────────────────────────────────────
 
+// ── Stage effects ───────────────────────────────────────────────────
+
+/** A slow light effect around the radio page's top box. */
+export type ShowEffect = 'spotlights' | 'lasers' | 'neon';
+
+/** A program's effect; `none` keeps the stage dark during that program. */
+export type ProgramEffect = ShowEffect | 'none';
+
+/** `season`: on from 1 December to 6 January, in the listener's own date. */
+export type ChristmasLightsMode = 'off' | 'on' | 'season';
+
+export type StationEffects = {
+  christmasLights: ChristmasLightsMode;
+  /** Shown when the program on air does not choose its own effect. */
+  defaultEffect?: ShowEffect;
+};
+
 export type Station = {
   schemaVersion: number;
   stationId: string;
@@ -52,6 +69,15 @@ export type Station = {
   /** Short station tracks that play between the songs. */
   jingles?: StationJingles;
 
+  /**
+   * Accounts whose submissions and Likes the station ignores. Qortal cannot
+   * stop anyone from publishing; the station only stops reading them.
+   */
+  blockedSenders?: BlockedSender[];
+
+  /** Christmas lights and the default stage effect. */
+  effects?: StationEffects;
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
@@ -68,6 +94,14 @@ export type StationJingles = {
   /** One jingle plays after this many songs. */
   everyTracks: number;
   tracks: { trackId: string; durationMs: number }[];
+};
+
+export type BlockedSender = {
+  /** The wallet address: a new name on the same account stays blocked. */
+  address: string;
+  /** The name shown when it was blocked, for the admin list only. */
+  name?: string;
+  blockedAt: string;
 };
 
 export type StationMusicScope = 'INTERNATIONAL' | 'REGIONAL' | 'MIXED';
@@ -128,6 +162,12 @@ export type Playlist = {
   visibility: PlaylistVisibility;
 
   latestVersionId: string;
+
+  /**
+   * Set when the publisher deleted a listener playlist. QDN keeps every
+   * record, so the record stays, private, with this mark; NodeFM hides it.
+   */
+  deletedAt?: string;
 
   createdAt: string;
   updatedAt: string;
@@ -210,6 +250,9 @@ export type ScheduleEvent = {
   recurrenceId?: string;
   recurrenceInstanceKey?: string;
 
+  /** Stage effect while this program is on air; absent: the station default. */
+  effect?: ProgramEffect;
+
   createdAt: string;
   updatedAt: string;
 };
@@ -244,6 +287,9 @@ export type ScheduleRecurrence = {
   activeFromLocalDate: string;
   activeUntilLocalDate?: string;
 
+  /** Copied to every program made from this recurrence. */
+  effect?: ProgramEffect;
+
   createdAt: string;
   updatedAt: string;
 };
@@ -269,6 +315,11 @@ export type DynamicProgramDefinition = {
   title: string;
 
   targetDurationMs: number;
+  /**
+   * Longer tracks are left out, so one long DJ set cannot fill the show.
+   * Missing in definitions saved before this field: the default (10 min).
+   */
+  maxTrackDurationMs?: number;
 
   ranking: DynamicProgramRanking;
   fallback: DynamicProgramFallback;

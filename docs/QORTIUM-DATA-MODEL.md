@@ -68,6 +68,15 @@ type Station = {
     tracks: { trackId: string; durationMs: number }[];
   };
 
+  // Accounts whose submissions and Likes the station ignores. At most 1000.
+  blockedSenders?: { address: string; name?: string; blockedAt: string }[];
+
+  // Light effects on the radio page. Display only.
+  effects?: {
+    christmasLights: 'off' | 'on' | 'season'; // season: 1 December – 6 January
+    defaultEffect?: 'spotlights' | 'lasers' | 'neon';
+  };
+
   messagingEnabled: boolean;
   tipsEnabled: boolean;
 
@@ -81,7 +90,11 @@ Rules:
 - timestamps stored in UTC;
 - station timezone is presentation/admin scheduling context;
 - `stationEpochUtc` anchors deterministic fallback rotation;
-- invalid `jingles` are ignored; they never make the station invalid.
+- invalid `jingles` are ignored; they never make the station invalid;
+- an invalid `blockedSenders` list is ignored the same way. Pending submissions
+  from a listed address are hidden and its Likes are not counted; accepted
+  library tracks are not changed;
+- invalid `effects` are ignored the same way. Effects never change what plays.
 
 ## 3. Track
 
@@ -132,16 +145,32 @@ type Playlist = {
 
   title: string;
   description?: string;
+  // Optional own cover: an IMAGE `nodefm-cover-<id>` under the publisher's
+  // name, published in the same batch as this record.
   cover?: QdnResourceRef;
 
   visibility: 'public' | 'private';
 
   latestVersionId: string;
 
+  // Listener playlists only: set when the publisher deleted it. The record is
+  // republished as private with this mark; NodeFM hides it everywhere.
+  deletedAt?: string;
+
   createdAt: string;
   updatedAt: string;
 };
 ```
+
+A playlist without an own cover shows the cover of the first track of its
+latest version that has one (cards read at most six tracks), otherwise the
+default picture. Nothing about this fallback is stored.
+
+A station playlist is deleted by removing its record and all its version
+records from the station team data in one update; this is refused while a
+version is the default rotation, the playlist is the jingle playlist, or a
+schedule event that ended less than a day ago (or is still to come) or a
+recurrence uses it.
 
 ## 5. Immutable playlist version
 
@@ -194,6 +223,9 @@ type ScheduleEvent = {
   recurrenceId?: string;
   recurrenceInstanceKey?: string;
 
+  // Light effect while the event is on air. Missing: the station default.
+  effect?: 'spotlights' | 'lasers' | 'neon' | 'none';
+
   createdAt: string;
   updatedAt: string;
 };
@@ -201,6 +233,8 @@ type ScheduleEvent = {
 
 Rules:
 
+- `effect` is display only. A value this version does not know is ignored and
+  the station default is used;
 - `startUtc < endUtc`;
 - normal admin workflow prevents overlapping events;
 - schedule execution is deterministic.
@@ -223,6 +257,10 @@ type DynamicProgramDefinition = {
   title: string;
 
   targetDurationMs: number;
+
+  // Longer tracks are left out of the lineup, also from the fallback.
+  // Missing in older definitions: 10 minutes.
+  maxTrackDurationMs?: number;
 
   ranking: {
     strategy: 'most-liked';
@@ -472,6 +510,9 @@ type ScheduleRecurrence = {
 
   activeFromLocalDate: string;
   activeUntilLocalDate?: string;
+
+  // Copied into every compiled ScheduleEvent.
+  effect?: 'spotlights' | 'lasers' | 'neon' | 'none';
 
   createdAt: string;
   updatedAt: string;

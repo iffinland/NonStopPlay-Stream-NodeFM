@@ -39,8 +39,12 @@ import {
   type PlaylistDraftTrack,
 } from '../../features/playlists/services/playlistDraftStore';
 import { findPlaylistVersionReferences } from '../../features/playlists/services/playlistVersionReferenceService';
+import { DeletePlaylistButton } from '../../features/playlists/components/DeletePlaylistButton';
 import { AddTracksPanel } from '../../features/playlists/components/AddTracksPanel';
 import { PlaylistVersionList } from '../../features/playlists/components/PlaylistVersionList';
+import { PlaylistCoverField } from '../../features/playlists/components/PlaylistCoverField';
+import { PlaylistCoverImage } from '../../features/playlists/components/PlaylistCoverImage';
+import { pickTrackCover } from '../../features/playlists/services/playlistCoverService';
 import { TrackPrimaryLine } from '../../features/tracks';
 import type { Track, PlaylistVersionTrack } from '../../types/domain';
 import type { EditPlaylistInput } from '../../features/playlists/services/playlistService';
@@ -65,9 +69,11 @@ export default function PlaylistEditorPage() {
     getVersions,
     getLatestVersion,
     editPlaylist,
+    setPlaylistCover,
     duplicatePlaylist,
     publishVersion,
     deleteVersion,
+    deletePlaylist,
     restoreVersionAsLatest,
     refresh: refreshPlaylists,
   } = usePlaylists();
@@ -81,6 +87,10 @@ export default function PlaylistEditorPage() {
     [getVersions, playlistId, playlistStoreRevision], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const latestVersion = playlistId ? getLatestVersion(playlistId) : undefined;
+  const libraryById = useMemo(
+    () => new Map(libraryTracks.map((track) => [track.trackId, track])),
+    [libraryTracks],
+  );
 
   const [draftTracks, setDraftTracks] = useState<PlaylistDraftTrack[]>([]);
   const [draftInitialized, setDraftInitialized] = useState(false);
@@ -99,6 +109,15 @@ export default function PlaylistEditorPage() {
   const [versionActionResult, setVersionActionResult] = useState<string | null>(null);
   const [showAddTracks, setShowAddTracks] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  // The cover a playlist without its own shows: one from the tracks on screen.
+  const trackCover = useMemo(
+    () =>
+      pickTrackCover(
+        draftTracks.length > 0 ? draftTracks : (latestVersion?.tracks ?? []),
+        libraryById,
+      ),
+    [draftTracks, latestVersion, libraryById],
+  );
 
   const beginTransaction = useCallback((title: string, label: string) => {
     setTransactionTitle(title);
@@ -285,6 +304,25 @@ export default function PlaylistEditorPage() {
             },
           ],
     );
+  }, []);
+
+  const handleAddTracks = useCallback((tracks: Track[]) => {
+    setDraftTracks((prev) => {
+      const present = new Set(prev.map((dt) => dt.trackId));
+      const added = tracks
+        .filter((track) => {
+          if (present.has(track.trackId)) return false;
+          present.add(track.trackId);
+          return true;
+        })
+        .map((track) => ({
+          trackId: track.trackId,
+          durationMs: track.durationMs,
+          title: track.title,
+          artist: track.artist,
+        }));
+      return added.length === 0 ? prev : [...prev, ...added];
+    });
   }, []);
 
   const handleRemoveTrack = useCallback((trackId: string) => {
@@ -562,6 +600,11 @@ export default function PlaylistEditorPage() {
                   rows={2}
                 />
               </label>
+              <PlaylistCoverField
+                playlist={playlist}
+                trackCover={trackCover}
+                onSave={(upload) => setPlaylistCover(playlist.playlistId, upload)}
+              />
               <label className="form-field">
                 Visibility
                 <select
@@ -598,7 +641,21 @@ export default function PlaylistEditorPage() {
             </div>
           ) : (
             <div className="playlist-editor__meta-display">
-              <div>
+              <PlaylistCoverImage
+                playlist={playlist}
+                trackCover={trackCover}
+                className="playlist-editor__cover"
+                alt={`${playlist.title} cover`}
+                placeholder={
+                  <div
+                    className="playlist-editor__cover playlist-list-item__cover-placeholder"
+                    aria-hidden="true"
+                  >
+                    <span className="signal-cover__core" />
+                  </div>
+                }
+              />
+              <div className="playlist-editor__meta-text">
                 <h2>{playlist.title}</h2>
                 {playlist.description && <p>{playlist.description}</p>}
                 <span
@@ -627,6 +684,28 @@ export default function PlaylistEditorPage() {
                 >
                   Duplicate
                 </button>
+                <DeletePlaylistButton
+                  playlistTitle={playlist.title}
+                  label="Delete Playlist"
+                  explanation={
+                    <>
+                      <p>
+                        {versions.length === 1
+                          ? 'The playlist and its published version are'
+                          : `The playlist and all ${versions.length} published versions are`}{' '}
+                        removed from the station in one update that Hub approves. The tracks stay in
+                        the library.
+                      </p>
+                      <p className="form-field__hint">
+                        A playlist on air, in the schedule or used for jingles cannot be deleted;
+                        change those first.
+                      </p>
+                    </>
+                  }
+                  onDelete={() => deletePlaylist(playlist.playlistId)}
+                  onDeleted={() => navigate('/admin/playlists')}
+                  disabled={publishing || versionActionBusy !== null}
+                />
               </div>
             </div>
           )}
@@ -697,6 +776,8 @@ export default function PlaylistEditorPage() {
               libraryTracks={libraryTracks}
               draftTracks={draftTracks}
               onAdd={handleAddTrack}
+              onAddMany={handleAddTracks}
+              latestVersion={latestVersion}
             />
           )}
 

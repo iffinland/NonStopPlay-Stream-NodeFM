@@ -25,11 +25,14 @@ import { PageErrorBoundary } from '../components/PageErrorBoundary';
 import { recordStartupEvent } from '../services/perf/startupDiagnostics';
 import type { Track } from '../types/domain';
 import { ThemeToggle } from '../features/theme';
+import { StageEffectsToggle } from '../features/effects/StageEffects';
 
 const PUBLIC_NAV = [
   { to: '/', label: 'Radio' },
+  { to: '/schedule', label: 'Schedule' },
   { to: '/playlists', label: 'Playlists' },
   { to: '/my-playlists', label: 'My Playlists' },
+  { to: '/my-likes', label: 'My Likes' },
   { to: '/submit-music', label: 'Submit Music' },
   { to: '/about', label: 'About' },
 ] as const;
@@ -106,6 +109,7 @@ export function Layout() {
           )}
         </nav>
         <div className="layout__account">
+          <StageEffectsToggle />
           <ThemeToggle />
           {auth.status === 'authenticated' ? (
             <>

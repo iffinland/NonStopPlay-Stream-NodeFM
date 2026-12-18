@@ -19,7 +19,9 @@ import {
   getBulkImportBatchSummary,
   getBulkImportPublicationStatus,
   getBulkImportRowValidation,
+  pruneCompletedBulkImportRows,
 } from './selectors';
+import { deserializeBulkImportBatch, serializeBulkImportBatch } from './services/bulkImportStorage';
 import type { BulkImportBatch, BulkImportPublicationJournal, BulkImportRow } from './types';
 
 function makeRow(id: string, overrides: Partial<BulkImportRow> = {}): BulkImportRow {
@@ -309,5 +311,41 @@ describe('bulk import publication journal status', () => {
     };
 
     expect(getBulkImportPublicationStatus(row)).toBe('partial');
+  });
+});
+
+describe('pruneCompletedBulkImportRows', () => {
+  it('drops published rows and keeps the rest', () => {
+    const done = makeRow('done');
+    done.publication = makePublishedJournal(done);
+    const waiting = makeRow('waiting');
+    const batch = makeBatch([done, waiting]);
+
+    const pruned = pruneCompletedBulkImportRows(batch);
+
+    expect(pruned.rows.map((row) => row.id)).toEqual(['waiting']);
+    expect(pruned.id).toBe(batch.id);
+  });
+
+  it('empties a batch whose rows were all published', () => {
+    const done = makeRow('done');
+    done.publication = makePublishedJournal(done);
+
+    expect(pruneCompletedBulkImportRows(makeBatch([done])).rows).toEqual([]);
+  });
+
+  it('drops published rows from a batch restored after a reload', () => {
+    const done = makeRow('done');
+    done.publication = makePublishedJournal(done);
+    const stored = serializeBulkImportBatch(makeBatch([done]));
+    const restored = deserializeBulkImportBatch(stored, 'admin', 'owner-scope');
+
+    expect(restored).not.toBeNull();
+    expect(pruneCompletedBulkImportRows(restored!).rows).toEqual([]);
+  });
+
+  it('returns the same batch when nothing was published', () => {
+    const batch = makeBatch([makeRow('a')]);
+    expect(pruneCompletedBulkImportRows(batch)).toBe(batch);
   });
 });

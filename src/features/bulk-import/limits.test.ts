@@ -40,7 +40,7 @@ describe('bulk import limits', () => {
     expect(getBulkImportLimits(rows16).exceedsTrackLimit).toBe(true);
   });
 
-  it('allows exactly 100 MiB and blocks anything above it', () => {
+  it('allows exactly 2 GiB per batch and blocks anything above it', () => {
     expect(getBulkImportLimits([makeRow('ok', BULK_IMPORT_MAX_TOTAL_BYTES)]).exceedsSizeLimit).toBe(
       false,
     );

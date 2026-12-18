@@ -27,6 +27,7 @@ import { UploadFlow } from '../../features/library/components/UploadFlow';
 import { AddQdnFlow } from '../../features/library/components/AddQdnFlow';
 import { RemoveTrackDialog } from '../../features/library/components/RemoveTrackDialog';
 import { TrackCover } from '../../features/library/components/TrackCover';
+import { getTrackAddedAtMs } from '../../features/library/services/libraryService';
 import { ListenerUploadsAdminPanel } from '../../features/listener-submissions/components/ListenerUploadsAdminPanel';
 import { BulkImportWorkspace } from '../../features/bulk-import';
 import { PaginationControls, paginateItems, usePagination } from '../../features/pagination';
@@ -44,7 +45,7 @@ export default function LibraryPage() {
   const libraryAction = searchParams.get('action');
   const { tracks, loaded, loading, error, incomplete, diagnostics, removeTrack, refresh } =
     useLibrary();
-  const trackFiltering = useTrackFiltering(tracks);
+  const trackFiltering = useTrackFiltering(tracks, { addedAt: getTrackAddedAtMs });
   const pagination = usePagination(trackFiltering.visibleTracks.length);
   const pageTracks = paginateItems(
     trackFiltering.visibleTracks,

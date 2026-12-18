@@ -7,6 +7,7 @@
  * ============================================================ */
 
 import type {
+  ProgramEffect,
   ScheduleEvent,
   ScheduleEventSource,
   ScheduleRecurrence,
@@ -141,14 +142,25 @@ export type CreateScheduleEventInput = {
   source: ScheduleEventSource;
   recurrenceId?: string;
   recurrenceInstanceKey?: string;
+  effect?: ProgramEffect;
 };
 
 export type EditScheduleEventInput = Partial<
   Pick<
     ScheduleEvent,
-    'title' | 'startUtc' | 'endUtc' | 'source' | 'recurrenceId' | 'recurrenceInstanceKey'
+    'title' | 'startUtc' | 'endUtc' | 'source' | 'recurrenceId' | 'recurrenceInstanceKey' | 'effect'
   >
 >;
+
+const PROGRAM_EFFECTS: readonly ProgramEffect[] = ['spotlights', 'lasers', 'neon', 'none'];
+
+/**
+ * Effects are not validated on read: a program with an effect a newer
+ * version added still plays; only the effect is ignored.
+ */
+export function isProgramEffect(value: unknown): value is ProgramEffect {
+  return PROGRAM_EFFECTS.includes(value as ProgramEffect);
+}
 
 export function createScheduleEvent(input: CreateScheduleEventInput): ScheduleEvent {
   const now = new Date().toISOString();
@@ -161,6 +173,7 @@ export function createScheduleEvent(input: CreateScheduleEventInput): ScheduleEv
     source: input.source,
     recurrenceId: input.recurrenceId,
     recurrenceInstanceKey: input.recurrenceInstanceKey,
+    ...(input.effect ? { effect: input.effect } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -302,6 +315,7 @@ export type CreateScheduleRecurrenceInput = {
   activeFromLocalDate: string;
   activeUntilLocalDate?: string;
   ownerAddress: string;
+  effect?: ProgramEffect;
 };
 
 export type EditScheduleRecurrenceInput = Partial<
@@ -430,6 +444,7 @@ export function createScheduleRecurrence(input: CreateScheduleRecurrenceInput): 
     daysOfWeek: input.daysOfWeek,
     activeFromLocalDate: input.activeFromLocalDate,
     activeUntilLocalDate: input.activeUntilLocalDate,
+    ...(input.effect ? { effect: input.effect } : {}),
     createdAt: now,
     updatedAt: now,
   };

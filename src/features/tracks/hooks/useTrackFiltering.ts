@@ -13,6 +13,8 @@ import {
   DEFAULT_TRACK_SORT,
   EMPTY_TRACK_FILTERS,
   filterAndSortTracks,
+  trackCreatedAtMs,
+  type TrackAddedAt,
   type TrackFilterCriteria,
   type TrackSort,
 } from '../selectors/trackFiltering';
@@ -28,15 +30,27 @@ export type UseTrackFilteringResult = {
   resetAll: () => void;
 };
 
-export function useTrackFiltering(tracks: readonly Track[]): UseTrackFilteringResult {
+export type UseTrackFilteringOptions = {
+  /** Sort to start with and to return to on reset. */
+  initialSort?: TrackSort;
+  /** When each track reached the station, for "newest". */
+  addedAt?: TrackAddedAt;
+};
+
+export function useTrackFiltering(
+  tracks: readonly Track[],
+  settings: UseTrackFilteringOptions = {},
+): UseTrackFilteringResult {
+  const initialSort = settings.initialSort ?? DEFAULT_TRACK_SORT;
+  const addedAt = settings.addedAt ?? trackCreatedAtMs;
   const [filters, setFilters] = useState<TrackFilterCriteria>(EMPTY_TRACK_FILTERS);
-  const [sort, setSort] = useState<TrackSort>(DEFAULT_TRACK_SORT);
+  const [sort, setSort] = useState<TrackSort>(initialSort);
 
   const options = useMemo(() => buildTrackFilterOptions(tracks), [tracks]);
   const searchIndex = useMemo(() => buildTrackSearchIndex(tracks), [tracks]);
   const visibleTracks = useMemo(
-    () => filterAndSortTracks(tracks, filters, sort, searchIndex),
-    [filters, searchIndex, sort, tracks],
+    () => filterAndSortTracks(tracks, filters, sort, searchIndex, addedAt),
+    [addedAt, filters, searchIndex, sort, tracks],
   );
 
   const setFilter = useCallback((key: keyof TrackFilterCriteria, value: string) => {
@@ -49,8 +63,8 @@ export function useTrackFiltering(tracks: readonly Track[]): UseTrackFilteringRe
 
   const resetAll = useCallback(() => {
     setFilters({ ...EMPTY_TRACK_FILTERS });
-    setSort(DEFAULT_TRACK_SORT);
-  }, []);
+    setSort(initialSort);
+  }, [initialSort]);
 
   return {
     filters,
